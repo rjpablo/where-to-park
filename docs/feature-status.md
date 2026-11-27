@@ -140,7 +140,6 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | Admins can turn each push type off without stopping the in-app notification                                           |
 | 🔴     | Session events shown inside the chat (started, ended, payment, fee, waiver)                                           |
 | 🔴     | Report a chat message, and hide one from the admin queue                                                              |
-| 🔴     | Forgot password                                                                                                        |
 
 ## Account
 
@@ -154,6 +153,8 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | Privacy Policy, public. Discloses AdMob ads and the advertising ID                                           |
 | 🟢     | Contact Us for guests and signed-in people: category, message, up to five images                             |
 | 🟡     | Phone sign-in. The screen can show it when `PHONE_SIGN_IN_ENABLED` is on. It is off                         |
+| 🔴     | Email verification                                                                                           |
+| 🔴     | Password reset                                                                                               |
 | 🔴     | Vehicle height, width, and length on a saved vehicle                                                         |
 
 ## Links
@@ -257,10 +258,11 @@ Candidates for a Reports screen for an owner or a manager, covering only that op
 
 - Session events shown inside the chat (started, ended, payment, fee, waiver)
 - Report a chat message, and hide one from the admin queue
-- Forgot password
 
 ### Account
 
+- Email verification
+- Password reset
 - Vehicle height, width, and length on a saved vehicle
 
 ### Admin reports
