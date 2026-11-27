@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,7 +17,12 @@ import { FilterDropdown } from '../../src/components/FilterDropdown';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { manilaDateTime, sessionTimes } from '../../src/lib/walkIn';
 import { firstParam } from '../../src/lib/params';
-import { INPUT_VEHICLE, areaForVehicle, reservationErrorMessage } from '../../src/lib/reservations';
+import {
+  INPUT_VEHICLE,
+  areaForVehicle,
+  reservationDriverNote,
+  reservationErrorMessage,
+} from '../../src/lib/reservations';
 import {
   VEHICLE_TYPE_LABELS,
   VEHICLE_TYPES,
@@ -252,8 +258,14 @@ export default function ReserveScreen() {
       setError(reservationErrorMessage(data?.error || rpcError?.message));
       return;
     }
+    const openSession = () => router.replace(`/sessions/${data.session_id}` as never);
+    const note = sessionId ? null : reservationDriverNote(data?.driver_note);
+    if (note) {
+      Alert.alert('Reservation request sent', note, [{ text: 'OK', onPress: openSession }]);
+      return;
+    }
     showToast(sessionId ? 'Reservation updated' : 'Reservation request sent', 'success');
-    router.replace(`/sessions/${data.session_id}` as never);
+    openSession();
   };
 
   if (!initialized || !user || loading) {

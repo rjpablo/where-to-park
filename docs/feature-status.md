@@ -1,6 +1,6 @@
 # Feature status
 
-**As of 22 Nov 2026.** Planned features, and whether each one is in the app.
+**As of 28 Nov 2026.** Planned features, and whether each one is in the app.
 
 Add a row when a feature is planned. Status:
 
@@ -57,6 +57,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | Status | Feature                                                                                                              |
 | ------ | -------------------------------------------------------------------------------------------------------------------- |
 | 🟢     | Driver requests a spot: vehicle, plate, start, end, and the price before sending                                    |
+| 🟢     | Operator note for drivers, only while reservation requests are on. After a request it is an alert, and it is posted in the listing chat |
 | 🟢     | The stay goes to Main when that area accepts the vehicle, otherwise the next area that does                         |
 | 🟢     | Driver Sessions sections: waiting, approved, active, previous, rejected, cancelled                                  |
 | 🟢     | While waiting, the driver can edit or cancel. An approved reservation can be cancelled. Cancel uses slide-to-confirm |
@@ -120,7 +121,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | List Your Space: name, pin, optional address filled from the pin, rules, photo, areas, reservation requests, free parking. Track capacity starts off. Off hides the field and keeps the number |
 | 🟢     | Guests see List your parking space. Choosing it asks them to sign in or create an account, then opens listing setup |
 | 🟢     | A new listing stays hidden until an admin publishes it                                                                     |
-| 🟢     | Edit listing, including restore saved pin and the free-parking switch. Track capacity is set per area on Areas (🟧 not on Rates or New/Edit rate) |
+| 🟢     | Edit listing, including restore saved pin and the free-parking switch. A successful save closes the form. The reservation switch and driver note save and load again while the listing is hidden. Track capacity is set per area on Areas (🟧 not on Rates or New/Edit rate) |
 | 🟢     | Hub for owners and managers: Availability, edit, areas, rates, fee presets, staff. A free listing hides fee presets       |
 | 🟢     | Staff hub: Availability and Messages                                                                                       |
 | 🟢     | Delete listing by sliding to confirm. Refused while a session is still open                                               |

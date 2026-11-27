@@ -5,7 +5,11 @@ import { Button } from '../../src/components/Button';
 import { FacilityPhotoField } from '../../src/components/FacilityPhotoField';
 import { MapPinPicker } from '../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../src/lib/geocoding';
-import { reservationErrorMessage } from '../../src/lib/reservations';
+import {
+  normalizeReservationNote,
+  reservationErrorMessage,
+  reservationNoteError,
+} from '../../src/lib/reservations';
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
 import { parseListingCapacity } from '../../src/lib/listingCapacity';
@@ -45,6 +49,7 @@ export default function OnboardingScreen() {
   const [trackCapacity, setTrackCapacity] = React.useState(false);
   const [freeParking, setFreeParking] = React.useState(false);
   const [allowReservations, setAllowReservations] = React.useState(false);
+  const [reservationNote, setReservationNote] = React.useState('');
   const [rateType, setRateType] = React.useState<RateType>('hourly');
   const [rate, setRate] = React.useState('50.00');
   const [dailyRate, setDailyRate] = React.useState('');
@@ -92,6 +97,13 @@ export default function OnboardingScreen() {
         }
       }
     }
+    if (step === 4) {
+      const noteError = reservationNoteError(reservationNote);
+      if (noteError) {
+        setError(noteError);
+        return;
+      }
+    }
     if (step < 5) setStep(step + 1);
   };
 
@@ -124,6 +136,11 @@ export default function OnboardingScreen() {
   };
 
   const handleFinish = async () => {
+    const noteError = reservationNoteError(reservationNote);
+    if (noteError) {
+      setError(noteError);
+      return;
+    }
     const parsedCapacity = parseListingCapacity(capacity);
     if ('error' in parsedCapacity) {
       setError(parsedCapacity.error);
@@ -207,6 +224,7 @@ export default function OnboardingScreen() {
       const { data: flagData, error: flagError } = await supabase.rpc('set_reservation_requests', {
         p_location_id: locationId,
         p_enabled: allowReservations,
+        p_note: normalizeReservationNote(reservationNote) ?? '',
       });
       if (flagError || flagData?.error) {
         setError(flagError?.message || reservationErrorMessage(flagData?.error));
@@ -473,6 +491,23 @@ export default function OnboardingScreen() {
               testID="onboarding-reservations"
             />
           </View>
+          {allowReservations ? (
+            <View>
+              <Text style={styles.label}>Note for drivers</Text>
+              <Text style={styles.switchHint}>
+                Shown after a driver sends a request, and added to the chat. For example, how to
+                pay the reservation fee.
+              </Text>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                value={reservationNote}
+                onChangeText={setReservationNote}
+                placeholder="Pay the reservation fee by GCash to…"
+                multiline
+                testID="onboarding-reservation-note"
+              />
+            </View>
+          ) : null}
 
           <Text style={styles.label}>Facility photo (optional)</Text>
           <FacilityPhotoField photo={photo} onChange={setPhoto} testID="onboarding-photo" />
@@ -535,6 +570,14 @@ export default function OnboardingScreen() {
               {allowReservations ? 'Requests allowed' : 'Requests off'}
             </Text>
           </View>
+          {allowReservations && reservationNote.trim() ? (
+            <View style={styles.reviewItem}>
+              <Text style={styles.reviewLabel}>Note for drivers</Text>
+              <Text style={styles.reviewValue} testID="onboarding-review-reservation-note">
+                {reservationNote.trim()}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.reviewItem}>
             <Text style={styles.reviewLabel}>Photo</Text>
             {photo?.uri ? (

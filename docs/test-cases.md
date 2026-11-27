@@ -1,6 +1,6 @@
 # Test cases
 
-**As of 22 Nov 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
+**As of 28 Nov 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
 
 ```bash
 node --experimental-strip-types --test path/to/file.test.ts
@@ -164,6 +164,9 @@ Unit: `src/lib/slideToConfirm.test.ts`
 
 **RESERVE-08.** Check in a walk-in. **Expect:** there is no approval step. It is treated as already approved.
 
+**RESERVE-09.** On List Your Space or Edit listing, turn reservation requests on, then off. **Expect:** Note for drivers is shown only while requests are on. A blank note is allowed. More than 500 characters is refused. After a driver sends a request, a saved note appears in an alert, and the same text is in the chat with that listing. Editing a request does not show the alert again.
+Unit: `src/lib/reservations.test.ts`
+
 ## Pricing
 
 **PRICE-01.** Save an hourly rate, a daily rate, a flat-then-hourly rate, and a monthly rate. **Expect:** each type requires its own amounts. Flat-then-hourly also requires the first-N hours and the succeeding hourly amount. The breakdown for that type reads "Flat for first Nh" and "N succeeding hours".
@@ -253,7 +256,7 @@ Unit: `src/lib/listingCapacity.test.ts`, `src/lib/pinRestore.test.ts`
 **MANAGE-05.** Delete a listing that has an open session, then delete one that does not. **Expect:** the first is refused and offers a way back to Availability. The second asks for a slide to confirm, then deletes.
 Unit: `src/lib/deleteListing.test.ts`, `src/lib/slideToConfirm.test.ts`
 
-**MANAGE-06.** Edit the listing. Move the pin, clear the address, change Free parking, and change the reservation-requests switch. **Expect:** the address field is on the pin picker. A blank address is filled from the pin. A restore control appears only after the pin moves away from the saved position and puts it back. Spot capacity is not on this screen. Manage areas opens Areas. Free parking is on this screen and saves with the form. Turning it off stops counting spots and keeps the capacity number.
+**MANAGE-06.** Edit the listing. Move the pin, clear the address, change Free parking, and change the reservation-requests switch and its note. **Expect:** the address field is on the pin picker. A blank address is filled from the pin. A restore control appears only after the pin moves away from the saved position and puts it back. Spot capacity is not on this screen. Manage areas opens Areas. Free parking is on this screen and saves with the form. Turning it off stops counting spots and keeps the capacity number. A successful save closes the form and returns to the listing menu. Reopening Edit shows the saved reservation switch and note, including while the listing is still hidden. If the photo fails to upload, the form stays open.
 Unit: `src/lib/geocoding/address.test.ts`, `src/lib/pinRestore.test.ts`
 
 **MANAGE-07.** Open Areas. Try to rename or delete Main, add an area, and delete another area. **Expect:** Main is listed first and has no delete. Its name is read-only. Deleting another area asks first.

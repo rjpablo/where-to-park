@@ -3,7 +3,10 @@ import { test } from 'node:test';
 import {
   areaForVehicle,
   driverSessionKind,
+  normalizeReservationNote,
   plannedPriceDetail,
+  reservationDriverNote,
+  reservationNoteError,
   reservationsAllowed,
 } from './reservations.ts';
 
@@ -15,6 +18,17 @@ test('reservations are allowed only when the policy says so', () => {
   assert.equal(reservationsAllowed(null), false);
   assert.equal(reservationsAllowed({ reservations_enabled: false }), false);
   assert.equal(reservationsAllowed([{ reservations_enabled: true }]), true);
+});
+
+test('a reservation note is trimmed, and a blank one is not shown', () => {
+  assert.equal(normalizeReservationNote('  Pay the fee by GCash.  '), 'Pay the fee by GCash.');
+  assert.equal(normalizeReservationNote('   '), null);
+  assert.equal(reservationNoteError(''), null);
+  assert.equal(reservationNoteError('x'.repeat(500)), null);
+  assert.equal(reservationNoteError('x'.repeat(501)), 'Keep the note to 500 characters.');
+  assert.equal(reservationDriverNote('  How to pay. '), 'How to pay.');
+  assert.equal(reservationDriverNote(''), null);
+  assert.equal(reservationDriverNote(null), null);
 });
 
 test('area follows main, then the rest, and empty vehicle types take every type', () => {
