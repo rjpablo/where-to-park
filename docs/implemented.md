@@ -1,6 +1,6 @@
 # Implemented features and screens
 
-**As of 28 Nov 2026.** This is an inventory of what the app contains today. The plan, and what is still open, is in [feature-status.md](feature-status.md). Checks for that behavior are in [test-cases.md](test-cases.md). The design history, including changes that were later revised, lives in [spec.md](spec.md). API shapes are in [api.md](api.md). Push setup is in [push-notifications.md](push-notifications.md). Google sign-in setup is in [google-sign-in.md](google-sign-in.md). Cloud builds are in [eas-build.md](eas-build.md).
+**As of 2 Dec 2026.** This is an inventory of what the app contains today. The plan, and what is still open, is in [feature-status.md](feature-status.md). Checks for that behavior are in [test-cases.md](test-cases.md). The design history, including changes that were later revised, lives in [spec.md](spec.md). API shapes are in [api.md](api.md). Push setup is in [push-notifications.md](push-notifications.md). Google sign-in setup is in [google-sign-in.md](google-sign-in.md). Cloud builds are in [eas-build.md](eas-build.md).
 
 Where To Park is an Expo SDK 54 app (Android first, web for preview). Routes live in `app/`. The backend is Supabase: Postgres, Auth, Realtime, Storage, and RPCs. Money is Philippine pesos. Listing times and rate days use Asia/Manila. The product language is English.
 
@@ -42,6 +42,7 @@ The sidebar (☰ on Find Parking) changes with the account. Guests see Sign in, 
 | Find Parking           | `/search` (also `/`)     | Find Parking           |
 | Sign in                | `/auth`                  | Sign in                |
 | Google return          | `/oauth-callback`        | Signing in             |
+| 🟧 Reset password      | `/reset-password`        | Reset password         |
 | Accounts               | `/accounts`              | Accounts               |
 | Profile                | `/profile`               | Profile                |
 | Notifications          | `/notifications`         | Notifications          |
@@ -203,6 +204,8 @@ Push is Android, through Expo and FCM. The app registers this device's token aft
 ## Account
 
 **Sign in** (`/auth`) is email and password, create account or sign in, and Google. Phone OTP is in the screen and turned off unless `PHONE_SIGN_IN_ENABLED` is on. After Google, a new account finishes a display name. A `next` parameter returns the person to the page they were trying to open.
+
+🟧 **Forgot password?** (under Sign in) emails a reset link and always answers 'If an account uses <email>, we've sent it a link …', so it never shows whether an account exists. The link opens **Reset password** (`/reset-password`; `wheretopark://reset-password` in the app, the website's `/reset-password` on the web) on the device that asked for it, where the person picks a new password (8+ characters, typed twice) and is signed in. An expired link offers Request a new link. A Google-only account gets a password added this way. Mail uses Supabase's built-in sender until custom SMTP is set up, so for now only project team addresses receive it.
 
 **Accounts** (`/accounts`) keeps accounts saved on this device. Switch, add, sign out one account, or continue as a guest.
 

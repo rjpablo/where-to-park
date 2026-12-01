@@ -82,6 +82,7 @@ export default function RootLayout() {
             name="oauth-callback"
             options={{ title: 'Signing in', headerBackVisible: false }}
           />
+          <Stack.Screen name="reset-password" options={{ title: 'Reset password' }} />
           <Stack.Screen name="profile" options={{ title: 'Profile' }} />
           <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
           <Stack.Screen name="shortcuts" options={{ title: 'Shortcuts' }} />

@@ -325,6 +325,15 @@ Unit: `src/lib/contact.test.ts`
 **ACCOUNT-10.** Open Privacy Policy and read the Advertising section. **Expect:** it says the Android app shows banner ads from Google AdMob and the web app shows none, lists the advertising ID, IP address, device and usage information and approximate location, explains how to reset the advertising ID or opt out in Android settings, and links to Google's partner-sites and ads policies. 'Last updated' reads November 15, 2026.
 Unit: `src/lib/privacyPolicy.test.ts`
 
+**ACCOUNT-11.** 🟧 On Sign in, tap **Forgot password?**, then send a reset link to a team email that has an account, and again to an email with no account. **Expect:** the link shows only in sign-in mode. Both sends show the same 'If an account uses … we've sent it a link …' message (with the Google hint). A bad email is refused. Sending many quickly shows 'Too many reset emails …'. **Back to sign in** returns to the form.
+Unit: `src/lib/passwordReset.test.ts`
+
+**ACCOUNT-12.** 🟧 Open the reset email on the same device (app request: the phone with the app; web request: the same browser). **Expect:** Reset password opens ('Checking your reset link…', then 'Choose a new password', 'For <email>'). Mismatched or short passwords are refused. **Save password** shows 'Password updated. You are signed in.' and opens Find Parking. Sign out, then sign in with the new password: it works; the old one does not.
+
+**ACCOUNT-13.** 🟧 Open the same reset link again, and open one older than an hour. **Expect:** 'This reset link has expired or was already used. Request a new one.' and **Request a new link** opens sign-in on Forgot password. Opening a web-requested link in another browser says to use the same device and browser.
+
+**ACCOUNT-14.** 🟧 Request a reset for a Google-only account, open the link, and save a password. **Expect:** that email can now sign in with email + password, and Continue with Google still opens the same account. With another account signed in on the device before opening the link, it is still listed on Accounts.
+
 ## Admin
 
 **ADMIN-01.** Open the Verification Queue. **Expect:** listings waiting for verification are listed, each as Hidden or Published, and Unverified. Open shows the public page. An unpublished listing can still be opened by the admin.

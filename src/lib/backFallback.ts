@@ -24,6 +24,7 @@ function listingParent(params: RouteParams, key = 'locationId'): string {
 const PARENTS: Record<string, (p: RouteParams) => string> = {
   // Driver screens
   auth: () => SEARCH,
+  'reset-password': () => '/auth',
   profile: () => SEARCH,
   notifications: () => SEARCH,
   shortcuts: () => SEARCH,

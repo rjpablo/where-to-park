@@ -146,6 +146,8 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | Status | Feature                                                                                                      |
 | ------ | ------------------------------------------------------------------------------------------------------------ |
 | 🟢     | Email and password sign-in and create account. Google sign-in. Phone sign-in is off unless the flag is on   |
+| 🟢     | 🟧 Forgot password: reset link by email, set a new password (PAD-8). Same answer for unknown emails         |
+| 🟡     | 🟧 Reset emails reach real users: needs custom SMTP (built-in mailer sends only to the team, ~2/hour)       |
 | 🟢     | Accounts saved on this device: switch, add, sign out one, continue as a guest                               |
 | 🟢     | Profile name, photo, and maps app. The photo is used in chat and reviews                                    |
 | 🟢     | Saved vehicles: type, plate, optional nickname, one default. Search starts on that type                      |
