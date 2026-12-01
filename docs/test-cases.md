@@ -217,20 +217,22 @@ Unit: `src/lib/walkIn.test.ts`
 **WALKIN-05.** 🟧 Open an open walk-in as staff. **Expect:** plate, vehicle, listing, area, status, and a collapsible price calculation. A pencil in the blue header (label 'Edit details') opens Edit details. There is no Edit details button and no Open Chat. Add fee, Apply payment, and End session are available.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-06.** Open Edit details for a walk-in, then for a reservation. **Expect:** the walk-in can change vehicle, plate, times, rate, and note. The reservation cannot be edited on this screen.
+**WALKIN-06.** 🟧 Open Edit details for a walk-in, then for a reservation. **Expect:** the walk-in can change vehicle, plate, times, rate, and note. Saving returns to the Session page and a toast says 'Session saved'. The reservation cannot be edited on this screen.
 
-**WALKIN-07.** Apply a payment for part of the balance, then end the session while a balance remains. **Expect:** cash or another method is recorded, with an optional note. Ending offers to record the remaining payment or, when allowed, waive it with a reason.
+**WALKIN-07.** 🟧 Apply a payment for part of the balance, then end the session while a balance remains. **Expect:** cash or another method is recorded, with an optional note. A toast says 'Payment of ₱X recorded' over the Session page. Ending offers to record the remaining payment or, when allowed, waive it with a reason.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-08.** End a session that was overpaid, and cancel a reservation that already had a payment. **Expect:** a refund can be recorded for the extra amount.
+**WALKIN-08.** 🟧 End a session that was overpaid, and cancel a reservation that already had a payment. **Expect:** a refund can be recorded for the extra amount. A toast says 'Refund of ₱X recorded'. The form errors (amount too high, and so on) stay on the page and are not toasts.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-09.** 🟧 Open Add fee on a session with saved fees. Tap a saved fee. **Expect:** it is applied immediately (no **Add fee** button; no amount or quantity to edit). The Session page reloads with the fee in the balance and no 'Added <fee> ₱X' banner. Tapping the same fee twice quickly adds it only once.
+**WALKIN-09.** 🟧 Open Add fee on a session with saved fees. Tap a saved fee. **Expect:** it is applied immediately (no **Add fee** button; no amount or quantity to edit). The Session page reloads with the fee in the balance, and a toast says 'Added <fee> ₱X' (no green banner in the page). Tapping the same fee twice quickly adds it only once.
 
-**WALKIN-09b.** 🟧 Open Add fee on a listing with no saved fees, then on one that has some. **Expect:** the **Saved fee** label has a **+** on its right. With none, the screen says 'No saved fees yet. Tap + to add a fee.' The custom form is not on the page until **+** is tapped, when **Add custom fee** opens in a bottom sheet. Submitting a name and amount adds it to the session as an additional charge with no preset (it is not added to Saved fees) and returns to the Session page. Close dismisses the sheet without adding. An additional fee can be removed while the session is open. A waiting reservation cannot take a fee, and Apply payment is hidden for it.
+**WALKIN-09b.** 🟧 Open Add fee on a listing with no saved fees, then on one that has some. **Expect:** the **Saved fee** label has a **+** on its right. With none, the screen says 'No saved fees yet. Tap + to add a fee.' The custom form is not on the page until **+** is tapped, when **Add custom fee** opens in a bottom sheet. Submitting a name and amount adds it to the session as an additional charge with no preset (it is not added to Saved fees) and returns to the Session page, with a toast 'Added <fee> ₱X'. Close dismisses the sheet without adding. An additional fee can be removed while the session is open; a toast then says 'Removed <fee> ₱X'. A waiting reservation cannot take a fee, and Apply payment is hidden for it.
 Unit: `src/lib/walkIn.test.ts`
 
 **WALKIN-10.** 🟧 Open a staff session for a reservation booked by a driver (including one that has already started), then a walk-in. **Expect:** the reservation shows **Open Chat**, which opens that driver's thread. The walk-in has no Open Chat button.
+
+**WALKIN-11.** 🟧 On the staff Session page, approve a waiting reservation, reject another, and change a reservation's area. **Expect:** a success toast appears over the page for 'Reservation approved', 'Reservation rejected', and 'Area updated'. None of these appear as green text in the page. Errors stay as on-page messages, not toasts.
 
 ## Availability
 

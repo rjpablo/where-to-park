@@ -13,13 +13,14 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { formatPeso } from '../../src/utils/formatters';
 import { canEditSession, presetsForLocation, walkInErrorMessage } from '../../src/lib/walkIn';
 
-// Add fee (rj t132u, t253u PAD-10): tap a saved fee to add it, or + for a custom fee in a sheet.
-// Saving returns to the Session page, which reloads and shows a banner.
+// Add fee (rj t132u, t253u PAD-10, t257u PAD-13): tap a saved fee to add it, or + for a custom fee in a sheet.
+// Saving returns to the Session page, which reloads, and shows an 'Added' toast.
 export default function SessionFeeScreen() {
   const bottomInset = useBottomInset(theme.spacing.lg);
   const router = useRouter();
@@ -118,6 +119,7 @@ export default function SessionFeeScreen() {
         return;
       }
       setCustomOpen(false);
+      showToast(`Added ${name} ${formatPeso(data.amount)}`, 'success');
       goBack();
     } finally {
       endSave();
@@ -137,6 +139,7 @@ export default function SessionFeeScreen() {
         setError(e?.message || walkInErrorMessage(data?.error));
         return;
       }
+      showToast(`Added ${preset.name} ${formatPeso(data.amount)}`, 'success');
       goBack();
     } finally {
       endSave();

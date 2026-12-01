@@ -17,6 +17,7 @@ import { AREA_SELECT, areaAllowsVehicle, sortAreas, type Area } from '../../src/
 import { reservationErrorMessage, plannedPriceDetail } from '../../src/lib/reservations';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import {
@@ -48,22 +49,13 @@ export default function SessionScreen() {
   const params = useLocalSearchParams<{
     id?: string | string[];
     from?: string | string[];
-    notice?: string | string[];
   }>();
   const id = firstParam(params.id);
   // Opened from the Availability Sessions tab: end / cancel return there instead.
   const from = firstParam(params.from);
   const [d, setD] = React.useState<any>(null);
   const [error, setError] = React.useState<string | null>(null);
-  // 'Session saved' / 'Payment … recorded' handed back by the Edit / Pay screens.
-  const returnedNotice = firstParam(params.notice) || null;
-  const [localNotice, setLocalNotice] = React.useState<string | null>(null);
-  const notice = localNotice ?? returnedNotice;
   const router = useRouter();
-  const setNotice = (text: string | null) => {
-    setLocalNotice(text);
-    if (returnedNotice) router.setParams({ notice: undefined });
-  };
   const [showPayments, setShowPayments] = React.useState(false);
   const [confirmFee, setConfirmFee] = React.useState<string | null>(null);
   const [feeError, setFeeError] = React.useState<string | null>(null);
@@ -106,10 +98,9 @@ export default function SessionScreen() {
 
   useFocusEffect(
     React.useCallback(() => {
-      // Back from Edit details / Apply payment / Add fee: show a returned notice (not the
-      // fee-added banner, which was removed), drop a stale 'settle first' and any open
-      // fee confirmation.
-      setLocalNotice(null);
+      // Back from Edit details / Apply payment / Add fee: drop a stale 'settle first'
+      // and any open fee confirmation. Success messages are toasts (shown by those
+      // screens or by the actions below) and stay visible over this page.
       setEndError(null);
       setConfirmFee(null);
       setFeeError(null);
@@ -134,7 +125,7 @@ export default function SessionScreen() {
       }
       setConfirmFee(null);
       setEndError(null);
-      setNotice(`Removed ${data.description} ${formatPeso(data.amount)}`);
+      showToast(`Removed ${data.description} ${formatPeso(data.amount)}`, 'success');
       await load();
     } finally {
       setRemoving(false);
@@ -158,7 +149,7 @@ export default function SessionScreen() {
         setPayError(e?.message || walkInErrorMessage(data?.error, data?.refundable));
         return;
       }
-      setNotice(`Refund of ${formatPeso(Number(payAmount))} recorded`);
+      showToast(`Refund of ${formatPeso(Number(payAmount))} recorded`, 'success');
       setPayAmount('');
       setPayNote('');
       await load();
@@ -217,7 +208,7 @@ export default function SessionScreen() {
         await load();
         return;
       }
-      setNotice('Reservation approved');
+      showToast('Reservation approved', 'success');
       await load();
     } finally {
       setApproving(false);
@@ -235,7 +226,7 @@ export default function SessionScreen() {
         await load();
         return;
       }
-      setNotice('Reservation rejected');
+      showToast('Reservation rejected', 'success');
       await load();
     } finally {
       setRejecting(false);
@@ -253,7 +244,7 @@ export default function SessionScreen() {
       setAreaError(reservationErrorMessage(data?.error || e?.message));
       return;
     }
-    setNotice('Area updated');
+    showToast('Area updated', 'success');
     await load();
   };
 
@@ -539,14 +530,6 @@ export default function SessionScreen() {
 
       {open && reservation && !pendingApproval ? (
         <View style={{ marginHorizontal: theme.spacing.md }}>{moneyButtons}</View>
-      ) : null}
-      {notice ? (
-        <Text
-          style={[styles.notice, { marginHorizontal: theme.spacing.md }]}
-          testID="session-notice"
-        >
-          {notice}
-        </Text>
       ) : null}
       {ended && Number(d.refundable) > 0 ? (
         <View style={styles.section} testID="session-payments">
@@ -946,6 +929,5 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.sm,
     marginVertical: theme.spacing.xs,
   },
-  notice: { ...theme.typography.body, color: theme.colors.success, marginTop: theme.spacing.sm },
   error: { ...theme.typography.body, color: theme.colors.danger, margin: theme.spacing.md },
 });

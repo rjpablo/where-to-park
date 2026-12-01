@@ -95,6 +95,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | 🟧 Open Chat on the staff Session page only for sessions booked by a driver, not walk-ins                             |
 | 🟢     | Apply payment (cash or another method) against the balance                                                          |
 | 🟢     | 🟧 Add fee: tap a saved preset to apply it, or + for a custom fee in a sheet. Remove an additional fee while the session is open |
+| 🟢     | 🟧 Session success messages (saved, payment, refund, added/removed fee, area, approved, rejected) are toasts, not in-page banners |
 | 🟢     | End session. A remaining balance can be paid or waived with a reason. Staff can waive only when the listing allows it |
 | 🟢     | Refund an overpaid ended session, or a cancelled reservation that was already paid                                  |
 | 🟢     | Overdue notification when a scheduled end passes                                                                    |
