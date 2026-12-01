@@ -86,11 +86,13 @@ Unit: `src/lib/distance.test.ts`
 
 **SEARCH-20.** Open Find Parking with location denied, with location off, and with location allowed but before the first fix (web and Android). **Expect:** the map is always drawn: a view of the Philippines while there is no location, with no search there. Denied shows the short location message. When the fix arrives the map opens on it at the usual zoom and searches (distance about 3 km on a phone screen). Panning the Philippines view offers Search this area.
 
-**SEARCH-16.** Run a search, set Car, Hourly, Free parking and sort by price, then tap Share on the results sheet. **Expect:** Android opens the share sheet; the web opens the browser share sheet or shows 'Link copied'. The link is `https://where-to-park.expo.app/search?lat=…&lng=…&place=…&r=…&v=car&rate=hourly&free=1&full=0&sort=price`.
+**SEARCH-16.** Run a search, set Car, Hourly, Free parking and sort by price, then tap Share on the results sheet. **Expect:** Android opens the share sheet; the web opens the browser share sheet or shows 'Link copied'. The link is `https://where-to-park.expo.app/search?lat=…&lng=…&place=…&r=…&v=car&rate=hourly&free=1&ev=0&full=0&sort=price` (🟧 `ev` added).
 Unit: `src/lib/searchLink.test.ts`
 
 **SEARCH-17.** Open that link in a browser, and on an Android phone with a build that includes the host list. **Expect:** the same place, distance, filters and sort, and the same results. A signed-in driver with a different default vehicle still gets the link's vehicle. On the web the address bar shows the same full link, and changing a filter (for example Free parking) updates it.
 Unit: `src/lib/searchLink.test.ts`
+
+**SEARCH-17b.** 🟧 Turn on the **⚡ EV chargers** filter chip, then Share. Open a link with `ev=1`, one with `ev=0`, and an old link without `ev`. **Expect:** with the chip on only listings with EV chargers are listed and each card shows ⚡ EV; the share link has `ev=1`; `ev=1` turns the chip on, `ev=0` off, and a link without `ev` leaves it as it was. On the web the address bar updates when the chip changes.
 
 **SEARCH-18.** Open `/search?lat=abc&lng=1`, `/search?v=spaceship&lat=14.55&lng=121.02`, and `wheretopark://search?lat=14.55&lng=121.02`. **Expect:** the first opens Find Parking as usual (device location); the second searches that point with the screen's own vehicle filter; the third opens the app on that search.
 Unit: `src/lib/searchLink.test.ts`
@@ -116,6 +118,8 @@ Unit: `src/lib/sitemap.test.ts`
 
 **LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. Overview shows the name, a Verified or Unverified badge, the address, who listed it, how many people are viewing, free spots, and when availability was last updated.
 Unit: `src/lib/detailTabs.test.ts`, `src/lib/viewerPresence.test.ts`
+
+**LISTING-02b.** 🟧 Open a listing with EV chargers, then one without. **Expect:** the first shows an outlined green ⚡ EV chargers badge next to the name; the second shows none.
 
 **LISTING-02.** Open a free listing. **Expect:** Free parking is shown instead of rate rows. The overnight line is hidden.
 Unit: `src/lib/rates.test.ts` (`cardRateText`)
@@ -247,6 +251,11 @@ Unit: `src/lib/geocoding/address.test.ts`, `src/lib/pinRestore.test.ts`
 
 **MANAGE-02b.** 🟧 Submit List Your Space for a paid listing, then for a free listing; then make the photo upload fail and tap **Continue without photo**, and make a later step fail and tap **Open listing**. **Expect:** each time the new listing's menu opens (its name, Edit, Areas, Rates, Staff, Availability, View location details), not Location details. Back from the menu does not reopen the form.
 Unit: `src/lib/listingRoutes.test.ts`
+
+**MANAGE-02c.** 🟧 On List Your Space step 1, check **Has EV chargers** (it starts unchecked), finish, and publish the listing. Repeat without checking it. **Expect:** the review says 'EV chargers: Yes' (then 'No'). The first listing shows the ⚡ badge on Listing details and its result card and appears with the ⚡ EV chargers search filter on; the second does not.
+Unit: `src/lib/searchFilters.test.ts`, `src/lib/searchLink.test.ts`
+
+**MANAGE-02d.** 🟧 On Edit listing, toggle **Has EV chargers** and save, then reopen Edit. **Expect:** the check box shows the saved value; Listing details and the EV search filter follow it. A staff member (not owner/manager) cannot change it.
 
 **MANAGE-03.** On the capacity step, leave both switches off, then turn Track capacity on, enter a number, and turn it off. Try 0 while it is on. Turn Free parking on, then turn it off. **Expect:** Track capacity starts off and the capacity field is hidden. The review still shows the capacity and says it is not counted. Turning tracking on shows the field. 0 is refused. A whole number of at least 1 is kept when tracking is turned off again. Free parking hides the rate fields and the cash-payment note, and a rate is not required. Turning free parking off turns tracking off again. Place search and ◎ work on the pin map. Dragging the map pans the map rather than the form. There is no restore-pin button, because a new listing has no saved pin.
 Unit: `src/lib/listingCapacity.test.ts`, `src/lib/pinRestore.test.ts`

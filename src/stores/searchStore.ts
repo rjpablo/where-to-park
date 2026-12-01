@@ -64,6 +64,7 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     rateType: null,
     showFull: false,
     freeOnly: false,
+    evOnly: false,
     distanceKm: DEFAULT_DISTANCE_KM,
   },
   sortBy: 'distance',

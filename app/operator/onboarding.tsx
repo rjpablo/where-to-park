@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TextInput, ScrollView, Image, Switch } from 're
 import { useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { FacilityPhotoField } from '../../src/components/FacilityPhotoField';
+import { EvChargersCheckbox } from '../../src/components/EvChargersCheckbox';
 import { MapPinPicker } from '../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../src/lib/geocoding';
 import {
@@ -48,6 +49,8 @@ export default function OnboardingScreen() {
   const [capacity, setCapacity] = React.useState('10');
   const [trackCapacity, setTrackCapacity] = React.useState(false);
   const [freeParking, setFreeParking] = React.useState(false);
+  // PAD-9: unchecked by default.
+  const [hasEvChargers, setHasEvChargers] = React.useState(false);
   const [allowReservations, setAllowReservations] = React.useState(false);
   const [reservationNote, setReservationNote] = React.useState('');
   const [rateType, setRateType] = React.useState<RateType>('hourly');
@@ -170,6 +173,7 @@ export default function OnboardingScreen() {
           // A free listing skips that rate.
           p_hourly_amount: freeParking || rateType !== 'hourly' ? 0 : Number(rate),
           p_is_free: freeParking,
+          p_has_ev_chargers: hasEvChargers,
           p_monitored: trackCapacity,
           p_listing_type: listingType,
           p_rules: rules.trim() || null,
@@ -288,6 +292,12 @@ export default function OnboardingScreen() {
               />
             ))}
           </View>
+
+          <EvChargersCheckbox
+            value={hasEvChargers}
+            onChange={setHasEvChargers}
+            testID="onboarding-ev"
+          />
         </View>
       )}
 
@@ -495,8 +505,8 @@ export default function OnboardingScreen() {
             <View>
               <Text style={styles.label}>Note for drivers</Text>
               <Text style={styles.switchHint}>
-                Shown after a driver sends a request, and added to the chat. For example, how to
-                pay the reservation fee.
+                Shown after a driver sends a request, and added to the chat. For example, how to pay
+                the reservation fee.
               </Text>
               <TextInput
                 style={[styles.input, styles.textArea]}
@@ -558,6 +568,12 @@ export default function OnboardingScreen() {
             <Text style={styles.reviewLabel}>Price</Text>
             <Text style={styles.reviewValue} testID="onboarding-review-price">
               {freeParking ? 'Free' : describeDefaultRate(rateInput)}
+            </Text>
+          </View>
+          <View style={styles.reviewItem}>
+            <Text style={styles.reviewLabel}>EV chargers</Text>
+            <Text style={styles.reviewValue} testID="onboarding-review-ev">
+              {hasEvChargers ? 'Yes' : 'No'}
             </Text>
           </View>
           <View style={styles.reviewItem}>

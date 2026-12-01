@@ -38,6 +38,8 @@ import {
 } from '../../src/lib/reviewPhotos';
 import { pickProcessedImage, processWebFile } from '../../src/utils/processImage';
 import { theme } from '../../src/lib/theme';
+import { Ionicons } from '@expo/vector-icons';
+import { EV_COLOR, EV_ICON, EV_LABEL } from '../../src/lib/ev';
 import { embeddedOne } from '../../src/lib/embed';
 import { useListingViewers } from '../../src/hooks/useListingViewers';
 import { useAvailabilityChanges } from '../../src/hooks/useAvailabilityChanges';
@@ -496,6 +498,17 @@ export default function LocationDetailScreen() {
                 <Text style={styles.freeBadge} testID="listing-free">
                   Free
                 </Text>
+              ) : null}
+              {/* PAD-9: EV chargers indicator. */}
+              {location.has_ev_chargers ? (
+                <View
+                  style={styles.evBadge}
+                  accessibilityLabel="Has EV chargers"
+                  testID="listing-ev"
+                >
+                  <Ionicons name={EV_ICON} size={14} color={EV_COLOR} />
+                  <Text style={styles.evBadgeText}>{EV_LABEL}</Text>
+                </View>
               ) : null}
               <Text
                 style={[
@@ -1101,6 +1114,17 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.full,
     overflow: 'hidden',
   },
+  evBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 2,
+    borderRadius: theme.borderRadius.full,
+    borderWidth: 1,
+    borderColor: EV_COLOR,
+  },
+  evBadgeText: { ...theme.typography.bodySmall, fontWeight: '700', color: EV_COLOR },
   verifyBadge: {
     ...theme.typography.bodySmall,
     fontWeight: '700',

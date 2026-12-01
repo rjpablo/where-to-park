@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TextInput, ScrollView, Switch } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../../src/components/Button';
+import { EvChargersCheckbox } from '../../../src/components/EvChargersCheckbox';
 import { FacilityPhotoField } from '../../../src/components/FacilityPhotoField';
 import { MapPinPicker } from '../../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../../src/lib/geocoding';
@@ -38,6 +39,8 @@ export default function EditLocationScreen() {
   const [allowReservations, setAllowReservations] = React.useState(false);
   const [reservationNote, setReservationNote] = React.useState('');
   const [freeParking, setFreeParking] = React.useState(false);
+  const [hasEvChargers, setHasEvChargers] = React.useState(false);
+  const evWasOn = React.useRef(false);
   const freeWasOn = React.useRef(false);
   const mainArea = React.useRef<{
     id: string;
@@ -63,7 +66,7 @@ export default function EditLocationScreen() {
         const { data, error: fetchError } = await supabase
           .from('locations')
           .select(
-            'name, address, rules, capacity, is_free, location_photos(storage_path, is_cover), location_policies(reservations_enabled, reservation_note)'
+            'name, address, rules, capacity, is_free, has_ev_chargers, location_photos(storage_path, is_cover), location_policies(reservations_enabled, reservation_note)'
           )
           .eq('id', id)
           .single();
@@ -78,6 +81,8 @@ export default function EditLocationScreen() {
         setReservationNote(policy?.reservation_note || '');
         setFreeParking(data.is_free === true);
         freeWasOn.current = data.is_free === true;
+        setHasEvChargers(data.has_ev_chargers === true);
+        evWasOn.current = data.has_ev_chargers === true;
         setCapacity(String(data.capacity));
         const { data: area } = await supabase
           .from('areas')
@@ -192,6 +197,18 @@ export default function EditLocationScreen() {
         setError(freeError?.message || 'Could not save free parking.');
         return;
       }
+      // PAD-9: saved only when it changed.
+      if (hasEvChargers !== evWasOn.current) {
+        const { data: evData, error: evError } = await supabase.rpc('set_listing_ev_chargers', {
+          p_location_id: id,
+          p_enabled: hasEvChargers,
+        });
+        if (evError || evData?.error) {
+          setError(evError?.message || 'Could not save EV chargers.');
+          return;
+        }
+        evWasOn.current = hasEvChargers;
+      }
       if (freeWasOn.current && !freeParking && mainArea.current) {
         const area = mainArea.current;
         const { data: areaData, error: areaError } = await supabase.rpc('set_area_settings', {
@@ -279,6 +296,8 @@ export default function EditLocationScreen() {
         />
       </View>
 
+      <EvChargersCheckbox value={hasEvChargers} onChange={setHasEvChargers} testID="edit-ev" />
+
       <View style={styles.switchRow}>
         <View style={{ flex: 1 }}>
           <Text style={styles.switchLabel}>Allow reservation requests</Text>
@@ -297,8 +316,8 @@ export default function EditLocationScreen() {
         <View>
           <Text style={styles.label}>Note for drivers</Text>
           <Text style={styles.switchHint}>
-            Shown after a driver sends a request, and added to the chat. For example, how to pay
-            the reservation fee.
+            Shown after a driver sends a request, and added to the chat. For example, how to pay the
+            reservation fee.
           </Text>
           <TextInput
             style={[styles.input, styles.textArea]}

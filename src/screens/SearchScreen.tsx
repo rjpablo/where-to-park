@@ -75,6 +75,7 @@ import {
 import { distanceMeters, zoomOutToFit } from '../components/map/camera';
 import { formatPeso, formatDistance, formatDuration } from '../utils/formatters';
 import { theme } from '../lib/theme';
+import { EV_COLOR, EV_ICON, EV_LABEL } from '../lib/ev';
 import { FilterDropdown } from '../components/FilterDropdown';
 import { cardRateText, isRateType, RATE_FILTER_OPTIONS } from '../lib/rates';
 import {
@@ -383,6 +384,7 @@ export function SearchScreen() {
   const vehicleParam = firstParam(routeParams.v);
   const rateParam = firstParam(routeParams.rate);
   const freeParam = firstParam(routeParams.free);
+  const evParam = firstParam(routeParams.ev);
   const fullParam = firstParam(routeParams.full);
   const sortParam = firstParam(routeParams.sort);
   // A URL with coordinates (including one that arrives while this screen is open)
@@ -435,6 +437,7 @@ export function SearchScreen() {
       v: vehicleParam,
       rate: rateParam,
       free: freeParam,
+      ev: evParam,
       full: fullParam,
       sort: sortParam,
     });
@@ -455,6 +458,9 @@ export function SearchScreen() {
     if (linked.freeOnly !== undefined && linked.freeOnly !== store.filters.freeOnly) {
       next.freeOnly = linked.freeOnly;
     }
+    if (linked.evOnly !== undefined && linked.evOnly !== store.filters.evOnly) {
+      next.evOnly = linked.evOnly;
+    }
     if (linked.showFull !== undefined && linked.showFull !== store.filters.showFull) {
       next.showFull = linked.showFull;
     }
@@ -466,6 +472,7 @@ export function SearchScreen() {
     vehicleParam,
     rateParam,
     freeParam,
+    evParam,
     fullParam,
     sortParam,
     setFilters,
@@ -822,6 +829,17 @@ export function SearchScreen() {
               <Text style={styles.badgeText}>Monthly</Text>
             </View>
           )}
+          {/* PAD-9: EV chargers. */}
+          {item.has_ev_chargers ? (
+            <View
+              style={[styles.badge, styles.evBadge]}
+              accessibilityLabel={EV_LABEL}
+              testID={`ev-badge-${item.id}`}
+            >
+              <Ionicons name={EV_ICON} size={12} color="#fff" />
+              <Text style={styles.badgeText}>EV</Text>
+            </View>
+          ) : null}
         </View>
 
         <Text style={styles.listItemAddress} numberOfLines={2} ellipsizeMode="tail">
@@ -869,6 +887,7 @@ export function SearchScreen() {
       vehicleType: filters.vehicleType,
       rateType: filters.rateType,
       freeOnly: filters.freeOnly,
+      evOnly: filters.evOnly,
       showFull: filters.showFull,
       sortBy,
     });
@@ -1051,7 +1070,7 @@ export function SearchScreen() {
                   ) : null}
                 </View>
 
-                {/* Vehicle, Rate, Free parking, then Show Full. The row scrolls sideways on
+                {/* Vehicle, Rate, Free parking, EV chargers, then Show Full. The row scrolls sideways on
                   narrow screens. Gesture-handler ScrollView so it cooperates with the
                   sheet's pan gesture (the sheet only takes vertical drags: activeOffsetY / failOffsetX). */}
                 <GestureScrollView
@@ -1086,6 +1105,25 @@ export function SearchScreen() {
                     testID="filter-free"
                   >
                     <Text style={styles.filterChipText}>Free parking</Text>
+                  </TouchableOpacity>
+                  {/* PAD-9: EV chargers only. */}
+                  <TouchableOpacity
+                    style={[
+                      styles.filterChip,
+                      styles.filterChipIcon,
+                      filters.evOnly && styles.filterChipActive,
+                    ]}
+                    onPress={() => setFilters({ evOnly: !filters.evOnly })}
+                    accessibilityState={{ selected: filters.evOnly }}
+                    accessibilityLabel="EV chargers"
+                    testID="filter-ev"
+                  >
+                    <Ionicons
+                      name={EV_ICON}
+                      size={14}
+                      color={filters.evOnly ? theme.colors.text.primary : EV_COLOR}
+                    />
+                    <Text style={styles.filterChipText}>{EV_LABEL}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.filterChip, filters.showFull && styles.filterChipActive]}
@@ -1344,6 +1382,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
+  filterChipIcon: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   filterChipActive: {
     backgroundColor: theme.colors.primary,
     borderColor: theme.colors.primary,
@@ -1424,6 +1463,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.sm,
     marginLeft: theme.spacing.sm,
   },
+  evBadge: { backgroundColor: EV_COLOR, flexDirection: 'row', alignItems: 'center', gap: 2 },
   badgeText: {
     ...theme.typography.caption,
     color: '#fff',
