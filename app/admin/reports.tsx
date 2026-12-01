@@ -4,6 +4,7 @@ import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
 import { formatLocalDateTime, formatRelativeTime } from '../../src/utils/formatters';
 import { theme } from '../../src/lib/theme';
+import { showToast } from '../../src/stores/toastStore';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 
 export default function AdminReportsScreen() {
@@ -11,7 +12,6 @@ export default function AdminReportsScreen() {
   const bottomInset = useBottomInset(theme.spacing.lg);
   const [reports, setReports] = React.useState<any[]>([]);
   const [error, setError] = React.useState<string | null>(null);
-  const [notice, setNotice] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
 
   const load = React.useCallback(async () => {
@@ -31,7 +31,6 @@ export default function AdminReportsScreen() {
   }, [load]);
 
   const act = async (id: string, action: 'resolve' | 'hide' | 'dismiss') => {
-    setNotice(null);
     const { data, error: rpcError } = await supabase.rpc('resolve_report', {
       p_report_id: id,
       p_action: action,
@@ -40,7 +39,10 @@ export default function AdminReportsScreen() {
       setError(rpcError?.message || String(data?.error));
       return;
     }
-    setNotice(action === 'hide' ? 'Hidden' : action === 'dismiss' ? 'Dismissed' : 'Resolved');
+    showToast(
+      action === 'hide' ? 'Hidden' : action === 'dismiss' ? 'Dismissed' : 'Resolved',
+      'success'
+    );
     await load();
   };
 
@@ -55,11 +57,6 @@ export default function AdminReportsScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="reports-ready">
       <Text style={styles.meta}>{reports.length} pending</Text>
-      {notice ? (
-        <Text style={styles.notice} testID="reports-notice">
-          {notice}
-        </Text>
-      ) : null}
       {reports.map((r) => (
         <View key={r.id} style={styles.card} testID={`report-${r.target_type}`}>
           <Text style={styles.rowTitle}>{r.target_type === 'location' ? 'Listing' : 'Review'}</Text>
@@ -105,7 +102,6 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.sm,
   },
   reason: { ...theme.typography.body, marginBottom: theme.spacing.xs },
-  notice: { ...theme.typography.body, color: theme.colors.success, marginBottom: theme.spacing.sm },
   card: {
     padding: theme.spacing.md,
     backgroundColor: theme.colors.surface,

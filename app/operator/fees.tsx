@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { formatPeso } from '../../src/utils/formatters';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
@@ -23,7 +24,6 @@ export default function FeePresetsScreen() {
   const [amount, setAmount] = React.useState('200');
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [notice, setNotice] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [locationName, setLocationName] = React.useState('Listing');
 
@@ -90,7 +90,7 @@ export default function FeePresetsScreen() {
       setError(rpcError?.message || String(data?.error));
       return;
     }
-    setNotice(editingId ? 'Preset updated' : 'Preset created');
+    showToast(editingId ? 'Preset updated' : 'Preset created', 'success');
     setEditingId(null);
     await load();
   };
@@ -101,7 +101,7 @@ export default function FeePresetsScreen() {
       setError(rpcError?.message || String(data?.error));
       return;
     }
-    setNotice('Preset deleted');
+    showToast('Preset deleted', 'success');
     await load();
   };
 
@@ -114,7 +114,7 @@ export default function FeePresetsScreen() {
       setError(rpcError?.message || String(data?.error));
       return;
     }
-    setNotice(`Applied ${preset.name} ${formatPeso(data.amount)}`);
+    showToast(`Applied ${preset.name} ${formatPeso(data.amount)}`, 'success');
     await load();
   };
 
@@ -202,11 +202,6 @@ export default function FeePresetsScreen() {
           {error}
         </Text>
       ) : null}
-      {notice ? (
-        <Text style={styles.notice} testID="fees-notice">
-          {notice}
-        </Text>
-      ) : null}
     </ScrollView>
   );
 }
@@ -248,5 +243,4 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.xs,
   },
   error: { ...theme.typography.body, color: theme.colors.danger, marginTop: theme.spacing.md },
-  notice: { ...theme.typography.body, color: theme.colors.success, marginTop: theme.spacing.md },
 });

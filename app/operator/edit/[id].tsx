@@ -144,7 +144,7 @@ export default function EditLocationScreen() {
   };
 
   const leaveAfterSave = () => {
-    showToast('Listing updated');
+    showToast('Listing updated', 'success');
     if (router.canGoBack()) {
       router.back();
       return;

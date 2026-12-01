@@ -17,7 +17,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | Find Parking map and results sheet, no sign-in required. The first search uses the device location, and does not fall back to another place. The map ends just under the minimized sheet so the centre cursor sits in the visible map |
 | 🟢     | Sheet heights Minimized, Normal, and Maximized. A new search opens Normal. Handle tap cycles the three heights                                                   |
 | 🟢     | Place search (Photon) and the ◎ current-location button. Neither searches until Search this area                                                                |
-| 🟢     | Distance slider follows the visible map (0.5 km up to the search limit, 50 km unless an admin changed it). A wider map shows a short toast on the map that the search was limited, with a close button, and zooms in to that limit. A new search sets the slider to that maximum; filters and sort keep the chosen value |
+| 🟢     | Distance slider follows the visible map (0.5 km up to the search limit, 50 km unless an admin changed it). A wider map shows a toast at the top that the search was limited (same translucent toast as the rest of the app) and zooms in to that limit. A new search sets the slider to that maximum; filters and sort keep the chosen value |
 | 🟢     | Opening zoom 13.25                                                                                                                                               |
 | 🟢     | Filters: vehicle, rate type, Free parking, Show Full last. Full listings stay hidden until Show Full is on                                                      |
 | 🟢     | 🟧 EV chargers (PAD-9): EV Charging switch on List Your Space and Edit listing, ⚡ filter chip and share-link `ev`, ⚡ EV badge on result cards and Listing details |
@@ -95,7 +95,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | 🟧 Open Chat on the staff Session page only for sessions booked by a driver, not walk-ins                             |
 | 🟢     | Apply payment (cash or another method) against the balance                                                          |
 | 🟢     | 🟧 Add fee: tap a saved preset to apply it, or + for a custom fee in a sheet. Remove an additional fee while the session is open |
-| 🟢     | 🟧 Session success messages (saved, payment, refund, added/removed fee, area, approved, rejected) are toasts, not in-page banners |
+| 🟢     | 🟧 App-wide success confirmations use one toast: top of the screen, below the header, translucent tinted background, ~3s |
 | 🟢     | End session. A remaining balance can be paid or waived with a reason. Staff can waive only when the listing allows it |
 | 🟢     | Refund an overpaid ended session, or a cancelled reservation that was already paid                                  |
 | 🟢     | Overdue notification when a scheduled end passes                                                                    |

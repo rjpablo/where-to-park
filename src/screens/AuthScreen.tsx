@@ -22,6 +22,7 @@ import {
 import { firstParam } from '../lib/params';
 import { listSpaceSignInPrompt } from '../lib/sidebar';
 import { theme } from '../lib/theme';
+import { showToast } from '../stores/toastStore';
 import { useBottomInset } from '../hooks/useBottomInset';
 
 export function AuthScreen() {
@@ -72,7 +73,6 @@ export function AuthScreen() {
   const toggle = passwordToggle(showPassword);
   const [mode, setMode] = React.useState<EmailAuthMode>('signin');
   const [emailBusy, setEmailBusy] = React.useState(false);
-  const [notice, setNotice] = React.useState<string | null>(null);
   const [googleBusy, setGoogleBusy] = React.useState(false);
   const presetPhone = typeof params.phone === 'string' ? params.phone : '';
   const [phone, setPhone] = React.useState(presetPhone || '+639183333333');
@@ -118,7 +118,6 @@ export function AuthScreen() {
   // Email + password (rj): sign in, or create an account (then the same onboarding).
   const submitEmail = async () => {
     setError(null);
-    setNotice(null);
     const invalid = validateEmailPassword(email, password, mode);
     if (invalid) {
       setError(invalid);
@@ -129,7 +128,7 @@ export function AuthScreen() {
       const addr = normalizeEmail(email);
       const res = mode === 'signup' ? await signUp(addr, password) : await signIn(addr, password);
       if ('needsConfirmation' in res && res.needsConfirmation) {
-        setNotice('Check your email and open the link to confirm, then sign in.');
+        showToast('Check your email and open the link to confirm, then sign in.', 'success');
         setMode('signin');
         return;
       }
@@ -150,7 +149,6 @@ export function AuthScreen() {
   const [resetBusy, setResetBusy] = React.useState(false);
   const sendReset = async () => {
     setError(null);
-    setNotice(null);
     const invalid = validateResetEmail(email);
     if (invalid) {
       setError(invalid);
@@ -160,7 +158,7 @@ export function AuthScreen() {
     try {
       const addr = normalizeEmail(email);
       await requestPasswordReset(addr);
-      setNotice(resetRequestSentMessage(addr));
+      showToast(resetRequestSentMessage(addr), 'success');
     } catch (err: any) {
       setError(passwordResetErrorMessage(err));
     } finally {
@@ -169,7 +167,6 @@ export function AuthScreen() {
   };
   const openForgot = (open: boolean) => {
     setError(null);
-    setNotice(null);
     setPassword('');
     setStep(open ? 'forgot' : 'start');
   };
@@ -303,7 +300,6 @@ export function AuthScreen() {
             style={styles.switchLink}
             onPress={() => {
               setError(null);
-              setNotice(null);
               setMode(mode === 'signup' ? 'signin' : 'signup');
             }}
             testID="auth-email-mode"
@@ -404,11 +400,6 @@ export function AuthScreen() {
         </View>
       )}
 
-      {notice ? (
-        <Text style={styles.notice} testID="auth-notice">
-          {notice}
-        </Text>
-      ) : null}
       {error ? (
         <Text style={styles.error} testID="auth-error">
           {error}
@@ -471,11 +462,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: theme.colors.primary,
     marginTop: theme.spacing.sm,
-  },
-  notice: {
-    ...theme.typography.body,
-    color: theme.colors.text.secondary,
-    marginTop: theme.spacing.md,
   },
   or: {
     textAlign: 'center',

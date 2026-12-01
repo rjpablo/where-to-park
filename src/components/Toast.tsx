@@ -1,18 +1,26 @@
 import React from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Animated, Platform, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToastStore } from '../stores/toastStore';
 import { theme } from '../lib/theme';
 
-const DURATION_MS = 3500;
-const MAP_DURATION_MS = 1800;
-/** Just under the header, in the same band as the place search, so the toast covers that field. */
-const MAP_TOAST_BELOW_HEADER = 56 + theme.spacing.md;
+/** How long a toast stays on screen before it fades out. */
+export const TOAST_DURATION_MS = 3000;
+/** Default stack header height below the status bar / safe-area inset. */
+const HEADER_CONTENT_HEIGHT = 56;
 
-/** Shows the current toast. Bottom notices stay at the foot of the screen. A map notice sits on the Find Parking map and can be closed. */
+const webBlur =
+  Platform.OS === 'web'
+    ? ({ backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' } as const)
+    : null;
+
+/**
+ * App-wide toast: one design, at the top, just below the header (or the status
+ * bar inset on the web). Success, error and info use the same shape with a
+ * translucent tinted background and white text.
+ */
 export function Toast() {
-  const { message, kind, place, seq, hide } = useToastStore();
+  const { message, kind, seq, hide } = useToastStore();
   const opacity = React.useRef(new Animated.Value(0)).current;
   const insets = useSafeAreaInsets();
 
@@ -20,48 +28,31 @@ export function Toast() {
     if (!message) return;
     opacity.setValue(0);
     Animated.timing(opacity, { toValue: 1, duration: 150, useNativeDriver: false }).start();
-    const t = setTimeout(
-      () => {
-        Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: false }).start(() =>
-          hide()
-        );
-      },
-      place === 'map' ? MAP_DURATION_MS : DURATION_MS
-    );
+    const t = setTimeout(() => {
+      Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: false }).start(() =>
+        hide()
+      );
+    }, TOAST_DURATION_MS);
     return () => clearTimeout(t);
-  }, [message, place, seq, opacity, hide]);
+  }, [message, seq, opacity, hide]);
 
   if (!message) return null;
-  const onMap = place === 'map';
   return (
     <Animated.View
-      pointerEvents={onMap ? 'auto' : 'box-none'}
+      pointerEvents="box-none"
       style={[
         styles.toast,
-        onMap && styles.map,
         kind === 'success' && styles.success,
         kind === 'error' && styles.error,
-        onMap
-          ? { opacity, top: insets.top + MAP_TOAST_BELOW_HEADER }
-          : { opacity, bottom: insets.bottom + theme.spacing.xl },
+        kind === 'info' && styles.info,
+        webBlur,
+        { opacity, top: insets.top + HEADER_CONTENT_HEIGHT + theme.spacing.sm },
       ]}
       accessibilityLiveRegion="polite"
+      accessibilityRole="alert"
       testID={`toast-${kind}`}
     >
-      <Text style={[styles.text, onMap && styles.textBesideClose]}>{message}</Text>
-      {onMap ? (
-        <Pressable
-          onPress={hide}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          testID="toast-close"
-        >
-          <View>
-            <Ionicons name="close" size={20} color={theme.colors.text.inverse} />
-          </View>
-        </Pressable>
-      ) : null}
+      <Text style={styles.text}>{message}</Text>
     </Animated.View>
   );
 }
@@ -78,25 +69,21 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.sm + 4,
     paddingHorizontal: theme.spacing.md,
     borderRadius: 12,
-    backgroundColor: '#1f2937',
-    zIndex: 40,
-    elevation: 40,
+    backgroundColor: 'rgba(31, 41, 55, 0.85)',
+    zIndex: 100,
+    elevation: 100,
     shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
     shadowOffset: { width: 0, height: 2 },
   },
-  map: {
-    backgroundColor: 'rgba(31, 41, 55, 0.72)',
-    elevation: 0,
-  },
-  success: { backgroundColor: '#047857' },
-  error: { backgroundColor: '#b91c1c' },
+  success: { backgroundColor: 'rgba(4, 120, 87, 0.85)' },
+  error: { backgroundColor: 'rgba(185, 28, 28, 0.85)' },
+  info: { backgroundColor: 'rgba(31, 41, 55, 0.85)' },
   text: {
     ...theme.typography.body,
     color: theme.colors.text.inverse,
     textAlign: 'center',
     flex: 1,
   },
-  textBesideClose: { textAlign: 'left', marginRight: theme.spacing.sm },
 });

@@ -671,7 +671,7 @@ export function SearchScreen() {
     if (isNewSearch) {
       const limited = searchLimitMessage(farthest, searchCap);
       limitToCap.current = limited != null;
-      if (limited) showToast(limited, 'info', 'map');
+      if (limited) showToast(limited, 'info');
     }
     const next =
       isNewSearch && linkRadiusKm.current != null

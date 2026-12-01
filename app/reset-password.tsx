@@ -90,7 +90,7 @@ export default function ResetPasswordScreen() {
       await setNewPassword(password);
       setPassword('');
       setConfirm('');
-      showToast('Password updated. You are signed in.');
+      showToast('Password updated. You are signed in.', 'success');
       router.replace(authDestination(null) as never);
     } catch (e: any) {
       setError(passwordResetErrorMessage(e));

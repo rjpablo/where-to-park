@@ -38,6 +38,7 @@ import {
 } from '../../src/lib/reviewPhotos';
 import { pickProcessedImage, processWebFile } from '../../src/utils/processImage';
 import { theme } from '../../src/lib/theme';
+import { showToast } from '../../src/stores/toastStore';
 import { Ionicons } from '@expo/vector-icons';
 import { EV_COLOR, EV_ICON, EV_LABEL } from '../../src/lib/ev';
 import { embeddedOne } from '../../src/lib/embed';
@@ -171,7 +172,8 @@ export default function LocationDetailScreen() {
       }
       setStagedPhotos(left);
       const saved = data.booked_via_app ? 'Review saved · Booked via app' : 'Review saved';
-      setReviewNotice(photoError ? `${saved} · ${photoError}` : saved);
+      showToast(saved, 'success');
+      setReviewNotice(photoError);
       await loadLocation();
     } finally {
       setReviewBusy(false);
@@ -228,7 +230,7 @@ export default function LocationDetailScreen() {
       setReportNotice(rpcError?.message || String(data?.error));
       return;
     }
-    setReportNotice('Report sent');
+    showToast('Report sent', 'success');
     setReportTarget(null);
   };
 
@@ -348,9 +350,11 @@ export default function LocationDetailScreen() {
       const err = hasShortcut
         ? await removeShortcutFor(location.id)
         : await addShortcut({ id: location.id, name: location.name });
-      setShortcutNotice(
-        err || (hasShortcut ? 'Shortcut removed' : 'Added to Shortcuts in the menu')
-      );
+      if (err) setShortcutNotice(err);
+      else {
+        setShortcutNotice(null);
+        showToast(hasShortcut ? 'Shortcut removed' : 'Added to Shortcuts in the menu', 'success');
+      }
     } finally {
       setShortcutBusy(false);
     }
@@ -1313,7 +1317,7 @@ const styles = StyleSheet.create({
   },
   reviewNotice: {
     ...theme.typography.bodySmall,
-    color: theme.colors.success,
+    color: theme.colors.danger,
     marginTop: theme.spacing.sm,
   },
   contactText: {

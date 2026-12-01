@@ -16,6 +16,7 @@ import { useAuthStore } from '../../src/stores/authStore';
 import { parseListingCapacity } from '../../src/lib/listingCapacity';
 import { PHOTO_UPLOAD_ERROR, uploadLocationPhoto } from '../../src/lib/storageUpload';
 import { theme } from '../../src/lib/theme';
+import { showToast } from '../../src/stores/toastStore';
 import {
   RATE_TYPES,
   RATE_TYPE_LABELS,
@@ -65,7 +66,6 @@ export default function OnboardingScreen() {
   const [photo, setPhoto] = React.useState<ProcessedImage | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [success, setSuccess] = React.useState<string | null>(null);
   const [createdLocationId, setCreatedLocationId] = React.useState<string | null>(null);
   const defaultRateIdRef = React.useRef<string | null>(null);
   const [photoError, setPhotoError] = React.useState<string | null>(null);
@@ -153,7 +153,6 @@ export default function OnboardingScreen() {
     submitLock.current = true;
     setSubmitting(true);
     setError(null);
-    setSuccess(null);
     setPhotoError(null);
     let navigated = false;
     try {
@@ -220,7 +219,7 @@ export default function OnboardingScreen() {
         const uploaded = await uploadCover(locationId);
         if (!uploaded) {
           // Listing exists; let the operator retry the photo or continue without it.
-          setSuccess(`Submitted ${locationName.trim()} for verification`);
+          showToast(`Submitted ${locationName.trim()} for verification`, 'success');
           return;
         }
       }
@@ -627,11 +626,6 @@ export default function OnboardingScreen() {
           {error}
         </Text>
       ) : null}
-      {success ? (
-        <Text style={styles.success} testID="onboarding-success">
-          {success}
-        </Text>
-      ) : null}
       {photoError && createdLocationId ? (
         <View style={styles.photoRetry} testID="onboarding-photo-failed">
           <Text style={styles.error}>{photoError}</Text>
@@ -826,11 +820,5 @@ const styles = StyleSheet.create({
     ...theme.typography.body,
     color: theme.colors.danger,
     paddingHorizontal: theme.spacing.lg,
-  },
-  success: {
-    ...theme.typography.body,
-    color: theme.colors.success,
-    paddingHorizontal: theme.spacing.lg,
-    fontWeight: '600',
   },
 });

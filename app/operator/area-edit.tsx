@@ -13,6 +13,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { AREA_SELECT, areaErrorMessage, type Area } from '../../src/lib/areas';
@@ -91,9 +92,10 @@ export default function AreaEditScreen() {
         p_monitored: monitored,
       });
       if (e || data?.error) return setError(e?.message || areaErrorMessage(data?.error, data));
+      showToast(`Saved ${name.trim()}`, 'success');
       router.dismissTo({
         pathname: '/operator/areas',
-        params: { locationId: locationId || area.location_id!, saved: name.trim() },
+        params: { locationId: locationId || area.location_id! },
       });
     } finally {
       setSaving(false);

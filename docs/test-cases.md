@@ -81,7 +81,7 @@ Unit: `src/lib/userLocation.test.ts`
 **SEARCH-14.** Look at the map with the results sheet minimized. **Expect:** the sheet covers only a sliver of the map's bottom edge. The centre cursor sits in the middle of the map that stays visible.
 Unit: `src/lib/sheetLayout.test.ts`
 
-**SEARCH-15.** Search an area whose farthest corner is beyond the search limit. **Expect:** a short toast on the map says the search was limited to that distance, and its close button dismisses it. The map zooms in so its farthest corner is the limit. The slider and the search stop at the limit. A map that already fits does not show the toast or zoom in.
+**SEARCH-15.** 🟧 Search an area whose farthest corner is beyond the search limit. **Expect:** a toast at the top (same design as other toasts: translucent background, below the header) says the search was limited to that distance. It dismisses itself after a few seconds; there is no close button. The map zooms in so its farthest corner is the limit. The slider and the search stop at the limit. A map that already fits does not show the toast or zoom in.
 Unit: `src/lib/distance.test.ts`
 
 **SEARCH-20.** Open Find Parking with location denied, with location off, and with location allowed but before the first fix (web and Android). **Expect:** the map is always drawn: a view of the Philippines while there is no location, with no search there. Denied shows the short location message. When the fix arrives the map opens on it at the usual zoom and searches (distance about 3 km on a phone screen). Panning the Philippines view offers Search this area.
@@ -233,6 +233,9 @@ Unit: `src/lib/walkIn.test.ts`
 **WALKIN-10.** 🟧 Open a staff session for a reservation booked by a driver (including one that has already started), then a walk-in. **Expect:** the reservation shows **Open Chat**, which opens that driver's thread. The walk-in has no Open Chat button.
 
 **WALKIN-11.** 🟧 On the staff Session page, approve a waiting reservation, reject another, and change a reservation's area. **Expect:** a success toast appears over the page for 'Reservation approved', 'Reservation rejected', and 'Area updated'. None of these appear as green text in the page. Errors stay as on-page messages, not toasts.
+
+**TOAST-01.** 🟧 After a success on the Session page, Availability (check-in, held spaces, session ended, reservation cancelled), Areas, Fee presets, Rates, Staff, Profile, Accounts, Moderation, System Settings, List Your Space (photo failed after submit), Listing details (review, report, shortcut), and Notifications (accept/decline invite). **Expect:** the confirmation is a toast at the top, just below the header, with a translucent tinted background (green for success, dark for info, red for error) and white text, the same on every screen, and it fades after about 3 seconds without moving the page layout. Form and validation errors stay on the page and are not toasts.
+
 
 ## Availability
 

@@ -187,10 +187,10 @@ export default function SessionScreen() {
         await load();
         return;
       }
+      showToast(`Reservation cancelled: ${d.session.plate}`, 'success');
       router.dismissTo(
         sessionReturnRoute(from, {
           locationId: d.session.location_id,
-          cancelled: d.session.plate,
         })
       );
     } finally {
@@ -266,9 +266,8 @@ export default function SessionScreen() {
       // Staff are pushed by the server (notifications trigger -> send-push), not from here.
       // Back to the Active Sessions screen already in the stack (or open it), not a
       // second copy on top.
-      router.dismissTo(
-        sessionReturnRoute(from, { locationId: d.session.location_id, ended: d.session.plate })
-      );
+      showToast(`Session ended: ${d.session.plate}`, 'success');
+      router.dismissTo(sessionReturnRoute(from, { locationId: d.session.location_id }));
     } finally {
       setEnding(false);
     }

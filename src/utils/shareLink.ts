@@ -26,8 +26,8 @@ export async function shareLink(url: string, title: string): Promise<void> {
   }
   try {
     await nav?.clipboard?.writeText(url);
-    showToast('Link copied', 'success', 'map');
+    showToast('Link copied', 'success');
   } catch {
-    showToast('Could not copy the link.', 'error', 'map');
+    showToast('Could not copy the link.', 'error');
   }
 }

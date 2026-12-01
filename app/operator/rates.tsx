@@ -13,6 +13,7 @@ import { Button } from '../../src/components/Button';
 import { DateTimeField } from '../../src/components/DateTimeField';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { formatLocalDate, formatPeso } from '../../src/utils/formatters';
 import { theme } from '../../src/lib/theme';
 import { rateErrorMessage, rateStatusErrorMessage, rateSummary } from '../../src/lib/rates';
@@ -74,7 +75,6 @@ export default function RatesScreen() {
   const [archived, setArchived] = React.useState<any[]>([]);
   // Deactivate/archive errors show on the rate's own row.
   const [rowError, setRowError] = React.useState<{ id: string; message: string } | null>(null);
-  const [notice, setNotice] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [locationName, setLocationName] = React.useState('Listing');
 
@@ -136,14 +136,13 @@ export default function RatesScreen() {
 
   const restore = async (rate: any) => {
     setError(null);
-    setNotice(null);
     setRowError(null);
     const { data, error: rpcError } = await supabase.rpc('unarchive_rate', { p_rate_id: rate.id });
     if (rpcError || data?.error) {
       setRowError({ id: rate.id, message: rpcError?.message || rateStatusErrorMessage(data) });
       return;
     }
-    setNotice(`'${rate.name}' restored (inactive). Activate it to use it again.`);
+    showToast(`'${rate.name}' restored (inactive). Activate it to use it again.`, 'success');
     await load();
   };
 
@@ -213,7 +212,6 @@ export default function RatesScreen() {
   // open session (started or upcoming) has the rate chosen, and says how many.
   const setActive = async (rate: any, active: boolean) => {
     setError(null);
-    setNotice(null);
     setRowError(null);
     const { data, error: rpcError } = await supabase.rpc('set_rate_active', {
       p_rate_id: rate.id,
@@ -223,14 +221,13 @@ export default function RatesScreen() {
       setRowError({ id: rate.id, message: rpcError?.message || rateStatusErrorMessage(data) });
       return;
     }
-    setNotice(`'${rate.name}' ${active ? 'is active again' : 'is now inactive'}`);
+    showToast(`'${rate.name}' ${active ? 'is active again' : 'is now inactive'}`, 'success');
     await load();
   };
 
   // Archive = soft delete of an inactive rate: hidden here, kept for past sessions.
   const archive = async (rate: any) => {
     setError(null);
-    setNotice(null);
     setRowError(null);
     setConfirmArchive(null);
     const { data, error: rpcError } = await supabase.rpc('archive_rate', { p_rate_id: rate.id });
@@ -238,7 +235,7 @@ export default function RatesScreen() {
       setRowError({ id: rate.id, message: rpcError?.message || rateStatusErrorMessage(data) });
       return;
     }
-    setNotice(`'${rate.name}' archived`);
+    showToast(`'${rate.name}' archived`, 'success');
     await load();
   };
 
@@ -448,11 +445,6 @@ export default function RatesScreen() {
       {error ? (
         <Text style={styles.error} testID="rates-error">
           {error}
-        </Text>
-      ) : null}
-      {notice ? (
-        <Text style={styles.notice} testID="rates-notice">
-          {notice}
         </Text>
       ) : null}
 
@@ -692,5 +684,4 @@ const styles = StyleSheet.create({
   close: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
   quoteAmount: { ...theme.typography.h3, color: theme.colors.primary, marginTop: theme.spacing.md },
   error: { ...theme.typography.body, color: theme.colors.danger, marginTop: theme.spacing.md },
-  notice: { ...theme.typography.body, color: theme.colors.success, marginTop: theme.spacing.md },
 });
