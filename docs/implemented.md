@@ -155,7 +155,7 @@ A rate can be limited to days of the week (Asia/Manila, based on the day the sta
 
 **Apply payment** (`/staff/session-pay`) records cash or another method against the balance, with an optional note. It is hidden for a reservation that is still waiting for approval.
 
-**Add fee** (`/staff/session-fee`) applies a saved fee preset, or a custom name and amount when the listing has no presets yet. A custom fee is stored as an additional charge with no preset. Waiting reservations cannot take a fee. An additional fee can be removed from the session screen while the session is open.
+**Add fee** (`/staff/session-fee`) lists saved fee presets. 🟧 Tapping one applies it immediately and returns to the Session page ('Added <fee> ₱X'). **+** on the right of the **Saved fee** label opens **Add custom fee** in a bottom sheet (name and amount). A custom fee is stored as an additional charge with no preset; it is not saved as a preset. If there are no saved fees, the screen says to tap + to add a fee. Waiting reservations cannot take a fee. An additional fee can be removed from the session screen while the session is open.
 
 ## Availability
 

@@ -93,7 +93,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | A full area, or an area switched to Full, still accepts a session after staff confirm                               |
 | 🟢     | Edit details for an open walk-in. A reservation is not edited there                                                  |
 | 🟢     | Apply payment (cash or another method) against the balance                                                          |
-| 🟢     | Add a fee preset, or a custom fee when the listing has none. Remove an additional fee while the session is open     |
+| 🟢     | 🟧 Add fee: tap a saved preset to apply it, or + for a custom fee in a sheet. Remove an additional fee while the session is open |
 | 🟢     | End session. A remaining balance can be paid or waived with a reason. Staff can waive only when the listing allows it |
 | 🟢     | Refund an overpaid ended session, or a cancelled reservation that was already paid                                  |
 | 🟢     | Overdue notification when a scheduled end passes                                                                    |

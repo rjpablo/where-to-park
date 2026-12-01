@@ -225,7 +225,9 @@ Unit: `src/lib/walkIn.test.ts`
 **WALKIN-08.** End a session that was overpaid, and cancel a reservation that already had a payment. **Expect:** a refund can be recorded for the extra amount.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-09.** Add a fee from a saved preset, then on a listing with no presets add a custom name and amount. **Expect:** the preset is applied. The custom fee is stored as an additional charge with no preset. An additional fee can be removed while the session is open. A waiting reservation cannot take a fee, and Apply payment is hidden for it.
+**WALKIN-09.** 🟧 Open Add fee on a session with saved fees. Tap a saved fee. **Expect:** it is applied immediately (no **Add fee** button; no amount or quantity to edit). The Session page reloads with 'Added <fee> ₱X'. Tapping the same fee twice quickly adds it only once.
+
+**WALKIN-09b.** 🟧 Open Add fee on a listing with no saved fees, then on one that has some. **Expect:** the **Saved fee** label has a **+** on its right. With none, the screen says 'No saved fees yet. Tap + to add a fee.' The custom form is not on the page until **+** is tapped, when **Add custom fee** opens in a bottom sheet. Submitting a name and amount adds it to the session as an additional charge with no preset (it is not added to Saved fees) and returns to the Session page. Close dismisses the sheet without adding. An additional fee can be removed while the session is open. A waiting reservation cannot take a fee, and Apply payment is hidden for it.
 Unit: `src/lib/walkIn.test.ts`
 
 **WALKIN-10.** Open chat from a staff session that has a driver, then from one that does not. **Expect:** the first opens that driver's thread. The second opens the listing chat.

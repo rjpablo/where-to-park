@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,8 +18,8 @@ import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { formatPeso } from '../../src/utils/formatters';
 import { canEditSession, presetsForLocation, walkInErrorMessage } from '../../src/lib/walkIn';
 
-// Add fee (rj t132u): pick one of the listing's extra fees (e.g. Overnight, Lost ticket) on
-// its own screen. Saving returns to the Session page, which reloads and shows a banner.
+// Add fee (rj t132u, t253u PAD-10): tap a saved fee to add it, or + for a custom fee in a sheet.
+// Saving returns to the Session page, which reloads and shows a banner.
 export default function SessionFeeScreen() {
   const bottomInset = useBottomInset(theme.spacing.lg);
   const router = useRouter();
@@ -31,12 +32,15 @@ export default function SessionFeeScreen() {
   const from = firstParam(sp.from);
   const [s, setS] = React.useState<any>(null);
   const [presets, setPresets] = React.useState<any[]>([]);
-  const [picked, setPicked] = React.useState<string | null>(null);
+  const [customOpen, setCustomOpen] = React.useState(false);
   const [customName, setCustomName] = React.useState('');
   const [customAmount, setCustomAmount] = React.useState('');
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
+  const [addingId, setAddingId] = React.useState<string | null>(null);
+  // Guards a double tap: setState is too late for a second press in the same tick.
+  const savingRef = React.useRef(false);
 
   React.useEffect(() => {
     if (!id) return;
@@ -51,12 +55,49 @@ export default function SessionFeeScreen() {
         .select('*')
         .eq('active', true)
         .order('name');
-      const list = presetsForLocation(fp, data.session.location_id);
-      setPresets(list);
-      if (list.length === 1) setPicked(list[0].id);
+      setPresets(presetsForLocation(fp, data.session.location_id));
       setS(data.session);
     })();
   }, [id]);
+
+  const beginSave = () => {
+    if (savingRef.current) return false;
+    savingRef.current = true;
+    setSaving(true);
+    return true;
+  };
+
+  const endSave = () => {
+    savingRef.current = false;
+    setSaving(false);
+    setAddingId(null);
+  };
+
+  const goBack = (notice: string) => {
+    router.dismissTo({
+      pathname: '/staff/session',
+      params: {
+        id: id!,
+        locationId: s.location_id,
+        ...(from ? { from } : {}),
+        notice,
+      },
+    });
+  };
+
+  const openCustom = () => {
+    if (savingRef.current) return;
+    setError(null);
+    setCustomName('');
+    setCustomAmount('');
+    setCustomOpen(true);
+  };
+
+  const closeCustom = () => {
+    if (savingRef.current) return;
+    setCustomOpen(false);
+    setError(null);
+  };
 
   const addCustom = async () => {
     const name = customName.trim();
@@ -65,8 +106,8 @@ export default function SessionFeeScreen() {
     if (!customAmount.trim() || !Number.isFinite(amount) || amount <= 0) {
       return setError('Enter an amount more than ₱0');
     }
+    if (!beginSave()) return;
     setError(null);
-    setSaving(true);
     try {
       const { data, error: e } = await supabase.rpc('add_session_fee', {
         p_session_id: id,
@@ -77,54 +118,17 @@ export default function SessionFeeScreen() {
         setError(e?.message || walkInErrorMessage(data?.error));
         return;
       }
-      router.dismissTo({
-        pathname: '/staff/session',
-        params: {
-          id: id!,
-          locationId: s.location_id,
-          ...(from ? { from } : {}),
-          notice: `Added ${name} ${formatPeso(data.amount)}`,
-        },
-      });
+      setCustomOpen(false);
+      goBack(`Added ${name} ${formatPeso(data.amount)}`);
     } finally {
-      setSaving(false);
+      endSave();
     }
   };
 
-  const customFields = (
-    <View testID="fee-custom">
-      <Text style={styles.label}>Custom fee</Text>
-      <TextInput
-        style={styles.input}
-        value={customName}
-        onChangeText={setCustomName}
-        placeholder="Name, e.g. Overnight"
-        testID="fee-custom-name"
-      />
-      <TextInput
-        style={styles.input}
-        value={customAmount}
-        onChangeText={setCustomAmount}
-        placeholder="Amount"
-        keyboardType="decimal-pad"
-        testID="fee-custom-amount"
-      />
-      <Button
-        title="Add custom fee"
-        variant="outline"
-        onPress={addCustom}
-        loading={saving}
-        testID="fee-custom-submit"
-        style={{ marginTop: theme.spacing.md }}
-      />
-    </View>
-  );
-
-  const add = async () => {
-    const preset = presets.find((p) => p.id === picked);
-    if (!preset) return setError('Pick a fee');
+  const addPreset = async (preset: { id: string; name: string; amount: number }) => {
+    if (!beginSave()) return;
+    setAddingId(preset.id);
     setError(null);
-    setSaving(true);
     try {
       const { data, error: e } = await supabase.rpc('apply_fee_preset', {
         p_session_id: id,
@@ -134,17 +138,9 @@ export default function SessionFeeScreen() {
         setError(e?.message || walkInErrorMessage(data?.error));
         return;
       }
-      router.dismissTo({
-        pathname: '/staff/session',
-        params: {
-          id: id!,
-          locationId: s.location_id,
-          ...(from ? { from } : {}),
-          notice: `Added ${preset.name} ${formatPeso(data.amount)}`,
-        },
-      });
+      goBack(`Added ${preset.name} ${formatPeso(data.amount)}`);
     } finally {
-      setSaving(false);
+      endSave();
     }
   };
 
@@ -161,6 +157,8 @@ export default function SessionFeeScreen() {
       </View>
     );
   }
+
+  const canAdd = canEditSession(s) && !(s.reservation && s.approval_status === 'pending');
 
   return (
     <ScrollView
@@ -181,48 +179,108 @@ export default function SessionFeeScreen() {
         </Text>
       ) : (
         <>
+          <View style={styles.labelRow}>
+            <Text style={styles.label}>Saved fee</Text>
+            <TouchableOpacity
+              style={styles.addButton}
+              onPress={openCustom}
+              disabled={saving}
+              accessibilityRole="button"
+              accessibilityLabel="Add custom fee"
+              testID="fee-custom-open"
+            >
+              <Text style={styles.addButtonText}>+</Text>
+            </TouchableOpacity>
+          </View>
           {presets.length === 0 ? (
             <Text style={styles.meta} testID="session-fee-none">
-              No saved fees for this listing. Add a custom fee below, or set some up under Fees.
+              No saved fees yet. Tap + to add a fee.
             </Text>
           ) : (
-            <>
-              <Text style={styles.label}>Saved fee</Text>
-              {presets.map((p) => (
+            presets.map((p) => {
+              const on = addingId === p.id;
+              return (
                 <TouchableOpacity
                   key={p.id}
-                  onPress={() => setPicked(p.id)}
-                  style={[styles.option, picked === p.id && styles.optionOn]}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: picked === p.id }}
+                  onPress={() => addPreset(p)}
+                  disabled={saving}
+                  style={[styles.option, on && styles.optionOn, saving && !on && styles.optionOff]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Add ${p.name} ${formatPeso(p.amount)}`}
+                  accessibilityState={{ disabled: saving, busy: on }}
                   testID={`fee-option-${p.name}`}
                 >
-                  <Text style={[styles.optionText, picked === p.id && styles.optionTextOn]}>
-                    {p.name}
-                  </Text>
-                  <Text style={[styles.optionText, picked === p.id && styles.optionTextOn]}>
+                  <Text style={[styles.optionText, on && styles.optionTextOn]}>{p.name}</Text>
+                  <Text style={[styles.optionText, on && styles.optionTextOn]}>
                     {formatPeso(p.amount)}
                   </Text>
                 </TouchableOpacity>
-              ))}
-              <Button
-                title="Add fee"
-                onPress={add}
-                loading={saving}
-                disabled={!picked}
-                testID="fee-submit"
-                style={{ marginTop: theme.spacing.md }}
-              />
-            </>
+              );
+            })
           )}
-          {error ? (
+          {error && !customOpen ? (
             <Text style={styles.error} testID="fee-error">
               {error}
             </Text>
           ) : null}
-          {customFields}
         </>
       )}
+
+      {canAdd ? (
+        <Modal visible={customOpen} transparent animationType="slide" onRequestClose={closeCustom}>
+          <View style={styles.backdrop}>
+            <TouchableOpacity
+              style={styles.backdropTap}
+              onPress={closeCustom}
+              accessibilityLabel="Close custom fee"
+            />
+            <View style={styles.sheet} testID="fee-custom-sheet">
+              <View style={styles.sheetTitleRow}>
+                <Text style={styles.sheetHeading}>Add custom fee</Text>
+                <TouchableOpacity
+                  onPress={closeCustom}
+                  disabled={saving}
+                  accessibilityRole="button"
+                  testID="fee-custom-close"
+                >
+                  <Text style={styles.close}>Close</Text>
+                </TouchableOpacity>
+              </View>
+              <ScrollView keyboardShouldPersistTaps="handled">
+                <Text style={styles.sheetLabel}>Name</Text>
+                <TextInput
+                  style={styles.input}
+                  value={customName}
+                  onChangeText={setCustomName}
+                  placeholder="Name, e.g. Overnight"
+                  testID="fee-custom-name"
+                />
+                <Text style={styles.sheetLabel}>Amount</Text>
+                <TextInput
+                  style={styles.input}
+                  value={customAmount}
+                  onChangeText={setCustomAmount}
+                  placeholder="Amount"
+                  keyboardType="decimal-pad"
+                  testID="fee-custom-amount"
+                />
+                {error ? (
+                  <Text style={styles.error} testID="fee-error">
+                    {error}
+                  </Text>
+                ) : null}
+                <Button
+                  title="Add custom fee"
+                  onPress={addCustom}
+                  loading={saving}
+                  testID="fee-custom-submit"
+                  style={{ marginTop: theme.spacing.md }}
+                />
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </ScrollView>
   );
 }
@@ -232,6 +290,25 @@ const styles = StyleSheet.create({
   content: { padding: theme.spacing.lg },
   centered: { alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg },
   title: { ...theme.typography.h3 },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.md,
+    marginBottom: 4,
+  },
+  label: { ...theme.typography.body, fontWeight: '600', flex: 1 },
+  addButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: theme.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...theme.shadows.md,
+  },
+  addButtonText: { color: '#fff', fontSize: 28, lineHeight: 30, fontWeight: '700' },
   input: {
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -241,12 +318,6 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.sm,
     backgroundColor: theme.colors.background,
     ...theme.typography.body,
-  },
-  label: {
-    ...theme.typography.body,
-    fontWeight: '600',
-    marginTop: theme.spacing.md,
-    marginBottom: 4,
   },
   option: {
     flexDirection: 'row',
@@ -258,6 +329,7 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.sm,
   },
   optionOn: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+  optionOff: { opacity: 0.5 },
   optionText: { ...theme.typography.body },
   optionTextOn: { color: '#fff', fontWeight: '600' },
   meta: {
@@ -266,4 +338,22 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.md,
   },
   error: { ...theme.typography.body, color: theme.colors.danger, marginTop: theme.spacing.sm },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  backdropTap: { flex: 1 },
+  sheet: {
+    maxHeight: '85%',
+    padding: theme.spacing.md,
+    paddingBottom: theme.spacing.xl,
+    backgroundColor: theme.colors.background,
+    borderTopLeftRadius: theme.borderRadius.lg,
+    borderTopRightRadius: theme.borderRadius.lg,
+  },
+  sheetTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  sheetHeading: { ...theme.typography.h3, flex: 1 },
+  sheetLabel: {
+    ...theme.typography.body,
+    fontWeight: '600',
+    marginTop: theme.spacing.md,
+  },
+  close: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
 });
