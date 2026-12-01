@@ -20,7 +20,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | Distance slider follows the visible map (0.5 km up to the search limit, 50 km unless an admin changed it). A wider map shows a short toast on the map that the search was limited, with a close button, and zooms in to that limit. A new search sets the slider to that maximum; filters and sort keep the chosen value |
 | 🟢     | Opening zoom 13.25                                                                                                                                               |
 | 🟢     | Filters: vehicle, rate type, Free parking, Show Full last. Full listings stay hidden until Show Full is on                                                      |
-| 🟢     | 🟧 EV chargers (PAD-9): check box on List Your Space and Edit listing, ⚡ filter chip and share-link `ev`, ⚡ EV badge on result cards and Listing details      |
+| 🟢     | 🟧 EV chargers (PAD-9): EV Charging switch on List Your Space and Edit listing, ⚡ filter chip and share-link `ev`, ⚡ EV badge on result cards and Listing details |
 | 🔴     | 🟧 EV icon on map pins (suggested; pins are images, so it needs new pin artwork)                                                                                |
 | 🟢     | Sort by distance, price, rating, eta, and open spots                                                                                                             |
 | 🟢     | Pins and rows show free spots. A free listing's price reads Free. Drive-time ETAs fall back to a straight-line estimate                                         |

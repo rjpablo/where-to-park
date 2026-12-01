@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TextInput, ScrollView, Switch } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../../src/components/Button';
-import { EvChargersCheckbox } from '../../../src/components/EvChargersCheckbox';
+import { EvChargersSwitch } from '../../../src/components/EvChargersSwitch';
 import { FacilityPhotoField } from '../../../src/components/FacilityPhotoField';
 import { MapPinPicker } from '../../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../../src/lib/geocoding';
@@ -296,7 +296,7 @@ export default function EditLocationScreen() {
         />
       </View>
 
-      <EvChargersCheckbox value={hasEvChargers} onChange={setHasEvChargers} testID="edit-ev" />
+      <EvChargersSwitch value={hasEvChargers} onChange={setHasEvChargers} testID="edit-ev" />
 
       <View style={styles.switchRow}>
         <View style={{ flex: 1 }}>

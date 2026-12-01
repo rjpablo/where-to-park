@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TextInput, ScrollView, Image, Switch } from 're
 import { useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { FacilityPhotoField } from '../../src/components/FacilityPhotoField';
-import { EvChargersCheckbox } from '../../src/components/EvChargersCheckbox';
+import { EvChargersSwitch } from '../../src/components/EvChargersSwitch';
 import { MapPinPicker } from '../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../src/lib/geocoding';
 import {
@@ -293,7 +293,7 @@ export default function OnboardingScreen() {
             ))}
           </View>
 
-          <EvChargersCheckbox
+          <EvChargersSwitch
             value={hasEvChargers}
             onChange={setHasEvChargers}
             testID="onboarding-ev"
@@ -571,7 +571,7 @@ export default function OnboardingScreen() {
             </Text>
           </View>
           <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>EV chargers</Text>
+            <Text style={styles.reviewLabel}>EV Charging</Text>
             <Text style={styles.reviewValue} testID="onboarding-review-ev">
               {hasEvChargers ? 'Yes' : 'No'}
             </Text>
