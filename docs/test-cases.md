@@ -214,7 +214,7 @@ Unit: `src/lib/walkIn.test.ts`
 **WALKIN-04.** Check in to an area that is full or switched to Full. **Expect:** a confirmation is shown. Confirming still creates the session.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-05.** Open an open walk-in as staff. **Expect:** plate, vehicle, listing, area, status, and a collapsible price calculation. Edit details, Add fee, Apply payment, and End session are available.
+**WALKIN-05.** 🟧 Open an open walk-in as staff. **Expect:** plate, vehicle, listing, area, status, and a collapsible price calculation. A pencil in the blue header (label 'Edit details') opens Edit details. There is no Edit details button and no Open Chat. Add fee, Apply payment, and End session are available.
 Unit: `src/lib/walkIn.test.ts`
 
 **WALKIN-06.** Open Edit details for a walk-in, then for a reservation. **Expect:** the walk-in can change vehicle, plate, times, rate, and note. The reservation cannot be edited on this screen.
@@ -225,12 +225,12 @@ Unit: `src/lib/walkIn.test.ts`
 **WALKIN-08.** End a session that was overpaid, and cancel a reservation that already had a payment. **Expect:** a refund can be recorded for the extra amount.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-09.** 🟧 Open Add fee on a session with saved fees. Tap a saved fee. **Expect:** it is applied immediately (no **Add fee** button; no amount or quantity to edit). The Session page reloads with 'Added <fee> ₱X'. Tapping the same fee twice quickly adds it only once.
+**WALKIN-09.** 🟧 Open Add fee on a session with saved fees. Tap a saved fee. **Expect:** it is applied immediately (no **Add fee** button; no amount or quantity to edit). The Session page reloads with the fee in the balance and no 'Added <fee> ₱X' banner. Tapping the same fee twice quickly adds it only once.
 
 **WALKIN-09b.** 🟧 Open Add fee on a listing with no saved fees, then on one that has some. **Expect:** the **Saved fee** label has a **+** on its right. With none, the screen says 'No saved fees yet. Tap + to add a fee.' The custom form is not on the page until **+** is tapped, when **Add custom fee** opens in a bottom sheet. Submitting a name and amount adds it to the session as an additional charge with no preset (it is not added to Saved fees) and returns to the Session page. Close dismisses the sheet without adding. An additional fee can be removed while the session is open. A waiting reservation cannot take a fee, and Apply payment is hidden for it.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-10.** Open chat from a staff session that has a driver, then from one that does not. **Expect:** the first opens that driver's thread. The second opens the listing chat.
+**WALKIN-10.** 🟧 Open a staff session for a reservation booked by a driver (including one that has already started), then a walk-in. **Expect:** the reservation shows **Open Chat**, which opens that driver's thread. The walk-in has no Open Chat button.
 
 ## Availability
 

@@ -36,6 +36,7 @@ import {
   setRateLabel,
 } from '../../src/lib/walkIn';
 import { VEHICLE_TYPE_LABELS, type VehicleType } from '../../src/lib/searchFilters';
+import { Ionicons } from '@expo/vector-icons';
 import { formatLocalDateTime, formatPeso } from '../../src/utils/formatters';
 
 // One session (opened from Active Sessions or the Availability Sessions tab): see the amount
@@ -105,8 +106,9 @@ export default function SessionScreen() {
 
   useFocusEffect(
     React.useCallback(() => {
-      // Back from Edit details / Apply payment / Add fee: show their notice, drop a stale
-      // 'settle first' and any open fee confirmation.
+      // Back from Edit details / Apply payment / Add fee: show a returned notice (not the
+      // fee-added banner, which was removed), drop a stale 'settle first' and any open
+      // fee confirmation.
       setLocalNotice(null);
       setEndError(null);
       setConfirmFee(null);
@@ -326,9 +328,23 @@ export default function SessionScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="session-ready">
       <View style={styles.header}>
-        <Text style={styles.plate} testID="session-plate">
-          {s.plate}
-        </Text>
+        <View style={styles.headerRow}>
+          <Text style={[styles.plate, { flex: 1 }]} testID="session-plate">
+            {s.plate}
+          </Text>
+          {canEditSessionDetails(s) ? (
+            <TouchableOpacity
+              onPress={openEdit}
+              accessibilityRole="button"
+              accessibilityLabel="Edit details"
+              hitSlop={8}
+              style={styles.headerEdit}
+              testID="session-edit"
+            >
+              <Ionicons name="pencil" size={22} color="#fff" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
         <Text style={styles.headerMeta}>
           {VEHICLE_TYPE_LABELS[s.vehicle_type as VehicleType] || s.vehicle_type} · {s.location_name}
           {s.area_name ? ` (${s.area_name})` : ''} ·{' '}
@@ -521,17 +537,6 @@ export default function SessionScreen() {
         </Text>
       </View>
 
-      {canEditSessionDetails(s) ? (
-        <View style={styles.actions} testID="session-actions">
-          <Button
-            title="Edit details"
-            variant="outline"
-            onPress={openEdit}
-            testID="session-edit"
-            style={styles.action}
-          />
-        </View>
-      ) : null}
       {open && reservation && !pendingApproval ? (
         <View style={{ marginHorizontal: theme.spacing.md }}>{moneyButtons}</View>
       ) : null}
@@ -789,20 +794,18 @@ export default function SessionScreen() {
           {error}
         </Text>
       ) : null}
-      <Button
-        title="Open Chat"
-        icon="chatbubble-outline"
-        variant="outline"
-        onPress={() =>
-          router.push(
-            (s.driver_id
-              ? `/chat/${s.location_id}?driverId=${s.driver_id}`
-              : `/chat/${s.location_id}`) as never
-          )
-        }
-        testID="session-chat"
-        style={styles.chat}
-      />
+      {/* PAD-11: walk-ins have no driver account, so Open Chat is only for sessions
+          booked by a driver (driver_id is set on reservations, never on walk-ins). */}
+      {s.driver_id ? (
+        <Button
+          title="Open Chat"
+          icon="chatbubble-outline"
+          variant="outline"
+          onPress={() => router.push(`/chat/${s.location_id}?driverId=${s.driver_id}` as never)}
+          testID="session-chat"
+          style={styles.chat}
+        />
+      ) : null}
     </ScrollView>
   );
 }
@@ -830,12 +833,6 @@ const styles = StyleSheet.create({
   chat: {
     marginHorizontal: theme.spacing.md,
     marginBottom: theme.spacing.lg,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: theme.spacing.sm,
-    marginHorizontal: theme.spacing.md,
-    marginTop: theme.spacing.xs,
   },
   action: { flex: 1 },
   moneyRow: {
@@ -884,6 +881,14 @@ const styles = StyleSheet.create({
   },
   centered: { alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg },
   header: { padding: theme.spacing.lg, backgroundColor: theme.colors.primary },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  headerEdit: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   plate: { ...theme.typography.h2, color: '#fff' },
   headerMeta: { ...theme.typography.body, color: '#fff', opacity: 0.9 },
   section: {

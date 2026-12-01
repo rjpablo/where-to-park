@@ -91,7 +91,8 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | Walk-in check-in: area, vehicle, plate, start, optional end, Automatic or a chosen rate, price before save          |
 | 🟢     | One open session per plate per listing                                                                              |
 | 🟢     | A full area, or an area switched to Full, still accepts a session after staff confirm                               |
-| 🟢     | Edit details for an open walk-in. A reservation is not edited there                                                  |
+| 🟢     | 🟧 Edit details: pencil in the blue header on an open walk-in. A reservation is not edited there                     |
+| 🟢     | 🟧 Open Chat on the staff Session page only for sessions booked by a driver, not walk-ins                             |
 | 🟢     | Apply payment (cash or another method) against the balance                                                          |
 | 🟢     | 🟧 Add fee: tap a saved preset to apply it, or + for a custom fee in a sheet. Remove an additional fee while the session is open |
 | 🟢     | End session. A remaining balance can be paid or waived with a reason. Staff can waive only when the listing allows it |

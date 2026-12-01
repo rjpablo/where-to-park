@@ -73,14 +73,13 @@ export default function SessionFeeScreen() {
     setAddingId(null);
   };
 
-  const goBack = (notice: string) => {
+  const goBack = () => {
     router.dismissTo({
       pathname: '/staff/session',
       params: {
         id: id!,
         locationId: s.location_id,
         ...(from ? { from } : {}),
-        notice,
       },
     });
   };
@@ -119,7 +118,7 @@ export default function SessionFeeScreen() {
         return;
       }
       setCustomOpen(false);
-      goBack(`Added ${name} ${formatPeso(data.amount)}`);
+      goBack();
     } finally {
       endSave();
     }
@@ -138,7 +137,7 @@ export default function SessionFeeScreen() {
         setError(e?.message || walkInErrorMessage(data?.error));
         return;
       }
-      goBack(`Added ${preset.name} ${formatPeso(data.amount)}`);
+      goBack();
     } finally {
       endSave();
     }
