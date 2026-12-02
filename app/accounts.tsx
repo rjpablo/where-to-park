@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { useRouter } from 'expo-router';
 import { Button } from '../src/components/Button';
 import { theme } from '../src/lib/theme';
+import { showToast } from '../src/stores/toastStore';
 import { useAuthStore } from '../src/stores/authStore';
 import { useBottomInset } from '../src/hooks/useBottomInset';
 import { Avatar } from '../src/components/Avatar';
@@ -43,7 +44,7 @@ export default function AccountsScreen() {
     const res = await switchAccount(a.userId);
     setBusy(null);
     if (res.error === 'signed_out') {
-      setNotice(`${accountLabel(a)} is signed out. Tap it to sign in again.`);
+      showToast(`${accountLabel(a)} is signed out. Tap it to sign in again.`, 'info');
       return;
     }
     if (res.error) {
@@ -110,7 +111,7 @@ export default function AccountsScreen() {
                   setBusy(a.userId);
                   await signOutAccount(a.userId);
                   setBusy(null);
-                  setNotice(`Signed out ${accountLabel(a)}`);
+                  showToast(`Signed out ${accountLabel(a)}`, 'success');
                 }}
                 testID={`accounts-signout-yes-${a.userId}`}
               >
@@ -201,7 +202,7 @@ const styles = StyleSheet.create({
   confirm: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
   notice: {
     ...theme.typography.bodySmall,
-    color: theme.colors.text.secondary,
+    color: theme.colors.danger,
     marginVertical: theme.spacing.sm,
   },
   actions: { gap: theme.spacing.sm, marginTop: theme.spacing.lg },

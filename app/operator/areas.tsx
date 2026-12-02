@@ -12,6 +12,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import {
@@ -28,13 +29,11 @@ export default function AreasScreen() {
   // Edge-to-edge: the content ends just above the navigation bar (one inset).
   const bottomInset = useBottomInset(theme.spacing.lg);
   const router = useRouter();
-  const sp = useLocalSearchParams<{ locationId?: string | string[]; saved?: string | string[] }>();
+  const sp = useLocalSearchParams<{ locationId?: string | string[] }>();
   const locationId = firstParam(sp.locationId);
-  const saved = firstParam(sp.saved);
   const [areas, setAreas] = React.useState<Area[]>([]);
   const [areaName, setAreaName] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
-  const [notice, setNotice] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [locationName, setLocationName] = React.useState('Listing');
   // Area waiting for the delete confirmation, and the delete in flight.
@@ -84,7 +83,7 @@ export default function AreasScreen() {
     }
     setError(null);
     setAreaName('');
-    setNotice(`Area saved`);
+    showToast('Area saved', 'success');
     await load();
     // Straight to its settings (total spots, vehicle types, monitoring).
     if (data?.area_id) {
@@ -119,11 +118,6 @@ export default function AreasScreen() {
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="areas-ready">
       <Text style={styles.subtitle}>{locationName}</Text>
 
-      {saved ? (
-        <Text style={styles.notice} testID="areas-saved">
-          Saved {saved}
-        </Text>
-      ) : null}
       {areas.map((area) => (
         <View key={area.id} style={styles.row} testID={`area-row-${area.name}`}>
           <View style={styles.rowMain}>
@@ -174,11 +168,6 @@ export default function AreasScreen() {
           {error}
         </Text>
       ) : null}
-      {notice ? (
-        <Text style={styles.notice} testID="areas-notice">
-          {notice}
-        </Text>
-      ) : null}
 
       <Modal
         visible={!!pendingDelete}
@@ -189,7 +178,10 @@ export default function AreasScreen() {
         <View style={styles.backdrop}>
           <View style={styles.dialog} testID="area-delete-dialog">
             <Text style={styles.dialogTitle}>Delete '{pendingDelete?.name}'?</Text>
-            <Text style={styles.dialogBody}>This removes the area from {locationName}.</Text>
+            <Text style={styles.dialogBody}>
+              This removes the area and its rates from {locationName}. Past sessions keep their
+              history. You can reuse the name for a new area.
+            </Text>
             <Button
               title="Delete"
               variant="danger"
@@ -249,7 +241,6 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   error: { ...theme.typography.body, color: theme.colors.danger, marginTop: theme.spacing.md },
-  notice: { ...theme.typography.body, color: theme.colors.success, marginTop: theme.spacing.md },
   // Same dialog look as the listing delete (operator/hub).
   backdrop: {
     flex: 1,

@@ -12,6 +12,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { Avatar } from '../../src/components/Avatar';
@@ -35,7 +36,6 @@ export default function StaffScreen() {
   const [email, setEmail] = React.useState('');
   const [phone, setPhone] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
-  const [notice, setNotice] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [operatorName, setOperatorName] = React.useState('Operator');
   // Last invite sent (rj t181u): same answer whether or not the account exists.
@@ -92,7 +92,6 @@ export default function StaffScreen() {
 
   const sendInvite = async (target: { email: string | null; phone: string | null }) => {
     setError(null);
-    setNotice(null);
     setSending(true);
     const { data, error: rpcError } = await supabase.rpc('invite_staff', {
       p_operator_id: operatorId,
@@ -130,7 +129,6 @@ export default function StaffScreen() {
 
   const remove = async (member: any) => {
     setError(null);
-    setNotice(null);
     const { data, error: rpcError } = await supabase.rpc('remove_staff', {
       p_operator_id: operatorId,
       p_member_id: member.id,
@@ -139,7 +137,7 @@ export default function StaffScreen() {
       setError(rpcError?.message || String(data?.error));
       return;
     }
-    setNotice('Staff removed');
+    showToast('Staff removed', 'success');
     await load();
   };
 
@@ -154,7 +152,7 @@ export default function StaffScreen() {
       setCanWaive(!value);
       return;
     }
-    setNotice(value ? 'Staff may waive balances' : 'Waivers restricted to operator');
+    showToast(value ? 'Staff may waive balances' : 'Waivers restricted to operator', 'success');
   };
 
   if (loading) {
@@ -280,11 +278,6 @@ export default function StaffScreen() {
           {error}
         </Text>
       ) : null}
-      {notice ? (
-        <Text style={styles.notice} testID="staff-notice">
-          {notice}
-        </Text>
-      ) : null}
     </ScrollView>
   );
 }
@@ -343,5 +336,4 @@ const styles = StyleSheet.create({
   sentText: { ...theme.typography.body, color: theme.colors.success, fontWeight: '600' },
   link: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
   helpBox: { gap: theme.spacing.sm },
-  notice: { ...theme.typography.body, color: theme.colors.success, marginTop: theme.spacing.md },
 });

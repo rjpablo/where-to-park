@@ -7,15 +7,17 @@ import {
   ActivityIndicator,
   TextInput,
   TouchableOpacity,
+  Modal,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { FilterDropdown } from '../../src/components/FilterDropdown';
 import { SlideToConfirm } from '../../src/components/SlideToConfirm';
 import { AREA_SELECT, areaAllowsVehicle, sortAreas, type Area } from '../../src/lib/areas';
-import { reservationErrorMessage } from '../../src/lib/reservations';
+import { reservationErrorMessage, plannedPriceDetail } from '../../src/lib/reservations';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import {
@@ -25,16 +27,17 @@ import {
   isNegativeBalance,
   canApplyPayment,
   canEditSession,
+  canEditSessionDetails,
   paymentsDisplay,
   refundAmountError,
   startsIn,
   sessionReturnRoute,
   walkInErrorMessage,
   type PaymentMethod,
-  priceBreakdownLines,
   setRateLabel,
 } from '../../src/lib/walkIn';
 import { VEHICLE_TYPE_LABELS, type VehicleType } from '../../src/lib/searchFilters';
+import { Ionicons } from '@expo/vector-icons';
 import { formatLocalDateTime, formatPeso } from '../../src/utils/formatters';
 
 // One session (opened from Active Sessions or the Availability Sessions tab): see the amount
@@ -46,22 +49,13 @@ export default function SessionScreen() {
   const params = useLocalSearchParams<{
     id?: string | string[];
     from?: string | string[];
-    notice?: string | string[];
   }>();
   const id = firstParam(params.id);
   // Opened from the Availability Sessions tab: end / cancel return there instead.
   const from = firstParam(params.from);
   const [d, setD] = React.useState<any>(null);
   const [error, setError] = React.useState<string | null>(null);
-  // 'Session saved' / 'Payment … recorded' handed back by the Edit / Pay screens.
-  const returnedNotice = firstParam(params.notice) || null;
-  const [localNotice, setLocalNotice] = React.useState<string | null>(null);
-  const notice = localNotice ?? returnedNotice;
   const router = useRouter();
-  const setNotice = (text: string | null) => {
-    setLocalNotice(text);
-    if (returnedNotice) router.setParams({ notice: undefined });
-  };
   const [showPayments, setShowPayments] = React.useState(false);
   const [confirmFee, setConfirmFee] = React.useState<string | null>(null);
   const [feeError, setFeeError] = React.useState<string | null>(null);
@@ -69,12 +63,15 @@ export default function SessionScreen() {
   const [payAmount, setPayAmount] = React.useState('');
   const [cancelReason, setCancelReason] = React.useState('');
   const [cancelAttempt, setCancelAttempt] = React.useState(0);
+  const [cancelOpen, setCancelOpen] = React.useState(false);
   const [cancelError, setCancelError] = React.useState<string | null>(null);
   const [areas, setAreas] = React.useState<Area[]>([]);
   const [areaError, setAreaError] = React.useState<string | null>(null);
   const [approving, setApproving] = React.useState(false);
   const [rejecting, setRejecting] = React.useState(false);
   const [rejectAttempt, setRejectAttempt] = React.useState(0);
+  const [rejectOpen, setRejectOpen] = React.useState(false);
+  const [priceOpen, setPriceOpen] = React.useState(true);
   const [payMethod, setPayMethod] = React.useState<PaymentMethod>('cash');
   const [payNote, setPayNote] = React.useState('');
   const [payError, setPayError] = React.useState<string | null>(null);
@@ -101,9 +98,9 @@ export default function SessionScreen() {
 
   useFocusEffect(
     React.useCallback(() => {
-      // Back from Edit details / Apply payment / Add fee: show their notice, drop a stale
-      // 'settle first' and any open fee confirmation.
-      setLocalNotice(null);
+      // Back from Edit details / Apply payment / Add fee: drop a stale 'settle first'
+      // and any open fee confirmation. Success messages are toasts (shown by those
+      // screens or by the actions below) and stay visible over this page.
       setEndError(null);
       setConfirmFee(null);
       setFeeError(null);
@@ -128,7 +125,7 @@ export default function SessionScreen() {
       }
       setConfirmFee(null);
       setEndError(null);
-      setNotice(`Removed ${data.description} ${formatPeso(data.amount)}`);
+      showToast(`Removed ${data.description} ${formatPeso(data.amount)}`, 'success');
       await load();
     } finally {
       setRemoving(false);
@@ -152,7 +149,7 @@ export default function SessionScreen() {
         setPayError(e?.message || walkInErrorMessage(data?.error, data?.refundable));
         return;
       }
-      setNotice(`Refund of ${formatPeso(Number(payAmount))} recorded`);
+      showToast(`Refund of ${formatPeso(Number(payAmount))} recorded`, 'success');
       setPayAmount('');
       setPayNote('');
       await load();
@@ -190,10 +187,10 @@ export default function SessionScreen() {
         await load();
         return;
       }
+      showToast(`Reservation cancelled: ${d.session.plate}`, 'success');
       router.dismissTo(
         sessionReturnRoute(from, {
           locationId: d.session.location_id,
-          cancelled: d.session.plate,
         })
       );
     } finally {
@@ -211,7 +208,7 @@ export default function SessionScreen() {
         await load();
         return;
       }
-      setNotice('Reservation approved');
+      showToast('Reservation approved', 'success');
       await load();
     } finally {
       setApproving(false);
@@ -229,7 +226,7 @@ export default function SessionScreen() {
         await load();
         return;
       }
-      setNotice('Reservation rejected');
+      showToast('Reservation rejected', 'success');
       await load();
     } finally {
       setRejecting(false);
@@ -247,7 +244,7 @@ export default function SessionScreen() {
       setAreaError(reservationErrorMessage(data?.error || e?.message));
       return;
     }
-    setNotice('Area updated');
+    showToast('Area updated', 'success');
     await load();
   };
 
@@ -269,9 +266,8 @@ export default function SessionScreen() {
       // Staff are pushed by the server (notifications trigger -> send-push), not from here.
       // Back to the Active Sessions screen already in the stack (or open it), not a
       // second copy on top.
-      router.dismissTo(
-        sessionReturnRoute(from, { locationId: d.session.location_id, ended: d.session.plate })
-      );
+      showToast(`Session ended: ${d.session.plate}`, 'success');
+      router.dismissTo(sessionReturnRoute(from, { locationId: d.session.location_id }));
     } finally {
       setEnding(false);
     }
@@ -295,34 +291,50 @@ export default function SessionScreen() {
   const ended = s.status === 'ended';
   // A future start is a reservation (0049): cancelled, not ended, before it starts.
   const reservation = !ended && !!s.reservation;
+  const pendingApproval = reservation && s.approval_status === 'pending';
   const open = canEditSession(s);
-  // Apply payment (only with a balance) and Add fee: above End session (rj t134u); a
-  // reservation has no End, so they sit under Edit details there.
-  const moneyButtons = open ? (
-    <View style={styles.moneyRow} testID="session-money-actions">
-      {canApplyPayment(s, d.balance) ? (
+  // Apply payment (only with a balance) and Add fee: above End session (rj t134u). A
+  // reservation that is still For Approval has neither; an approved one does.
+  const moneyButtons =
+    open && !pendingApproval ? (
+      <View style={styles.moneyRow} testID="session-money-actions">
+        {canApplyPayment(s, d.balance) ? (
+          <Button
+            title="Apply payment"
+            onPress={() => openPay()}
+            testID="session-pay"
+            style={styles.action}
+          />
+        ) : null}
         <Button
-          title="Apply payment"
-          onPress={() => openPay()}
-          testID="session-pay"
+          title="Add fee"
+          variant="outline"
+          onPress={openFee}
+          testID="session-add-fee"
           style={styles.action}
         />
-      ) : null}
-      <Button
-        title="Add fee"
-        variant="outline"
-        onPress={openFee}
-        testID="session-add-fee"
-        style={styles.action}
-      />
-    </View>
-  ) : null;
+      </View>
+    ) : null;
   return (
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="session-ready">
       <View style={styles.header}>
-        <Text style={styles.plate} testID="session-plate">
-          {s.plate}
-        </Text>
+        <View style={styles.headerRow}>
+          <Text style={[styles.plate, { flex: 1 }]} testID="session-plate">
+            {s.plate}
+          </Text>
+          {canEditSessionDetails(s) ? (
+            <TouchableOpacity
+              onPress={openEdit}
+              accessibilityRole="button"
+              accessibilityLabel="Edit details"
+              hitSlop={8}
+              style={styles.headerEdit}
+              testID="session-edit"
+            >
+              <Ionicons name="pencil" size={22} color="#fff" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
         <Text style={styles.headerMeta}>
           {VEHICLE_TYPE_LABELS[s.vehicle_type as VehicleType] || s.vehicle_type} · {s.location_name}
           {s.area_name ? ` (${s.area_name})` : ''} ·{' '}
@@ -351,11 +363,39 @@ export default function SessionScreen() {
             Set rate: {setRateLabel(s)}
           </Text>
         ) : null}
-        {priceBreakdownLines(d.price, s.set_rate_name).map((line, i) => (
-          <Text key={i} style={styles.meta} testID={`session-part-${i}`}>
-            {line}
-          </Text>
-        ))}
+        {(() => {
+          const calc = plannedPriceDetail(d.price);
+          const canCalc = !!calc && (calc.lines.length > 0 || !!calc.summary);
+          if (!canCalc || !calc) return null;
+          return (
+            <>
+              <TouchableOpacity
+                onPress={() => setPriceOpen((v) => !v)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: priceOpen }}
+                testID="session-price-toggle"
+              >
+                <Text style={styles.toggle}>
+                  {priceOpen ? '▾ Hide calculation' : '▸ How this is calculated'}
+                </Text>
+              </TouchableOpacity>
+              {priceOpen ? (
+                <View testID="session-price-calc">
+                  {calc.summary ? <Text style={styles.meta}>{calc.summary}</Text> : null}
+                  {calc.lines.map((line, i) => (
+                    <Text
+                      key={`${line.label}-${i}`}
+                      style={styles.meta}
+                      testID={`session-part-${i}`}
+                    >
+                      {line.label} · {formatPeso(line.amount)}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+            </>
+          );
+        })()}
         {s.rate_changed_from?.name ? (
           <Text style={styles.rateChanged} testID="session-rate-changed">
             Rate changed from {s.rate_changed_from.name} (deactivated). Its hours are now priced by
@@ -375,7 +415,7 @@ export default function SessionScreen() {
               Extra fees: {formatPeso(d.extra_fees)}
             </Text>
             {d.charges.map((c: any) => {
-              const removable = open && c.type === 'additional_fee';
+              const removable = open && !pendingApproval && c.type === 'additional_fee';
               return (
                 <View key={c.id}>
                   <View style={styles.feeRow} testID={`fee-row-${c.description}`}>
@@ -487,27 +527,8 @@ export default function SessionScreen() {
         </Text>
       </View>
 
-      {open ? (
-        <View style={styles.actions} testID="session-actions">
-          <Button
-            title="Edit details"
-            variant="outline"
-            onPress={openEdit}
-            testID="session-edit"
-            style={styles.action}
-          />
-        </View>
-      ) : null}
-      {open && reservation ? (
+      {open && reservation && !pendingApproval ? (
         <View style={{ marginHorizontal: theme.spacing.md }}>{moneyButtons}</View>
-      ) : null}
-      {notice ? (
-        <Text
-          style={[styles.notice, { marginHorizontal: theme.spacing.md }]}
-          testID="session-notice"
-        >
-          {notice}
-        </Text>
       ) : null}
       {ended && Number(d.refundable) > 0 ? (
         <View style={styles.section} testID="session-payments">
@@ -605,47 +626,98 @@ export default function SessionScreen() {
             />
           )}
           <View style={{ marginTop: theme.spacing.md }}>
-            <SlideToConfirm
-              label="Slide to reject"
-              onConfirm={reject}
-              loading={rejecting}
-              resetKey={rejectAttempt}
+            <Button
+              title="Reject"
+              variant="danger"
+              onPress={() => setRejectOpen(true)}
               testID="reservation-reject"
             />
           </View>
         </View>
       ) : null}
 
-      {reservation ? (
+      {reservation && !pendingApproval ? (
         <View style={styles.section} testID="reservation-cancel-box">
-          <Text style={styles.heading}>Cancel reservation</Text>
-          <Text style={styles.meta}>
-            This reservation hasn't started, so it can't be ended yet. Cancelling closes it with no
-            parking fee. Payments already applied stay recorded (refund them outside the app).
-          </Text>
-          <TextInput
-            style={[styles.input, { marginTop: theme.spacing.sm }]}
-            value={cancelReason}
-            onChangeText={setCancelReason}
-            placeholder="Reason (optional)"
-            testID="cancel-reason"
+          <Button
+            title="Cancel reservation"
+            variant="danger"
+            onPress={() => setCancelOpen(true)}
+            testID="reservation-cancel"
           />
-          {cancelError ? (
-            <Text style={styles.error} testID="cancel-error">
-              {cancelError}
+        </View>
+      ) : null}
+      <Modal
+        visible={rejectOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!rejecting) setRejectOpen(false);
+        }}
+      >
+        <View style={styles.backdrop}>
+          <View style={styles.dialog} testID="reservation-reject-dialog">
+            <Text style={styles.dialogTitle}>Reject this reservation?</Text>
+            <SlideToConfirm
+              label="Slide to reject"
+              onConfirm={reject}
+              loading={rejecting}
+              resetKey={rejectAttempt}
+              testID="reservation-reject-slide"
+            />
+            <Button
+              title="Keep it"
+              variant="outline"
+              onPress={() => setRejectOpen(false)}
+              disabled={rejecting}
+              testID="reservation-reject-keep"
+            />
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={cancelOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!ending) setCancelOpen(false);
+        }}
+      >
+        <View style={styles.backdrop}>
+          <View style={styles.dialog} testID="reservation-cancel-dialog">
+            <Text style={styles.dialogTitle}>Cancel this reservation?</Text>
+            <Text style={styles.meta}>
+              It hasn't started, so cancelling closes it with no parking fee. Payments already
+              applied stay recorded.
             </Text>
-          ) : null}
-          <View style={{ marginTop: theme.spacing.sm }}>
+            <TextInput
+              style={styles.input}
+              value={cancelReason}
+              onChangeText={setCancelReason}
+              placeholder="Reason (optional)"
+              testID="cancel-reason"
+            />
+            {cancelError ? (
+              <Text style={styles.error} testID="cancel-error">
+                {cancelError}
+              </Text>
+            ) : null}
             <SlideToConfirm
               label="Slide to cancel"
               onConfirm={cancelReservation}
               loading={ending}
               resetKey={cancelAttempt}
-              testID="reservation-cancel"
+              testID="reservation-cancel-slide"
+            />
+            <Button
+              title="Keep it"
+              variant="outline"
+              onPress={() => setCancelOpen(false)}
+              disabled={ending}
+              testID="reservation-cancel-keep"
             />
           </View>
         </View>
-      ) : null}
+      </Modal>
 
       {!ended && !reservation ? (
         <View style={styles.section} testID="session-end-box">
@@ -704,19 +776,45 @@ export default function SessionScreen() {
           {error}
         </Text>
       ) : null}
+      {/* PAD-11: walk-ins have no driver account, so Open Chat is only for sessions
+          booked by a driver (driver_id is set on reservations, never on walk-ins). */}
+      {s.driver_id ? (
+        <Button
+          title="Open Chat"
+          icon="chatbubble-outline"
+          variant="outline"
+          onPress={() => router.push(`/chat/${s.location_id}?driverId=${s.driver_id}` as never)}
+          testID="session-chat"
+          style={styles.chat}
+        />
+      ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    padding: theme.spacing.lg,
+  },
+  dialog: {
+    backgroundColor: theme.colors.background,
+    borderRadius: 16,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+  },
+  dialogTitle: { ...theme.typography.h3, color: theme.colors.text.primary },
   areaDropdown: { maxWidth: '100%', alignSelf: 'flex-start', marginTop: theme.spacing.xs },
   refundRow: { color: theme.colors.danger },
-  actions: {
-    flexDirection: 'row',
-    gap: theme.spacing.sm,
+  chat: {
     marginHorizontal: theme.spacing.md,
-    marginTop: theme.spacing.xs,
+    marginBottom: theme.spacing.lg,
   },
   action: { flex: 1 },
   moneyRow: {
@@ -765,6 +863,14 @@ const styles = StyleSheet.create({
   },
   centered: { alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg },
   header: { padding: theme.spacing.lg, backgroundColor: theme.colors.primary },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  headerEdit: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   plate: { ...theme.typography.h2, color: '#fff' },
   headerMeta: { ...theme.typography.body, color: '#fff', opacity: 0.9 },
   section: {
@@ -822,6 +928,5 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.sm,
     marginVertical: theme.spacing.xs,
   },
-  notice: { ...theme.typography.body, color: theme.colors.success, marginTop: theme.spacing.sm },
   error: { ...theme.typography.body, color: theme.colors.danger, margin: theme.spacing.md },
 });

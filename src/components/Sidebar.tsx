@@ -15,7 +15,12 @@ import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
-import { buildSidebarItems, needsAttention, type SidebarItem } from '../lib/sidebar';
+import {
+  buildSidebarItems,
+  listSpaceSignInRoute,
+  needsAttention,
+  type SidebarItem,
+} from '../lib/sidebar';
 import { theme } from '../lib/theme';
 import { useAuthStore } from '../stores/authStore';
 import { useSidebarStore } from '../stores/sidebarStore';
@@ -52,10 +57,10 @@ export function SidebarToggle() {
   );
 }
 
-type Props = { hasWorkspace: boolean };
+type Props = { hasWorkspace: boolean; canReport?: boolean };
 
 /** Collapsible drawer with the account destinations (replaces the Profile screen buttons). */
-export function Sidebar({ hasWorkspace }: Props) {
+export function Sidebar({ hasWorkspace, canReport }: Props) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -96,7 +101,10 @@ export function Sidebar({ hasWorkspace }: Props) {
     }
   }, [open, progress, refresh]);
 
-  const items = buildSidebarItems(user ? { isAdmin: !!user.is_admin, hasWorkspace } : null, counts);
+  const items = buildSidebarItems(
+    user ? { isAdmin: !!user.is_admin, hasWorkspace, canReport } : null,
+    counts
+  );
 
   const close = () => setOpen(false);
 
@@ -119,6 +127,10 @@ export function Sidebar({ hasWorkspace }: Props) {
       } finally {
         setBusy(null);
       }
+      return;
+    }
+    if (it.key === 'list_space' && !user) {
+      go(listSpaceSignInRoute());
       return;
     }
     if (it.key === 'list_space' && user) {

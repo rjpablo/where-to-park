@@ -3,12 +3,20 @@ import { View, Text, StyleSheet, TextInput, ScrollView, Image, Switch } from 're
 import { useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { FacilityPhotoField } from '../../src/components/FacilityPhotoField';
+import { EvChargersSwitch } from '../../src/components/EvChargersSwitch';
 import { MapPinPicker } from '../../src/components/map/MapPinPicker';
-import { reservationErrorMessage } from '../../src/lib/reservations';
+import { getGeocoder, resolveListingAddress } from '../../src/lib/geocoding';
+import {
+  normalizeReservationNote,
+  reservationErrorMessage,
+  reservationNoteError,
+} from '../../src/lib/reservations';
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
+import { parseListingCapacity } from '../../src/lib/listingCapacity';
 import { PHOTO_UPLOAD_ERROR, uploadLocationPhoto } from '../../src/lib/storageUpload';
 import { theme } from '../../src/lib/theme';
+import { showToast } from '../../src/stores/toastStore';
 import {
   RATE_TYPES,
   RATE_TYPE_LABELS,
@@ -20,6 +28,7 @@ import {
 import type { Coordinate } from '../../src/components/map/types';
 import type { ProcessedImage } from '../../src/utils/processImage';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
+import { listingMenuRoute } from '../../src/lib/listingRoutes';
 
 type ListingType = 'commercial' | 'residential';
 
@@ -35,10 +44,16 @@ export default function OnboardingScreen() {
   const [step, setStep] = React.useState(1);
   const [locationName, setLocationName] = React.useState('');
   const [address, setAddress] = React.useState('');
+  const [addressDerived, setAddressDerived] = React.useState(true);
   const [listingType, setListingType] = React.useState<ListingType>('commercial');
   const [pin, setPin] = React.useState<Coordinate>({ latitude: 16.412, longitude: 120.596 });
   const [capacity, setCapacity] = React.useState('10');
+  const [trackCapacity, setTrackCapacity] = React.useState(false);
+  const [freeParking, setFreeParking] = React.useState(false);
+  // PAD-9: unchecked by default.
+  const [hasEvChargers, setHasEvChargers] = React.useState(false);
   const [allowReservations, setAllowReservations] = React.useState(false);
+  const [reservationNote, setReservationNote] = React.useState('');
   const [rateType, setRateType] = React.useState<RateType>('hourly');
   const [rate, setRate] = React.useState('50.00');
   const [dailyRate, setDailyRate] = React.useState('');
@@ -51,7 +66,6 @@ export default function OnboardingScreen() {
   const [photo, setPhoto] = React.useState<ProcessedImage | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [success, setSuccess] = React.useState<string | null>(null);
   const [createdLocationId, setCreatedLocationId] = React.useState<string | null>(null);
   const defaultRateIdRef = React.useRef<string | null>(null);
   const [photoError, setPhotoError] = React.useState<string | null>(null);
@@ -68,19 +82,28 @@ export default function OnboardingScreen() {
 
   const handleNext = () => {
     setError(null);
-    if (step === 1 && (!locationName.trim() || !address.trim())) {
-      setError('Name and address are required');
+    if (step === 1 && !locationName.trim()) {
+      setError('Name is required');
       return;
     }
     if (step === 3) {
-      const cap = Number(capacity);
-      if (!Number.isFinite(cap) || cap < 1) {
-        setError('Capacity must be at least 1');
+      const parsed = parseListingCapacity(capacity);
+      if ('error' in parsed) {
+        setError(parsed.error);
         return;
       }
-      const rateError = validateDefaultRate(rateInput);
-      if (rateError) {
-        setError(rateError);
+      if (!freeParking) {
+        const rateError = validateDefaultRate(rateInput);
+        if (rateError) {
+          setError(rateError);
+          return;
+        }
+      }
+    }
+    if (step === 4) {
+      const noteError = reservationNoteError(reservationNote);
+      if (noteError) {
+        setError(noteError);
         return;
       }
     }
@@ -110,29 +133,47 @@ export default function OnboardingScreen() {
   };
 
   const openListing = (locationId: string) => {
-    // Replace the form in history so Back cannot return to a submitted form.
-    router.replace(`/location/${locationId}`);
+    // Open the listing menu (rj PAD-5), replacing the form in history so Back
+    // cannot return to a submitted form.
+    router.replace(listingMenuRoute(locationId));
   };
 
   const handleFinish = async () => {
+    const noteError = reservationNoteError(reservationNote);
+    if (noteError) {
+      setError(noteError);
+      return;
+    }
+    const parsedCapacity = parseListingCapacity(capacity);
+    if ('error' in parsedCapacity) {
+      setError(parsedCapacity.error);
+      return;
+    }
     if (submitLock.current) return;
     submitLock.current = true;
     setSubmitting(true);
     setError(null);
-    setSuccess(null);
     setPhotoError(null);
     let navigated = false;
     try {
       let locationId = createdLocationId;
+      const listingAddress = await resolveListingAddress(address, pin, (coordinate) =>
+        getGeocoder().reverseAddress(coordinate)
+      );
+      if (listingAddress !== address) setAddress(listingAddress);
       if (!locationId) {
         const { data, error: rpcError } = await supabase.rpc('create_location', {
           p_name: locationName.trim(),
-          p_address: address.trim(),
+          p_address: listingAddress,
           p_lat: pin.latitude,
           p_lng: pin.longitude,
-          p_capacity: Number(capacity),
+          p_capacity: parsedCapacity.capacity,
           // create_location always seeds an hourly default; it is retyped below.
-          p_hourly_amount: rateType === 'hourly' ? Number(rate) : 0,
+          // A free listing skips that rate.
+          p_hourly_amount: freeParking || rateType !== 'hourly' ? 0 : Number(rate),
+          p_is_free: freeParking,
+          p_has_ev_chargers: hasEvChargers,
+          p_monitored: trackCapacity,
           p_listing_type: listingType,
           p_rules: rules.trim() || null,
         });
@@ -146,7 +187,7 @@ export default function OnboardingScreen() {
         defaultRateIdRef.current = data.rate_id ?? null;
       }
 
-      if (rateType !== 'hourly' && !rateSaved && locationId) {
+      if (!freeParking && rateType !== 'hourly' && !rateSaved && locationId) {
         const { data: rateData, error: rateError } = await supabase.rpc('upsert_rate', {
           p_location_id: locationId,
           p_name: 'Standard Rate',
@@ -178,7 +219,7 @@ export default function OnboardingScreen() {
         const uploaded = await uploadCover(locationId);
         if (!uploaded) {
           // Listing exists; let the operator retry the photo or continue without it.
-          setSuccess(`Submitted ${locationName.trim()} for verification`);
+          showToast(`Submitted ${locationName.trim()} for verification`, 'success');
           return;
         }
       }
@@ -186,6 +227,7 @@ export default function OnboardingScreen() {
       const { data: flagData, error: flagError } = await supabase.rpc('set_reservation_requests', {
         p_location_id: locationId,
         p_enabled: allowReservations,
+        p_note: normalizeReservationNote(reservationNote) ?? '',
       });
       if (flagError || flagData?.error) {
         setError(flagError?.message || reservationErrorMessage(flagData?.error));
@@ -195,7 +237,7 @@ export default function OnboardingScreen() {
       navigated = true;
       openListing(locationId!);
     } catch (err: any) {
-      setError(err.message || 'Could not create location');
+      setError(err.message || 'Could not create the listing');
     } finally {
       if (!navigated) {
         submitLock.current = false;
@@ -228,24 +270,13 @@ export default function OnboardingScreen() {
         <View style={styles.stepContent} testID="onboarding-step-1">
           <Text style={styles.stepHeading}>Basic Information</Text>
 
-          <Text style={styles.label}>Location Name *</Text>
+          <Text style={styles.label}>Listing name *</Text>
           <TextInput
             style={styles.input}
             value={locationName}
             onChangeText={setLocationName}
             placeholder="e.g., SM City Baguio Parking"
             testID="onboarding-name"
-          />
-
-          <Text style={styles.label}>Address *</Text>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            value={address}
-            onChangeText={setAddress}
-            placeholder="Full address"
-            multiline
-            numberOfLines={3}
-            testID="onboarding-address"
           />
 
           <Text style={styles.label}>Listing type</Text>
@@ -260,6 +291,12 @@ export default function OnboardingScreen() {
               />
             ))}
           </View>
+
+          <EvChargersSwitch
+            value={hasEvChargers}
+            onChange={setHasEvChargers}
+            testID="onboarding-ev"
+          />
         </View>
       )}
 
@@ -271,116 +308,166 @@ export default function OnboardingScreen() {
             initialCoordinate={pin}
             onCoordinateSelect={setPin}
             onMapGestureChange={(active) => setPageScroll(!active)}
+            address={address}
+            onAddressChange={setAddress}
+            addressDerived={addressDerived}
+            onAddressDerivedChange={setAddressDerived}
+            addressTestID="onboarding-address"
           />
         </View>
       )}
 
       {step === 3 && (
         <View style={styles.stepContent} testID="onboarding-step-3">
-          <Text style={styles.stepHeading}>Capacity and rate</Text>
+          <Text style={styles.stepHeading}>{freeParking ? 'Capacity' : 'Capacity and rate'}</Text>
 
-          <Text style={styles.label}>Total Capacity *</Text>
-          <TextInput
-            style={styles.input}
-            value={capacity}
-            onChangeText={setCapacity}
-            placeholder="10"
-            keyboardType="numeric"
-            testID="onboarding-capacity"
-          />
-
-          <Text style={styles.label}>Default rate type *</Text>
-          <View style={styles.chips}>
-            {RATE_TYPES.map((type) => (
-              <Button
-                key={type}
-                title={RATE_TYPE_LABELS[type]}
-                variant={rateType === type ? 'primary' : 'outline'}
-                size="small"
-                onPress={() => setRateType(type)}
-                testID={`onboarding-rate-type-${type}`}
-              />
-            ))}
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.switchLabel}>Free parking</Text>
+              <Text style={styles.switchHint}>
+                Drivers are not charged. A rate is not required.
+              </Text>
+            </View>
+            <Switch
+              value={freeParking}
+              onValueChange={(on) => {
+                setFreeParking(on);
+                if (!on) setTrackCapacity(false);
+              }}
+              accessibilityLabel="Free parking"
+              testID="onboarding-free"
+            />
           </View>
 
-          {rateType === 'hourly' && (
-            <>
-              <Text style={styles.label}>Hourly Rate (₱) *</Text>
-              <TextInput
-                style={styles.input}
-                value={rate}
-                onChangeText={setRate}
-                placeholder="50.00"
-                keyboardType="decimal-pad"
-                testID="onboarding-rate"
-              />
-            </>
-          )}
-          {rateType === 'daily' && (
-            <>
-              <Text style={styles.label}>Daily Rate (₱) *</Text>
-              <TextInput
-                style={styles.input}
-                value={dailyRate}
-                onChangeText={setDailyRate}
-                placeholder="300.00"
-                keyboardType="decimal-pad"
-                testID="onboarding-rate-daily"
-              />
-            </>
-          )}
-          {rateType === 'monthly' && (
-            <>
-              <Text style={styles.label}>Monthly Rate (₱) *</Text>
-              <TextInput
-                style={styles.input}
-                value={monthlyRate}
-                onChangeText={setMonthlyRate}
-                placeholder="3500.00"
-                keyboardType="decimal-pad"
-                testID="onboarding-rate-monthly"
-              />
-            </>
-          )}
-          {rateType === 'flat_then_hourly' && (
-            <>
-              <Text style={styles.label}>First N hours *</Text>
-              <TextInput
-                style={styles.input}
-                value={firstHours}
-                onChangeText={setFirstHours}
-                placeholder="3"
-                keyboardType="numeric"
-                testID="onboarding-rate-first-hours"
-              />
-              <Text style={styles.label}>Flat amount for the first N hours (₱) *</Text>
-              <TextInput
-                style={styles.input}
-                value={firstAmount}
-                onChangeText={setFirstAmount}
-                placeholder="100.00"
-                keyboardType="decimal-pad"
-                testID="onboarding-rate-first-amount"
-              />
-              <Text style={styles.label}>Succeeding hourly rate (₱) *</Text>
-              <TextInput
-                style={styles.input}
-                value={succeedingRate}
-                onChangeText={setSucceedingRate}
-                placeholder="30.00"
-                keyboardType="decimal-pad"
-                testID="onboarding-rate-succeeding"
-              />
-            </>
-          )}
-
-          <View style={styles.info}>
-            <Text style={styles.infoText}>✓ Default rate type: {RATE_TYPE_LABELS[rateType]}</Text>
-            <Text style={styles.infoText}>✓ You can add more rates later under Rates</Text>
-            {rateType === 'hourly' || rateType === 'flat_then_hourly' ? (
-              <Text style={styles.infoText}>✓ Billing is per started hour</Text>
-            ) : null}
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.switchLabel}>Track capacity</Text>
+              <Text style={styles.switchHint}>
+                {trackCapacity
+                  ? 'Drivers see how many spots are free.'
+                  : 'Spots are not counted. The number is kept.'}
+              </Text>
+            </View>
+            <Switch
+              value={trackCapacity}
+              onValueChange={setTrackCapacity}
+              accessibilityLabel="Track capacity"
+              testID="onboarding-track"
+            />
           </View>
+
+          {trackCapacity ? (
+            <>
+              <Text style={styles.label}>Total Capacity *</Text>
+              <TextInput
+                style={styles.input}
+                value={capacity}
+                onChangeText={setCapacity}
+                placeholder="10"
+                keyboardType="number-pad"
+                testID="onboarding-capacity"
+              />
+            </>
+          ) : null}
+
+          {freeParking ? null : (
+            <>
+              <Text style={styles.label}>Default rate type *</Text>
+              <View style={styles.chips}>
+                {RATE_TYPES.map((type) => (
+                  <Button
+                    key={type}
+                    title={RATE_TYPE_LABELS[type]}
+                    variant={rateType === type ? 'primary' : 'outline'}
+                    size="small"
+                    onPress={() => setRateType(type)}
+                    testID={`onboarding-rate-type-${type}`}
+                  />
+                ))}
+              </View>
+
+              {rateType === 'hourly' && (
+                <>
+                  <Text style={styles.label}>Hourly Rate (₱) *</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={rate}
+                    onChangeText={setRate}
+                    placeholder="50.00"
+                    keyboardType="decimal-pad"
+                    testID="onboarding-rate"
+                  />
+                </>
+              )}
+              {rateType === 'daily' && (
+                <>
+                  <Text style={styles.label}>Daily Rate (₱) *</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={dailyRate}
+                    onChangeText={setDailyRate}
+                    placeholder="300.00"
+                    keyboardType="decimal-pad"
+                    testID="onboarding-rate-daily"
+                  />
+                </>
+              )}
+              {rateType === 'monthly' && (
+                <>
+                  <Text style={styles.label}>Monthly Rate (₱) *</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={monthlyRate}
+                    onChangeText={setMonthlyRate}
+                    placeholder="3500.00"
+                    keyboardType="decimal-pad"
+                    testID="onboarding-rate-monthly"
+                  />
+                </>
+              )}
+              {rateType === 'flat_then_hourly' && (
+                <>
+                  <Text style={styles.label}>First N hours *</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={firstHours}
+                    onChangeText={setFirstHours}
+                    placeholder="3"
+                    keyboardType="numeric"
+                    testID="onboarding-rate-first-hours"
+                  />
+                  <Text style={styles.label}>Flat amount for the first N hours (₱) *</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={firstAmount}
+                    onChangeText={setFirstAmount}
+                    placeholder="100.00"
+                    keyboardType="decimal-pad"
+                    testID="onboarding-rate-first-amount"
+                  />
+                  <Text style={styles.label}>Succeeding hourly rate (₱) *</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={succeedingRate}
+                    onChangeText={setSucceedingRate}
+                    placeholder="30.00"
+                    keyboardType="decimal-pad"
+                    testID="onboarding-rate-succeeding"
+                  />
+                </>
+              )}
+
+              <View style={styles.info}>
+                <Text style={styles.infoText}>
+                  ✓ Default rate type: {RATE_TYPE_LABELS[rateType]}
+                </Text>
+                <Text style={styles.infoText}>✓ You can add more rates later under Rates</Text>
+                {rateType === 'hourly' || rateType === 'flat_then_hourly' ? (
+                  <Text style={styles.infoText}>✓ Billing is per started hour</Text>
+                ) : null}
+              </View>
+            </>
+          )}
         </View>
       )}
 
@@ -413,15 +500,34 @@ export default function OnboardingScreen() {
               testID="onboarding-reservations"
             />
           </View>
+          {allowReservations ? (
+            <View>
+              <Text style={styles.label}>Note for drivers</Text>
+              <Text style={styles.switchHint}>
+                Shown after a driver sends a request, and added to the chat. For example, how to pay
+                the reservation fee.
+              </Text>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                value={reservationNote}
+                onChangeText={setReservationNote}
+                placeholder="Pay the reservation fee by GCash to…"
+                multiline
+                testID="onboarding-reservation-note"
+              />
+            </View>
+          ) : null}
 
           <Text style={styles.label}>Facility photo (optional)</Text>
           <FacilityPhotoField photo={photo} onChange={setPhoto} testID="onboarding-photo" />
 
-          <View style={styles.info}>
-            <Text style={styles.infoTitle}>Cash only (Phase 1)</Text>
-            <Text style={styles.infoText}>✓ Accept cash at the location</Text>
-            <Text style={styles.infoText}>✓ GCash/Maya come later — no commissions</Text>
-          </View>
+          {freeParking ? null : (
+            <View style={styles.info}>
+              <Text style={styles.infoTitle}>Cash only (Phase 1)</Text>
+              <Text style={styles.infoText}>✓ Accept cash at the location</Text>
+              <Text style={styles.infoText}>✓ GCash/Maya come later — no commissions</Text>
+            </View>
+          )}
         </View>
       )}
 
@@ -430,12 +536,14 @@ export default function OnboardingScreen() {
           <Text style={styles.stepHeading}>Review & Submit</Text>
 
           <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Location</Text>
+            <Text style={styles.reviewLabel}>Listing</Text>
             <Text style={styles.reviewValue}>{locationName}</Text>
           </View>
           <View style={styles.reviewItem}>
             <Text style={styles.reviewLabel}>Address</Text>
-            <Text style={styles.reviewValue}>{address}</Text>
+            <Text style={styles.reviewValue} testID="onboarding-review-address">
+              {address.trim() || 'From the pin'}
+            </Text>
           </View>
           <View style={styles.reviewItem}>
             <Text style={styles.reviewLabel}>Type</Text>
@@ -449,11 +557,23 @@ export default function OnboardingScreen() {
           </View>
           <View style={styles.reviewItem}>
             <Text style={styles.reviewLabel}>Capacity</Text>
-            <Text style={styles.reviewValue}>{capacity} spaces</Text>
+            <Text style={styles.reviewValue} testID="onboarding-review-capacity">
+              {trackCapacity
+                ? `${capacity.trim()} spaces`
+                : `${capacity.trim()} spaces, not counted`}
+            </Text>
           </View>
           <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Rate</Text>
-            <Text style={styles.reviewValue}>{describeDefaultRate(rateInput)}</Text>
+            <Text style={styles.reviewLabel}>Price</Text>
+            <Text style={styles.reviewValue} testID="onboarding-review-price">
+              {freeParking ? 'Free' : describeDefaultRate(rateInput)}
+            </Text>
+          </View>
+          <View style={styles.reviewItem}>
+            <Text style={styles.reviewLabel}>EV Charging</Text>
+            <Text style={styles.reviewValue} testID="onboarding-review-ev">
+              {hasEvChargers ? 'Yes' : 'No'}
+            </Text>
           </View>
           <View style={styles.reviewItem}>
             <Text style={styles.reviewLabel}>Rules</Text>
@@ -465,6 +585,14 @@ export default function OnboardingScreen() {
               {allowReservations ? 'Requests allowed' : 'Requests off'}
             </Text>
           </View>
+          {allowReservations && reservationNote.trim() ? (
+            <View style={styles.reviewItem}>
+              <Text style={styles.reviewLabel}>Note for drivers</Text>
+              <Text style={styles.reviewValue} testID="onboarding-review-reservation-note">
+                {reservationNote.trim()}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.reviewItem}>
             <Text style={styles.reviewLabel}>Photo</Text>
             {photo?.uri ? (
@@ -477,14 +605,17 @@ export default function OnboardingScreen() {
               <Text style={styles.reviewValue}>None</Text>
             )}
           </View>
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Payment</Text>
-            <Text style={styles.reviewValue}>Cash only</Text>
-          </View>
+          {freeParking ? null : (
+            <View style={styles.reviewItem}>
+              <Text style={styles.reviewLabel}>Payment</Text>
+              <Text style={styles.reviewValue}>Cash only</Text>
+            </View>
+          )}
 
           <View style={styles.info}>
             <Text style={styles.infoText}>
-              Your listing will be published as Unverified until an admin reviews it.
+              Your listing stays hidden until an admin publishes it. It can go live before it is
+              verified.
             </Text>
           </View>
         </View>
@@ -493,11 +624,6 @@ export default function OnboardingScreen() {
       {error ? (
         <Text style={styles.error} testID="onboarding-error">
           {error}
-        </Text>
-      ) : null}
-      {success ? (
-        <Text style={styles.success} testID="onboarding-success">
-          {success}
         </Text>
       ) : null}
       {photoError && createdLocationId ? (
@@ -694,11 +820,5 @@ const styles = StyleSheet.create({
     ...theme.typography.body,
     color: theme.colors.danger,
     paddingHorizontal: theme.spacing.lg,
-  },
-  success: {
-    ...theme.typography.body,
-    color: theme.colors.success,
-    paddingHorizontal: theme.spacing.lg,
-    fontWeight: '600',
   },
 });

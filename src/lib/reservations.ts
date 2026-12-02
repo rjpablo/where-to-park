@@ -27,6 +27,30 @@ export function reservationsAllowed(policies: unknown): boolean {
   return onePolicy(policies)?.reservations_enabled === true;
 }
 
+/** Operator note shown to a driver after they request a spot. */
+export const RESERVATION_NOTE_MAX = 500;
+
+/** Blank becomes null. The text is otherwise unchanged, including when it is too long. */
+export function normalizeReservationNote(raw: string | null | undefined): string | null {
+  const text = raw?.trim() ?? '';
+  return text ? text : null;
+}
+
+/** Why a note cannot be saved, or null when it is empty or short enough. */
+export function reservationNoteError(raw: string | null | undefined): string | null {
+  const text = normalizeReservationNote(raw);
+  if (text && text.length > RESERVATION_NOTE_MAX) {
+    return `Keep the note to ${RESERVATION_NOTE_MAX} characters.`;
+  }
+  return null;
+}
+
+/** The note to show the driver, or null when the listing left none. */
+export function reservationDriverNote(note: unknown): string | null {
+  if (typeof note !== 'string') return null;
+  return normalizeReservationNote(note);
+}
+
 type AreaPick = {
   is_main?: boolean | null;
   name?: string | null;
@@ -90,6 +114,7 @@ const ERRORS: Record<string, string> = {
   not_pending: 'This reservation can no longer be changed.',
   same_plate_overlap:
     'This reservation overlaps another reservation for the same plate, so it cannot be approved.',
+  note_too_long: `Keep the note to ${RESERVATION_NOTE_MAX} characters.`,
   not_authenticated: 'Sign in to reserve a spot.',
   not_found: 'That listing or reservation could not be found.',
   'Permission denied': "You don't have access to do that.",
@@ -102,4 +127,92 @@ const ERRORS: Record<string, string> = {
 export function reservationErrorMessage(code: unknown): string {
   const c = String(code ?? '');
   return ERRORS[c] || c || 'Something went wrong';
+}
+
+export type PlannedPriceLine = { label: string; amount: number };
+
+/** What to show under the total: billed time, the sentence that explains it, and each rate. */
+export type PlannedPriceDetail = {
+  amount: number | null;
+  summary: string | null;
+  note: string | null;
+  lines: PlannedPriceLine[];
+};
+
+function finite(value: unknown): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** One rate in a price breakdown. A flat rate becomes the flat window plus succeeding hours. */
+function pricePartLines(part: Record<string, unknown>, named: boolean): PlannedPriceLine[] {
+  const amount = finite(part.amount);
+  if (amount == null) return [];
+  const name = String(part.rate_name || 'Rate');
+  const months = finite(part.months);
+  if (months != null && months > 0) return [{ label: `${name}: ${months} mo`, amount }];
+
+  if (part.rate_type === 'free') return [{ label: 'Free', amount: 0 }];
+
+  if (part.rate_type === 'overnight') {
+    const nights = finite(part.nights);
+    const n = nights != null && nights > 0 ? nights : 1;
+    return [{ label: `Overnight: ${n} ${n === 1 ? 'night' : 'nights'}`, amount }];
+  }
+
+  const firstHours = finite(part.first_hours);
+  const firstAmount = finite(part.first_amount);
+  if (
+    part.rate_type === 'flat_then_hourly' &&
+    firstHours != null &&
+    firstHours > 0 &&
+    firstAmount != null
+  ) {
+    const prefix = named ? `${name} · ` : '';
+    const lines: PlannedPriceLine[] = [
+      { label: `${prefix}Flat for first ${firstHours}h`, amount: firstAmount },
+    ];
+    const succeedingHours = finite(part.succeeding_hours);
+    const succeedingAmount = finite(part.succeeding_amount);
+    if (succeedingHours != null && succeedingHours > 0 && succeedingAmount != null) {
+      lines.push({
+        label: `${prefix}${succeedingHours} succeeding ${succeedingHours === 1 ? 'hour' : 'hours'}`,
+        amount: succeedingAmount,
+      });
+    }
+    return lines;
+  }
+
+  const hours = finite(part.hours);
+  if (hours != null) return [{ label: `${name}: ${hours}h`, amount }];
+  return [{ label: name, amount }];
+}
+
+/** Reads a session_price / reservation quote object. Null when it has nothing to show. */
+export function plannedPriceDetail(price: unknown): PlannedPriceDetail | null {
+  if (!price || typeof price !== 'object') return null;
+  const row = price as Record<string, unknown>;
+  const amount = finite(row.amount);
+  const parts = Array.isArray(row.breakdown) ? row.breakdown : [];
+  const named = parts.length > 1;
+  const lines: PlannedPriceLine[] = [];
+  let monthly = false;
+  for (const part of parts) {
+    if (!part || typeof part !== 'object') continue;
+    const p = part as Record<string, unknown>;
+    if (finite(p.months) != null && finite(p.months)! > 0) monthly = true;
+    lines.push(...pricePartLines(p, named));
+  }
+  const billedMonths = finite(row.billed_months);
+  const billedHours = finite(row.billed_hours);
+  let summary: string | null = null;
+  if (monthly || (billedMonths != null && billedMonths > 0)) {
+    const n = billedMonths != null && billedMonths > 0 ? billedMonths : null;
+    summary =
+      n == null ? 'Billed in started months' : `${n} ${n === 1 ? 'month' : 'months'} billed`;
+  } else if (billedHours != null && billedHours > 0) {
+    summary = `${billedHours} ${billedHours === 1 ? 'hour' : 'hours'} billed`;
+  }
+  if (amount == null && lines.length === 0 && !summary) return null;
+  return { amount, summary, note: null, lines };
 }

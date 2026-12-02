@@ -113,6 +113,9 @@ export type SearchResult = {
   avg_rating: number | null;
   review_count: number;
   has_monthly: boolean;
+  is_free?: boolean;
+  /** 0101 (PAD-9): the listing has EV chargers. */
+  has_ev_chargers?: boolean;
 };
 
 export type Vehicle = {
