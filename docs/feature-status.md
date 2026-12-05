@@ -155,7 +155,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟡     | 🟧 Reset emails reach real users: needs custom SMTP (built-in mailer sends only to the team, ~2/hour)       |
 | 🟢     | Accounts saved on this device: switch, add, sign out one, continue as a guest                               |
 | 🟢     | Profile name, photo, and maps app. The photo is used in chat and reviews                                    |
-| 🟢     | Saved vehicles: type, plate, optional nickname, one default. + New vehicle opens the form in a sheet. Search starts on that type |
+| 🟢     | Saved vehicles: type, plate, optional nickname, one default. + New vehicle opens the form in a sheet. Delete asks first and hides the vehicle. Search starts on that type |
 | 🟢     | Shortcuts                                                                                                    |
 | 🟢     | Privacy Policy, public. Discloses AdMob ads and the advertising ID                                           |
 | 🟢     | Contact Us for guests and signed-in people: category, message, up to five images                             |

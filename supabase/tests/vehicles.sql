@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(6);
+SELECT plan(9);
 
 SELECT ok(
   EXISTS (
@@ -46,6 +46,42 @@ SELECT is(
   (SELECT COUNT(*)::INTEGER FROM vehicles WHERE driver_id = '20000000-0000-0000-0000-000000000003'),
   0,
   'Juan cannot read Sarah vehicles'
+);
+
+RESET ROLE;
+
+SET LOCAL "request.jwt.claim.sub" TO '20000000-0000-0000-0000-000000000003';
+SET LOCAL "request.jwt.claim.role" TO 'authenticated';
+SET LOCAL "request.jwt.claims" TO '{"sub":"20000000-0000-0000-0000-000000000003","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+
+SELECT is(
+  (delete_vehicle((
+    SELECT id FROM vehicles
+    WHERE driver_id = '20000000-0000-0000-0000-000000000003' AND nickname = 'Scooter'
+  ))->>'success')::BOOLEAN,
+  true,
+  'Sarah can delete a saved vehicle'
+);
+
+RESET ROLE;
+
+SELECT is(
+  (SELECT deleted_at IS NOT NULL AND NOT is_default FROM vehicles
+    WHERE driver_id = '20000000-0000-0000-0000-000000000003' AND nickname = 'Scooter'),
+  true,
+  'Deleting a vehicle keeps the row and clears the default'
+);
+
+SET LOCAL "request.jwt.claim.sub" TO '20000000-0000-0000-0000-000000000003';
+SET LOCAL "request.jwt.claim.role" TO 'authenticated';
+SET LOCAL "request.jwt.claims" TO '{"sub":"20000000-0000-0000-0000-000000000003","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+
+SELECT is(
+  (SELECT COUNT(*)::INTEGER FROM vehicles WHERE nickname = 'Scooter'),
+  0,
+  'A deleted vehicle is hidden from its driver'
 );
 
 RESET ROLE;

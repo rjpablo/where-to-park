@@ -11,6 +11,7 @@ import {
 import { Button } from '../src/components/Button';
 import { supabase } from '../src/lib/supabase';
 import { useAuthStore } from '../src/stores/authStore';
+import { showToast } from '../src/stores/toastStore';
 import { theme } from '../src/lib/theme';
 import { useBottomInset } from '../src/hooks/useBottomInset';
 
@@ -26,6 +27,10 @@ export default function VehiclesScreen() {
   const [type, setType] = React.useState<(typeof TYPES)[number]>('car');
   const [adding, setAdding] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [pendingDelete, setPendingDelete] = React.useState<{ id: string; name: string } | null>(
+    null
+  );
+  const [deleting, setDeleting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
 
@@ -33,6 +38,7 @@ export default function VehiclesScreen() {
     const { data, error: fetchError } = await supabase
       .from('vehicles')
       .select('*')
+      .is('deleted_at', null)
       .order('is_default', { ascending: false });
     if (fetchError) setError(fetchError.message);
     setVehicles(data || []);
@@ -81,6 +87,20 @@ export default function VehiclesScreen() {
     await load();
   };
 
+  const removeVehicle = async (id: string) => {
+    setDeleting(true);
+    const { data, error: rpcError } = await supabase.rpc('delete_vehicle', { p_vehicle_id: id });
+    setDeleting(false);
+    setPendingDelete(null);
+    if (rpcError || data?.error) {
+      setError(rpcError?.message || 'Could not delete that vehicle');
+      return;
+    }
+    setError(null);
+    showToast('Vehicle deleted', 'success');
+    await load();
+  };
+
   if (loading) {
     return (
       <View style={styles.container} testID="vehicles-loading">
@@ -109,9 +129,18 @@ export default function VehiclesScreen() {
             {v.vehicle_type}
             {v.plate ? ` · ${v.plate}` : ''}
           </Text>
-          {!v.is_default ? (
-            <Button title="Make default" size="small" onPress={() => makeDefault(v.id)} />
-          ) : null}
+          <View style={styles.actions}>
+            {!v.is_default ? (
+              <Button title="Make default" size="small" onPress={() => makeDefault(v.id)} />
+            ) : null}
+            <Button
+              title="Delete"
+              size="small"
+              variant="outline"
+              onPress={() => setPendingDelete({ id: v.id, name: v.nickname })}
+              testID={`vehicle-delete-${v.nickname}`}
+            />
+          </View>
         </View>
       ))}
 
@@ -174,6 +203,38 @@ export default function VehiclesScreen() {
           </View>
         </View>
       </Modal>
+
+      <Modal
+        visible={!!pendingDelete}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !deleting && setPendingDelete(null)}
+      >
+        <View style={styles.dialogBackdrop}>
+          <View style={styles.dialog} testID="vehicle-delete-dialog">
+            <Text style={styles.dialogTitle}>Delete '{pendingDelete?.name}'?</Text>
+            <Text style={styles.dialogBody}>
+              This removes it from your saved vehicles. A reservation that already used it keeps
+              its plate and vehicle type.
+            </Text>
+            <Button
+              title="Delete"
+              variant="danger"
+              onPress={() => pendingDelete && removeVehicle(pendingDelete.id)}
+              disabled={deleting}
+              testID="vehicle-delete-confirm"
+            />
+            <TouchableOpacity
+              onPress={() => setPendingDelete(null)}
+              disabled={deleting}
+              style={styles.cancel}
+              testID="vehicle-delete-cancel"
+            >
+              <Text style={styles.cancelText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -233,4 +294,33 @@ const styles = StyleSheet.create({
   sheetTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   sheetHeading: { ...theme.typography.h3, flex: 1 },
   close: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
+  },
+  dialogBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    padding: theme.spacing.lg,
+  },
+  dialog: {
+    backgroundColor: theme.colors.background,
+    borderRadius: 16,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+  },
+  dialogTitle: { ...theme.typography.h3 },
+  dialogBody: { ...theme.typography.body, color: theme.colors.text.secondary },
+  cancel: {
+    alignSelf: 'center',
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.lg,
+  },
+  cancelText: { ...theme.typography.body, fontWeight: '600', color: theme.colors.text.secondary },
 });

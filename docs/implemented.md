@@ -211,7 +211,7 @@ Push is Android, through Expo and FCM. The app registers this device's token aft
 
 **Profile** (`/profile`) sets the display name and photo, shows the phone when there is one, and can link Google. The photo is used in chat and reviews.
 
-**Saved vehicles** (`/vehicles`) lists saved vehicles. **+ New vehicle** opens the form in a sheet: nickname, plate, and type. One vehicle is the default. Search starts on that type, and Reserve a spot can pick it.
+**Saved vehicles** (`/vehicles`) lists saved vehicles. **+ New vehicle** opens the form in a sheet: nickname, plate, and type. One vehicle is the default. Search starts on that type, and Reserve a spot can pick it. Delete asks first, then a toast says Vehicle deleted. The vehicle leaves the list, search, and new reservations, and the row stays so an earlier reservation keeps its link. Deleting the default clears it.
 
 **Shortcuts** (`/shortcuts`) are the signed-in user's saved listings. On Listing details, **Add shortcut** saves the listing. The shortcuts screen reorders them by holding a row and dragging, and delete asks first. Signing in can merge shortcuts that were saved on the device before the account existed.
 

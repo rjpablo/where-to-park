@@ -671,6 +671,7 @@ export function SearchScreen() {
           .select('vehicle_type')
           .eq('driver_id', authUserId)
           .eq('is_default', true)
+          .is('deleted_at', null)
           .maybeSingle();
         type = vehicle?.vehicle_type ?? null;
       }

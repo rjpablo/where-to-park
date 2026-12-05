@@ -241,7 +241,7 @@ Unit: `src/lib/walkIn.test.ts`
 
 **WALKIN-11.** 🟧 On the staff Session page, approve a waiting reservation, reject another, and change a reservation's area. **Expect:** a success toast appears over the page for 'Reservation approved', 'Reservation rejected', and 'Area updated'. None of these appear as green text in the page. Errors stay as on-page messages, not toasts.
 
-**TOAST-01.** 🟧 After a success on the Session page, Availability (check-in, held spaces, session ended, reservation cancelled), Areas, Fee presets, Rates, Staff, Profile, Accounts, Moderation, System Settings, List Your Space (photo failed after submit), Listing details (review, report, shortcut), and Notifications (accept/decline invite). **Expect:** the confirmation is a toast at the top, just below the header, with a translucent tinted background (green for success, dark for info, red for error) and white text, the same on every screen, and it fades after about 3 seconds without moving the page layout. Form and validation errors stay on the page and are not toasts.
+**TOAST-01.** 🟧 After a success on the Session page, Availability (check-in, held spaces, session ended, reservation cancelled), Areas, Fee presets, Rates, Staff, Profile, Accounts, Vehicles, Moderation, System Settings, List Your Space (photo failed after submit), Listing details (review, report, shortcut), and Notifications (accept/decline invite). **Expect:** the confirmation is a toast at the top, just below the header, with a translucent tinted background (green for success, dark for info, red for error) and white text, the same on every screen, and it fades after about 3 seconds without moving the page layout. Form and validation errors stay on the page and are not toasts.
 
 
 ## Availability
@@ -335,6 +335,8 @@ Unit: `src/lib/accounts.test.ts`
 Unit: `src/lib/avatar.test.ts`
 
 **ACCOUNT-06.** Save two vehicles and mark one as the default. **Expect:** the list has no form. **+ New vehicle** opens a sheet with nickname, plate, and type. Each saved vehicle has a type, a plate, and an optional nickname. Find Parking starts on the default type. Reserve a spot can pick a saved vehicle.
+
+**ACCOUNT-16.** Delete a saved vehicle, including the default. **Expect:** Delete asks first. Cancel leaves it. Confirm removes it from the list, from Reserve a spot, and from the default used by Find Parking. The row stays in the database. A reservation that already used it keeps its plate and vehicle type.
 
 **ACCOUNT-07.** On Shortcuts, hold a row and drag it, then delete one. **Expect:** the order changes. Delete asks first. The sidebar shows the first three.
 Unit: `src/lib/shortcuts.test.ts`

@@ -103,6 +103,7 @@ export default function ReserveScreen() {
         supabase
           .from('vehicles')
           .select('id, nickname, plate, vehicle_type, is_default')
+          .is('deleted_at', null)
           .order('is_default', { ascending: false }),
         sessionId
           ? supabase
