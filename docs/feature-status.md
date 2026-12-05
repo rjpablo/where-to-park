@@ -1,6 +1,6 @@
 # Feature status
 
-**As of 5 Dec 2026.** Planned features, and whether each one is in the app.
+**As of 6 Dec 2026.** Planned features, and whether each one is in the app.
 
 Add a row when a feature is planned. Status:
 
@@ -15,7 +15,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | Status | Feature                                                                                                                                                          |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🟢     | Find Parking map and results sheet, no sign-in required. The first search uses the device location, and does not fall back to another place. The map ends just under the minimized sheet so the centre cursor sits in the visible map |
-| 🟢     | Sheet heights Minimized, Normal, and Maximized. A search from the device location or Search this area opens Normal. Choosing a place minimizes the sheet. Minimized replaces the drag bar with a double up arrow and "more details". Handle tap cycles the three heights |
+| 🟢     | Sheet heights Minimized, Normal, and Maximized. A search from the device location or Search this area opens Normal. Choosing a place minimizes the sheet. Minimized replaces the drag bar with a double up arrow and "more details". Handle tap cycles the three heights. Dragging the handle still moves the sheet after the results list is scrolled |
 | 🟢     | Place search (Photon). Choosing a suggestion closes the keyboard, minimizes the results sheet, and searches that place. The ◎ button does not search until Search this area |
 | 🟢     | Distance slider follows the visible map (0.5 km up to the search limit, 50 km unless an admin changed it). A wider map shows a toast at the top that the search was limited (same translucent toast as the rest of the app) and zooms in to that limit. A new search starts at 3 km (or less when the map is smaller); filters and sort keep the chosen value |
 | 🟢     | Opening zoom 13.25                                                                                                                                               |

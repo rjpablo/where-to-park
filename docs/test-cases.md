@@ -1,6 +1,6 @@
 # Test cases
 
-**As of 5 Dec 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
+**As of 6 Dec 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
 
 ```bash
 node --experimental-strip-types --test path/to/file.test.ts
@@ -44,7 +44,7 @@ Unit: `src/lib/appLinks.test.ts`
 **SEARCH-01.** Open Find Parking with location allowed. **Expect:** the first search is around the device location. The map shows those listing pins and the sheet lists the same results. The sheet opens at Normal. Tapping a row opens Listing details.
 Unit: `src/lib/userLocation.test.ts`
 
-**SEARCH-02.** Drag the sheet handle, and tap the handle. **Expect:** drag moves among Minimized, Normal, and Maximized. A tap cycles Minimized, then Normal, then Maximized, then Minimized. Maximized leaves a strip of map under the header. Minimized shows a double up arrow and the text "more details" in place of the drag bar. Normal and Maximized keep the bar.
+**SEARCH-02.** Drag the sheet handle, and tap the handle. **Expect:** drag moves among Minimized, Normal, and Maximized. Dragging the handle still moves the sheet after the results list has been scrolled. A tap cycles Minimized, then Normal, then Maximized, then Minimized. Maximized leaves a strip of map under the header. Minimized shows a double up arrow and the text "more details" in place of the drag bar. Normal and Maximized keep the bar.
 Unit: `src/lib/sheetLayout.test.ts`
 
 **SEARCH-03.** Search an area while the map is zoomed in far enough that a result pin is off the map. **Expect:** the map zooms out around the search centre until every pin is on screen. The centre cursor stays the search point.

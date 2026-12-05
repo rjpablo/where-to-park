@@ -250,11 +250,14 @@ export function SearchScreen() {
     onBannerShownChange,
   } = useBannerSlot(theme.spacing.lg);
   const sheetBottomInset = bannerShown ? 0 : insets.bottom;
-  // Collapsed height = measured top part of the sheet (see onLayout below).
+  // Collapsed height = the handle plus the measured top part of the sheet (see onLayout below).
+  // The handle is the sheet's own handle, not part of the scrolling content, so a drag on it
+  // still moves the sheet after the results list has been scrolled.
   const [peekContentHeight, setPeekContentHeight] = useState<number | null>(null);
+  const [sheetHandleHeight, setSheetHandleHeight] = useState(0);
   const peekPx = peekContentHeight
     ? peekHeight(
-        peekContentHeight,
+        peekContentHeight + sheetHandleHeight,
         sheetBottomInset,
         SHEET_PEEK_MIN,
         SHEET_PEEK_MAX_FRACTION,
@@ -760,6 +763,37 @@ export function SearchScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, sortBy, location?.lat, location?.lng, searchNonce, search]);
 
+  const renderSheetHandle = useCallback(() => {
+    const minimized = sheetShowsMoreDetails(sheetPosition);
+    return (
+      <TouchableOpacity
+        testID="sheet-expand-toggle"
+        accessibilityLabel={minimized ? MORE_DETAILS_LABEL : 'Toggle search sheet'}
+        onPress={() =>
+          sheetRef.current?.snapToIndex(sheetModeIndex(nextSheetMode(sheetPosition)))
+        }
+        onLayout={(e) => {
+          const height = Math.ceil(e.nativeEvent.layout.height);
+          setSheetHandleHeight((current) => (current === height ? current : height));
+        }}
+        style={styles.sheetHandleHit}
+      >
+        {minimized ? (
+          <View style={styles.moreDetails} testID="sheet-more-details">
+            <MaterialIcons
+              name="keyboard-double-arrow-up"
+              size={18}
+              color={theme.colors.text.secondary}
+            />
+            <Text style={styles.moreDetailsText}>{MORE_DETAILS_LABEL}</Text>
+          </View>
+        ) : (
+          <View style={styles.sheetHandle} />
+        )}
+      </TouchableOpacity>
+    );
+  }, [sheetPosition]);
+
   const onResultsScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = event.nativeEvent.contentOffset.y;
     const next = compactFiltersOnScroll(compactFiltersRef.current, y, listOffsetRef.current);
@@ -1095,7 +1129,10 @@ export function SearchScreen() {
           onChange={(index) => {
             if (index >= 0) setSheetPosition(sheetModeAt(index));
           }}
-          handleComponent={null}
+          // The library's handle gesture, so a drag still minimizes the sheet after the
+          // results list is scrolled. A handle drawn inside the content is treated as a
+          // list drag and snaps back.
+          handleComponent={renderSheetHandle}
           // bottom-sheet v5 adds a content-sized snap point by default; ours are measured px.
           enableDynamicSizing={false}
           enablePanDownToClose={false}
@@ -1112,35 +1149,12 @@ export function SearchScreen() {
             style={styles.sheetBody}
             testID={loading ? 'search-loading' : error ? 'search-error' : 'search-ready'}
           >
-            {/* Top part: always shown; its measured height is the collapsed height. */}
+            {/* Top part below the handle: always shown. Its height plus the handle is the
+              collapsed height. */}
             <View
               testID="sheet-top"
               onLayout={(e) => setPeekContentHeight(e.nativeEvent.layout.height)}
             >
-              <TouchableOpacity
-                testID="sheet-expand-toggle"
-                accessibilityLabel={
-                  sheetShowsMoreDetails(sheetPosition) ? MORE_DETAILS_LABEL : 'Toggle search sheet'
-                }
-                onPress={() =>
-                  sheetRef.current?.snapToIndex(sheetModeIndex(nextSheetMode(sheetPosition)))
-                }
-                style={styles.sheetHandleHit}
-              >
-                {sheetShowsMoreDetails(sheetPosition) ? (
-                  <View style={styles.moreDetails} testID="sheet-more-details">
-                    <MaterialIcons
-                      name="keyboard-double-arrow-up"
-                      size={18}
-                      color={theme.colors.text.secondary}
-                    />
-                    <Text style={styles.moreDetailsText}>{MORE_DETAILS_LABEL}</Text>
-                  </View>
-                ) : (
-                  <View style={styles.sheetHandle} />
-                )}
-              </TouchableOpacity>
-
               <View style={styles.sheetHeader}>
                 <View style={styles.sheetTitleRow}>
                   <View style={styles.sheetTitleBlock}>
