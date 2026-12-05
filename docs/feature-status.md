@@ -17,7 +17,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | Find Parking map and results sheet, no sign-in required. The first search uses the device location, and does not fall back to another place. The map ends just under the minimized sheet so the centre cursor sits in the visible map |
 | 🟢     | Sheet heights Minimized, Normal, and Maximized. A search from the device location or Search this area opens Normal. Choosing a place minimizes the sheet. Minimized replaces the drag bar with a double up arrow and "more details". Handle tap cycles the three heights. Dragging the handle still moves the sheet after the results list is scrolled |
 | 🟢     | Place search (Photon). Choosing a suggestion closes the keyboard, minimizes the results sheet, and searches that place. The ◎ button does not search until Search this area |
-| 🟢     | Distance slider follows the visible map (0.5 km up to the search limit, 50 km unless an admin changed it). A wider map shows a toast at the top that the search was limited (same translucent toast as the rest of the app) and zooms in to that limit. The first search and a chosen place start at 1.5 km (or less when the map is smaller). Search this area uses the visible map, up to that limit. Filters and sort keep the chosen value |
+| 🟢     | Distance slider follows the visible map (0.5 km up to the search limit, 50 km unless an admin changed it). A wider map shows a toast at the top that the search was limited (same toast as the rest of the app) and zooms in to that limit. The first search and a chosen place start at 1.5 km (or less when the map is smaller). Search this area uses the visible map, up to that limit. Filters and sort keep the chosen value |
 | 🟢     | Opening zoom 13.25                                                                                                                                               |
 | 🟢     | Filters: vehicle, rate type, Free parking, Show Full last. Full listings stay hidden until Show Full is on. Scrolling down the results replaces the filters, the distance slider, and Sort by with a read-only summary that wraps, and hides the distance note; scrolling up restores them |
 | 🟢     | 🟧 EV chargers (PAD-9): EV Charging switch on List Your Space and Edit listing, ⚡ filter chip and share-link `ev`, ⚡ EV badge on result cards and Listing details |
@@ -95,7 +95,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | 🟧 Open Chat on the staff Session page only for sessions booked by a driver, not walk-ins                             |
 | 🟢     | Apply payment (cash or another method) against the balance                                                          |
 | 🟢     | 🟧 Add fee: tap a saved preset to apply it, or + for a custom fee in a sheet. Remove an additional fee while the session is open |
-| 🟢     | 🟧 App-wide success confirmations use one toast: top of the screen, below the header, translucent tinted background, ~3s |
+| 🟢     | 🟧 App-wide success confirmations use one toast: top of the screen, below the header, red-orange, yellow, or green background, ~3s |
 | 🟢     | End session. A remaining balance can be paid or waived with a reason. Staff can waive only when the listing allows it |
 | 🟢     | Refund an overpaid ended session, or a cancelled reservation that was already paid                                  |
 | 🟢     | Overdue notification when a scheduled end passes                                                                    |

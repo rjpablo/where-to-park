@@ -2,6 +2,7 @@ import React from 'react';
 import { Animated, Platform, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToastStore } from '../stores/toastStore';
+import { toastAppearance } from '../lib/toastColors';
 import { theme } from '../lib/theme';
 
 /** How long a toast stays on screen before it fades out. */
@@ -16,13 +17,14 @@ const webBlur =
 
 /**
  * App-wide toast: one design, at the top, just below the header (or the status
- * bar inset on the web). Success, error and info use the same shape with a
- * translucent tinted background and white text.
+ * bar inset on the web). Error is red-orange with white text. Info is yellow
+ * and success is green, both with dark text.
  */
 export function Toast() {
   const { message, kind, seq, hide } = useToastStore();
   const opacity = React.useRef(new Animated.Value(0)).current;
   const insets = useSafeAreaInsets();
+  const appearance = toastAppearance(kind);
 
   React.useEffect(() => {
     if (!message) return;
@@ -42,9 +44,7 @@ export function Toast() {
       pointerEvents="box-none"
       style={[
         styles.toast,
-        kind === 'success' && styles.success,
-        kind === 'error' && styles.error,
-        kind === 'info' && styles.info,
+        { backgroundColor: appearance.backgroundColor },
         webBlur,
         { opacity, top: insets.top + HEADER_CONTENT_HEIGHT + theme.spacing.sm },
       ]}
@@ -52,7 +52,7 @@ export function Toast() {
       accessibilityRole="alert"
       testID={`toast-${kind}`}
     >
-      <Text style={styles.text}>{message}</Text>
+      <Text style={[styles.text, { color: appearance.color }]}>{message}</Text>
     </Animated.View>
   );
 }
@@ -69,7 +69,6 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.sm + 4,
     paddingHorizontal: theme.spacing.md,
     borderRadius: 12,
-    backgroundColor: 'rgba(31, 41, 55, 0.85)',
     zIndex: 100,
     elevation: 100,
     shadowColor: '#000',
@@ -77,12 +76,8 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 2 },
   },
-  success: { backgroundColor: 'rgba(4, 120, 87, 0.85)' },
-  error: { backgroundColor: 'rgba(185, 28, 28, 0.85)' },
-  info: { backgroundColor: 'rgba(31, 41, 55, 0.85)' },
   text: {
     ...theme.typography.body,
-    color: theme.colors.text.inverse,
     textAlign: 'center',
     flex: 1,
   },
