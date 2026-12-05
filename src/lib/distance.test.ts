@@ -113,9 +113,9 @@ test('opening zoom makes the 3 km default selectable at launch', () => {
   assert.ok(sliderMaxKm(centerToCornerMeters(360, 580, SEARCH_START_ZOOM + 0.25, lat)) < 3);
 });
 
-test('new searches start at the max; filter re-runs keep the chosen value', () => {
-  assert.equal(distanceAfterSearch(true, 3, 4.5), 4.5);
-  assert.equal(distanceAfterSearch(true, 1, 12), 12);
+test('new searches start at 3 km; filter re-runs keep the chosen value', () => {
+  assert.equal(distanceAfterSearch(true, 1, 4.5), 3);
+  assert.equal(distanceAfterSearch(true, 12, 12), 3);
   assert.equal(distanceAfterSearch(true, 50, 2), 2);
   // same search, filter/sort changed: the slid-down value stays
   assert.equal(distanceAfterSearch(false, 1.5, 4.5), 1.5);

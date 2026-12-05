@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import BottomSheet, { BottomSheetFlatList } from '@gorhom/bottom-sheet';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSearchStore } from '../stores/searchStore';
@@ -23,6 +23,7 @@ import {
   MapViewport,
 } from '../components/map/types';
 import { PlaceSearchBox } from '../components/PlaceSearchBox';
+import { followUpForMapMove, resultsSheetForSearch, type MapMoveReason } from '../lib/placeSearch';
 import { Sidebar } from '../components/Sidebar';
 import { useLocateMe } from '../hooks/useLocateMe';
 import { deviceLocationPending, RECENTER_ZOOM } from '../lib/userLocation';
@@ -32,6 +33,8 @@ import {
   mapHeightAboveSheet,
   maximizedHeight,
   nextSheetMode,
+  MORE_DETAILS_LABEL,
+  sheetShowsMoreDetails,
   normalHeight,
   peekHeight,
   sheetCoverOnMap,
@@ -197,6 +200,15 @@ export function SearchScreen() {
   const latestViewport = useRef<MapViewport | null>(null);
   // After jumping to a searched place, offer "Search this area" there too.
   const offerSearchAfterMove = useRef(false);
+  // A chosen place searches again once the map has finished moving there,
+  // so the distance matches the place on screen.
+  const searchAfterPlace = useRef(false);
+  // Choosing a place minimizes the sheet. The camera follow-up is the same
+  // choice, so it must not open the sheet to Normal.
+  const sheetForPlace = useRef(false);
+  const beginAreaSearchRef = useRef<
+    (center: SearchCenter, view: MapViewport | null, clearName: boolean) => void
+  >(() => {});
   // Name from the search box, kept until the driver pans, recenters, or clears it.
   const pickedName = useRef<string | null>(null);
   // Centre we last wrote into the URL, so that write does not search again.
@@ -294,10 +306,31 @@ export function SearchScreen() {
     const user = viewport.isUserInteraction;
     const first = latestViewport.current == null;
     latestViewport.current = viewport;
-    // A place pick or the current-location button asked for the button, even
-    // when that jump is not a finger on the map.
-    if (offerSearchAfterMove.current) {
-      offerSearchAfterMove.current = false;
+    const reason: MapMoveReason = searchAfterPlace.current
+      ? 'place'
+      : offerSearchAfterMove.current
+        ? 'recenter'
+        : first
+          ? 'camera'
+          : user
+            ? 'gesture'
+            : 'camera';
+    if (reason === 'place') searchAfterPlace.current = false;
+    if (reason === 'recenter') offerSearchAfterMove.current = false;
+    const follow = followUpForMapMove(reason);
+    // A chosen place searches that view. ◎ and a finger on the map only
+    // offer Search this area.
+    if (follow === 'search') {
+      setMapCenter(viewport.center);
+      sheetForPlace.current = true;
+      beginAreaSearchRef.current(
+        { lat: viewport.center.latitude, lng: viewport.center.longitude },
+        viewport,
+        true
+      );
+      return;
+    }
+    if (follow === 'offer') {
       setMapCenter(viewport.center);
       setMovedViewport(viewport);
       return;
@@ -332,10 +365,19 @@ export function SearchScreen() {
   const handlePlaceSelect = useCallback((place: PlaceSuggestion) => {
     userPlaced.current = true;
     pickedName.current = place.name;
-    offerSearchAfterMove.current = true;
+    searchAfterPlace.current = true;
+    sheetForPlace.current = true;
+    const mode = resultsSheetForSearch(true);
+    setSheetPosition(mode);
+    sheetRef.current?.snapToIndex(sheetModeIndex(mode));
     setMapCenter(place.coordinate);
+    beginAreaSearchRef.current(
+      { lat: place.coordinate.latitude, lng: place.coordinate.longitude },
+      null,
+      false
+    );
     mapRef.current?.focus(place, { atCenter: true });
-  }, []);
+  }, [setSheetPosition]);
 
   // Writes lat/lng/place on the web and keeps the document title in step.
   // A picked name is used as-is. Otherwise one reverse lookup fills it in;
@@ -496,6 +538,23 @@ export function SearchScreen() {
     });
   }, [location, filters, sortBy, router]);
 
+  const beginAreaSearch = useCallback(
+    (center: SearchCenter, view: MapViewport | null, clearName: boolean) => {
+      if (view) latestViewport.current = view;
+      // The driver's own search: back to the visible-map distance.
+      linkRadiusKm.current = null;
+      locationRef.current = center;
+      setLocation(center);
+      setMovedViewport(null);
+      setSearchNonce((n) => n + 1);
+      const known = pickedName.current;
+      if (clearName) pickedName.current = null;
+      void publishSearchLink(center, known);
+    },
+    [publishSearchLink]
+  );
+  beginAreaSearchRef.current = beginAreaSearch;
+
   const searchThisArea = () => {
     if (!movedViewport) return;
     // Inertia from the pan that revealed the button must not bring it back.
@@ -503,19 +562,11 @@ export function SearchScreen() {
     // The live camera, not the viewport from when the button appeared.
     const view = mapRef.current?.readViewport() ?? latestViewport.current;
     if (!view) return;
-    latestViewport.current = view;
-    // The cursor sits on the map centre, so that centre is the search point.
-    const next: SearchCenter = { lat: view.center.latitude, lng: view.center.longitude };
-    // The driver's own search: back to the visible-map distance.
-    linkRadiusKm.current = null;
-    locationRef.current = next;
-    // The search effect recomputes the slider max for this centre and viewport.
-    setLocation(next);
-    setMovedViewport(null);
-    setSearchNonce((n) => n + 1);
-    const known = pickedName.current;
-    pickedName.current = null;
-    void publishSearchLink(next, known);
+    beginAreaSearch(
+      { lat: view.center.latitude, lng: view.center.longitude },
+      view,
+      true
+    );
   };
 
   // rj t140u: Full listings are only shown (grey pin / row) while 'Show Full' is on.
@@ -642,16 +693,20 @@ export function SearchScreen() {
   useEffect(() => {
     if (!location) return;
     // Each search recomputes the slider max from the visible map. A new search
-    // (first load, 'Search this area') sets the distance to that max; a re-run
-    // for a filter/sort change keeps the user's value, clamped under the max.
+    // (first load, 'Search this area') starts at 3 km; a re-run for a filter
+    // or sort change keeps the user's value, clamped under the max.
     const searchKey = `${location.lat},${location.lng},${searchNonce}`;
     const isNewSearch = lastSearchKey.current !== searchKey;
     lastSearchKey.current = searchKey;
     if (isNewSearch) pendingFit.current = true;
-    // Every new search (first load, 'Search this area') opens the sheet in Normal.
+    // A device-location search or Search this area opens Normal. Choosing a
+    // place minimizes the sheet, including the follow-up once the map arrives.
     if (isNewSearch) {
-      setSheetPosition('normal');
-      sheetRef.current?.snapToIndex(sheetModeIndex('normal'));
+      const fromPlace = sheetForPlace.current;
+      sheetForPlace.current = false;
+      const mode = resultsSheetForSearch(fromPlace);
+      setSheetPosition(mode);
+      sheetRef.current?.snapToIndex(sheetModeIndex(mode));
     }
     const origin: [number, number] = [location.lng, location.lat];
     const viewport = latestViewport.current;
@@ -1027,13 +1082,26 @@ export function SearchScreen() {
             >
               <TouchableOpacity
                 testID="sheet-expand-toggle"
-                accessibilityLabel="Toggle search sheet"
+                accessibilityLabel={
+                  sheetShowsMoreDetails(sheetPosition) ? MORE_DETAILS_LABEL : 'Toggle search sheet'
+                }
                 onPress={() =>
                   sheetRef.current?.snapToIndex(sheetModeIndex(nextSheetMode(sheetPosition)))
                 }
                 style={styles.sheetHandleHit}
               >
-                <View style={styles.sheetHandle} />
+                {sheetShowsMoreDetails(sheetPosition) ? (
+                  <View style={styles.moreDetails} testID="sheet-more-details">
+                    <MaterialIcons
+                      name="keyboard-double-arrow-up"
+                      size={18}
+                      color={theme.colors.text.secondary}
+                    />
+                    <Text style={styles.moreDetailsText}>{MORE_DETAILS_LABEL}</Text>
+                  </View>
+                ) : (
+                  <View style={styles.sheetHandle} />
+                )}
               </TouchableOpacity>
 
               <View style={styles.sheetHeader}>
@@ -1321,6 +1389,18 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     alignSelf: 'center',
     marginBottom: theme.spacing.md,
+  },
+  moreDetails: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.xs,
+    marginBottom: theme.spacing.sm,
+  },
+  moreDetailsText: {
+    ...theme.typography.bodySmall,
+    fontWeight: '600',
+    color: theme.colors.text.secondary,
   },
   sheetHeader: {
     paddingHorizontal: theme.spacing.lg,

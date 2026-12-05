@@ -46,6 +46,30 @@ export function PlaceSearchBox({
   // The text shown after picking a place should not trigger another lookup.
   const skipNext = useRef(false);
   const labelApplied = useRef(false);
+  const inputRef = useRef<TextInput>(null);
+  // While true the field cannot take focus, which is what actually hides the
+  // Android keyboard after a suggestion tap (blur alone leaves it focused).
+  const [lockInput, setLockInput] = useState(false);
+  const releaseFocus = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (releaseFocus.current) clearTimeout(releaseFocus.current);
+    },
+    []
+  );
+
+  const closeKeyboard = () => {
+    try {
+      const state = TextInput.State;
+      const focused = state?.currentlyFocusedInput?.();
+      if (focused) state.blurTextInput?.(focused);
+    } catch {
+      // The web field has no native focus handle.
+    }
+    inputRef.current?.blur();
+    Keyboard.dismiss();
+  };
 
   useEffect(() => {
     if (skipNext.current) {
@@ -96,12 +120,20 @@ export function PlaceSearchBox({
   }, [label]);
 
   const pick = (place: PlaceSuggestion) => {
+    setLockInput(true);
     skipNext.current = true;
     setQuery(place.name);
     setSuggestions([]);
     setOpen(false);
-    Keyboard.dismiss();
     onSelect(place);
+    closeKeyboard();
+    // The name update can focus the field again. Blur after that paint, then
+    // let the field be typed in once the keyboard is gone.
+    if (releaseFocus.current) clearTimeout(releaseFocus.current);
+    releaseFocus.current = setTimeout(() => {
+      closeKeyboard();
+      setLockInput(false);
+    }, 80);
   };
 
   const clear = () => {
@@ -123,7 +155,10 @@ export function PlaceSearchBox({
       <View style={styles.box}>
         <Text style={styles.icon}>⌕</Text>
         <TextInput
+          ref={inputRef}
           style={styles.input}
+          blurOnSubmit
+          editable={!lockInput}
           value={query}
           onChangeText={(text) => {
             setQuery(text);

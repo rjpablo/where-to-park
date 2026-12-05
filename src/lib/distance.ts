@@ -129,8 +129,8 @@ export function fitDistanceToMax(preferredKm: number, maxKm: number): number {
 
 /**
  * Slider value after a search computes its max. A NEW search (first load,
- * 'Search this area', incl. after picking a place) starts at the max so the
- * whole visible map is covered; re-running the same search because a filter or
+ * 'Search this area', incl. after picking a place) starts at 3 km, or less when
+ * the visible map is smaller; re-running the same search because a filter or
  * sort changed keeps the user's value, clamped under the max.
  */
 export function distanceAfterSearch(
@@ -138,7 +138,9 @@ export function distanceAfterSearch(
   currentKm: number,
   maxKm: number
 ): number {
-  return isNewSearch ? fitDistanceToMax(maxKm, maxKm) : fitDistanceToMax(currentKm, maxKm);
+  return isNewSearch
+    ? fitDistanceToMax(DEFAULT_DISTANCE_KM, maxKm)
+    : fitDistanceToMax(currentKm, maxKm);
 }
 
 function ratio(maxKm: number): number {
