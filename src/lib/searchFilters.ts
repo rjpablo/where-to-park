@@ -81,6 +81,11 @@ export function compactFiltersOnScroll(
   return compact;
 }
 
+/** Sort by and the distance note describe the rows, so an empty list hides both. */
+export function showSortAndDistanceNote(resultCount: number): boolean {
+  return resultCount > 0;
+}
+
 /** Read-only summary of the collapsed filters and sort. The screen lets it wrap. */
 export function readonlyFilterSummary(input: {
   vehicle: string;

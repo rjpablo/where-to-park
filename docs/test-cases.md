@@ -55,7 +55,7 @@ Unit: `src/components/map/camera.test.ts` (`zoomOutToFit`)
 **SEARCH-05.** After a search, change a filter or the sort, and wait for a live availability update. **Expect:** the pins and the list update. The camera and the sheet position stay put.
 Unit: `src/lib/liveAvailability.test.ts`
 
-**SEARCH-06.** Pan or zoom the map. **Expect:** Search this area appears. Tapping it searches the map centre and opens the sheet at Normal. The distance starts at 3 km. The slider's maximum is the distance from the centre to the farthest visible corner, rounded up, between 0.5 km and the search limit (50 km unless an admin changed it). When that maximum is under 3 km, the distance is the maximum.
+**SEARCH-06.** Pan or zoom the map. **Expect:** Search this area appears. Tapping it searches the map centre and opens the sheet at Normal. The distance is the farthest visible corner, rounded up, from 0.5 km up to the search limit (50 km unless an admin changed it). A wider map uses that limit.
 Unit: `src/lib/distance.test.ts`
 
 **SEARCH-07.** Pick a place in the search box. **Expect:** the keyboard closes, the results sheet minimizes, the map moves to that place, and a parking search runs for it. Search this area is not required. ◎ recenters on the device location at zoom 15 and offers Search this area without searching. Denying location permission shows a short message and does not search another city. A place search still moves the map and searches that place.
@@ -76,7 +76,11 @@ Unit: `src/lib/searchFilters.test.ts`
 **SEARCH-11.** Read a result row. **Expect:** the pin and the row show how many spots are free. The row shows the name, distance, price, rating, and Navigate, and does not show the listing address. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
 Unit: `src/lib/listingEta.test.ts`, `src/lib/availability.test.ts`
 
-**SEARCH-12.** Lower the distance slider and change a filter. **Expect:** the chosen distance is kept, clamped under the current maximum. Only a new area search resets the distance to 3 km, or to the maximum when that is under 3 km.
+**SEARCH-27.** Search a place or turn on filters until nothing matches. **Expect:** the list says "No listings found. Update the filters or update the search area." Sort by and the note about distance and travel time are hidden. The filters and the distance slider stay. Loading, a failed search, and a missing location keep their own messages.
+Unit: `src/lib/searchFilters.test.ts`
+
+**SEARCH-12.** Lower the distance slider and change a filter. **Expect:** the chosen distance is kept, clamped under the current maximum. The first search and a chosen place start at 1.5 km, or at the maximum when that is under 1.5 km. Search this area sets the distance to the farthest visible corner, up to the search limit.
+Unit: `src/lib/distance.test.ts`
 
 **SEARCH-13.** Open Find Parking with location denied, blocked, or unavailable. **Expect:** no search runs. The sheet does not list results from another city. Choosing a place still moves the map and searches that place.
 Unit: `src/lib/userLocation.test.ts`
@@ -87,7 +91,7 @@ Unit: `src/lib/sheetLayout.test.ts`
 **SEARCH-15.** 🟧 Search an area whose farthest corner is beyond the search limit. **Expect:** a toast at the top (same design as other toasts: translucent background, below the header) says the search was limited to that distance. It dismisses itself after a few seconds; there is no close button. The map zooms in so its farthest corner is the limit. The slider and the search stop at the limit. A map that already fits does not show the toast or zoom in.
 Unit: `src/lib/distance.test.ts`
 
-**SEARCH-20.** Open Find Parking with location denied, with location off, and with location allowed but before the first fix (web and Android). **Expect:** the map is always drawn: a view of the Philippines while there is no location, with no search there. Denied shows the short location message. When the fix arrives the map opens on it at the usual zoom and searches at 3 km. Panning the Philippines view offers Search this area.
+**SEARCH-20.** Open Find Parking with location denied, with location off, and with location allowed but before the first fix (web and Android). **Expect:** the map is always drawn: a view of the Philippines while there is no location, with no search there. Denied shows the short location message. When the fix arrives the map opens on it at the usual zoom and searches at 1.5 km. Panning the Philippines view offers Search this area.
 
 **SEARCH-16.** Run a search, set Car, Hourly, Free parking and sort by price, then tap Share on the results sheet. **Expect:** Android opens the share sheet; the web opens the browser share sheet or shows 'Link copied'. The link is `https://where-to-park.expo.app/search?lat=…&lng=…&place=…&r=…&v=car&rate=hourly&free=1&ev=0&full=0&sort=price` (🟧 `ev` added).
 Unit: `src/lib/searchLink.test.ts`

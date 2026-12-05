@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   compactFiltersOnScroll,
   readonlyFilterSummary,
+  showSortAndDistanceNote,
   searchFilterParams,
   type SearchFilters,
 } from './searchFilters.ts';
@@ -22,6 +23,11 @@ test('scrolling down collapses the filters; scrolling up or the top restores the
   assert.equal(compactFiltersOnScroll(true, 2, 30), false);
   assert.equal(compactFiltersOnScroll(false, 30, 28), false);
   assert.equal(compactFiltersOnScroll(true, 48, 44), true);
+});
+
+test('an empty result list hides sort and the distance note', () => {
+  assert.equal(showSortAndDistanceNote(0), false);
+  assert.equal(showSortAndDistanceNote(3), true);
 });
 
 test('the collapsed filters are one read-only line of the current values', () => {

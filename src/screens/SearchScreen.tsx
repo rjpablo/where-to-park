@@ -55,6 +55,7 @@ import {
   SEARCH_START_ZOOM,
   centerToCornerMeters,
   distanceAfterSearch,
+  type SearchDistanceMode,
   fitDistanceToMax,
   formatDistanceKm,
   searchCapKm,
@@ -90,6 +91,7 @@ import {
   isVehicleType,
   optionLabel,
   readonlyFilterSummary,
+  showSortAndDistanceNote,
   SORT_LABELS,
   SORT_OPTIONS,
   VEHICLE_FILTER_OPTIONS,
@@ -158,6 +160,8 @@ export function SearchScreen() {
   const linkRadiusKm = useRef<number | null>(
     openingLink ? (parseSearchLinkFilters(routeParams).distanceKm ?? null) : null
   );
+  // Search this area uses the visible map. The first search and a chosen place stay at 1.5 km.
+  const visibleAreaSearch = useRef(false);
   // A shared link set the vehicle filter, so the account's default vehicle does not replace it.
   const linkSetVehicle = useRef(false);
   const appliedLinkFilters = useRef<string | null>(null);
@@ -575,6 +579,7 @@ export function SearchScreen() {
     // The live camera, not the viewport from when the button appeared.
     const view = mapRef.current?.readViewport() ?? latestViewport.current;
     if (!view) return;
+    visibleAreaSearch.current = true;
     beginAreaSearch(
       { lat: view.center.latitude, lng: view.center.longitude },
       view,
@@ -705,12 +710,17 @@ export function SearchScreen() {
 
   useEffect(() => {
     if (!location) return;
-    // Each search recomputes the slider max from the visible map. A new search
-    // (first load, 'Search this area') starts at 3 km; a re-run for a filter
-    // or sort change keeps the user's value, clamped under the max.
+    // Each search recomputes the slider max from the visible map. The first search
+    // and a chosen place start at 1.5 km. Search this area uses the visible map,
+    // capped at the search limit. A filter or sort re-run keeps the user's value.
     const searchKey = `${location.lat},${location.lng},${searchNonce}`;
     const isNewSearch = lastSearchKey.current !== searchKey;
     lastSearchKey.current = searchKey;
+    let distanceMode: SearchDistanceMode = 'keep';
+    if (isNewSearch) {
+      distanceMode = visibleAreaSearch.current ? 'visible' : 'start';
+      visibleAreaSearch.current = false;
+    }
     if (isNewSearch) {
       pendingFit.current = true;
       compactFiltersRef.current = false;
@@ -749,7 +759,7 @@ export function SearchScreen() {
     const next =
       isNewSearch && linkRadiusKm.current != null
         ? fitDistanceToMax(linkRadiusKm.current, maxKm)
-        : distanceAfterSearch(isNewSearch, filters.distanceKm, maxKm);
+        : distanceAfterSearch(distanceMode, filters.distanceKm, maxKm);
     if (next !== filters.distanceKm) {
       setFilters({ distanceKm: next }); // re-runs this effect (same search) with the new value
       return;
@@ -1270,8 +1280,9 @@ export function SearchScreen() {
               </View>
             </View>
 
-            {/* Below the measured top. Hidden while the results are scrolled down. */}
-            {compactFilters ? null : (
+            {/* Below the measured top. Hidden while the results are scrolled down, and when
+                the list has no rows. */}
+            {compactFilters || !showSortAndDistanceNote(listData.length) ? null : (
               <View style={styles.sortRow}>
                 <Text style={styles.sortLabel}>Sort by:</Text>
                 {SORT_OPTIONS.map((sort) => (
@@ -1290,7 +1301,7 @@ export function SearchScreen() {
                 ))}
               </View>
             )}
-            {compactFilters ? null : (
+            {compactFilters || !showSortAndDistanceNote(listData.length) ? null : (
               <View style={styles.distanceNote} testID="distance-note">
                 <Ionicons
                   name="information-circle-outline"
@@ -1328,7 +1339,7 @@ export function SearchScreen() {
                           ? deviceLocationPending(permission, !!userLocation)
                             ? 'Finding your location…'
                             : 'Location is not available. Search for a place.'
-                          : 'No listings found'}
+                          : 'No listings found. Update the filters or update the search area.'}
                   </Text>
                 </View>
               }
@@ -1670,5 +1681,6 @@ const styles = StyleSheet.create({
   emptyText: {
     ...theme.typography.body,
     color: theme.colors.text.secondary,
+    textAlign: 'center',
   },
 });

@@ -6,14 +6,12 @@ export const MIN_DISTANCE_KM = 0.5;
  * country-wide radius.
  */
 export const MAX_DISTANCE_KM = 50;
-export const DEFAULT_DISTANCE_KM = 3;
+export const DEFAULT_DISTANCE_KM = 1.5;
 
 /**
- * Opening zoom of the search map. Low enough that the farthest visible corner is
- * at least DEFAULT_DISTANCE_KM away on a typical phone (map area ~412×800 dp at
- * Baguio's latitude ≈ 3.5 km), so the 3 km default is selectable at launch.
- * Smaller screens (~360×580 dp, ≈ 2.6 km) still get a 3 km max because the max
- * rounds up to the next 0.5 km step. See distance.test.ts.
+ * Opening zoom of the search map. On a typical phone the farthest corner is
+ * about 3.5 km away (map area ~412×800 dp at Baguio's latitude), so the 1.5 km
+ * starting radius sits inside the visible map. See distance.test.ts.
  */
 export const SEARCH_START_ZOOM = 13.25;
 
@@ -127,20 +125,22 @@ export function fitDistanceToMax(preferredKm: number, maxKm: number): number {
   return roundDistanceKm(Math.min(preferredKm, maxKm), maxKm);
 }
 
+/** How far a search should reach once its slider max is known. */
+export type SearchDistanceMode = 'start' | 'visible' | 'keep';
+
 /**
- * Slider value after a search computes its max. A NEW search (first load,
- * 'Search this area', incl. after picking a place) starts at 3 km, or less when
- * the visible map is smaller; re-running the same search because a filter or
- * sort changed keeps the user's value, clamped under the max.
+ * Slider value after a search computes its max. The first search and a chosen
+ * place start at 1.5 km, or less when the visible map is smaller. Search this
+ * area uses that visible map, already capped at the search limit. A filter or
+ * sort re-run keeps the user's value, clamped under the max.
  */
 export function distanceAfterSearch(
-  isNewSearch: boolean,
+  mode: SearchDistanceMode,
   currentKm: number,
   maxKm: number
 ): number {
-  return isNewSearch
-    ? fitDistanceToMax(DEFAULT_DISTANCE_KM, maxKm)
-    : fitDistanceToMax(currentKm, maxKm);
+  const preferred = mode === 'visible' ? maxKm : mode === 'start' ? DEFAULT_DISTANCE_KM : currentKm;
+  return fitDistanceToMax(preferred, maxKm);
 }
 
 function ratio(maxKm: number): number {
