@@ -67,6 +67,9 @@ Unit: `src/lib/searchFilters.test.ts`
 **SEARCH-09.** Set the rate-type filter, turn on Free parking, and turn Show Full off. **Expect:** Show Full is the last filter. Free parking shows only listings marked free. Full listings are hidden until Show Full is on. A free listing's price reads Free. A listing is full only when every area that takes the vehicle is full.
 Unit: `src/lib/searchFilters.test.ts`, `src/lib/areas.test.ts`
 
+**SEARCH-26.** Scroll down the results list, then scroll back up. **Expect:** scrolling down replaces the filter controls, the distance slider, and Sort by with a read-only summary of the current values that wraps onto another line instead of being cut off: vehicle, rate type, whichever of Free parking, EV chargers, and Show Full are on, the distance, and Sort by. The note about distance and travel time is hidden. Scrolling up, or returning to the top, restores the editable filters, the slider, Sort by, and the note. The chosen values stay as they were.
+Unit: `src/lib/searchFilters.test.ts`
+
 **SEARCH-10.** Change the sort. **Expect:** distance, price, rating, eta, and open spots. Open spots is labelled in lowercase and is last.
 Unit: `src/lib/searchFilters.test.ts`
 

@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { searchFilterParams, type SearchFilters } from './searchFilters.ts';
+import {
+  compactFiltersOnScroll,
+  readonlyFilterSummary,
+  searchFilterParams,
+  type SearchFilters,
+} from './searchFilters.ts';
 
 const base: SearchFilters = {
   vehicleType: null,
@@ -10,6 +15,41 @@ const base: SearchFilters = {
   evOnly: false,
   distanceKm: 3,
 };
+
+test('scrolling down collapses the filters; scrolling up or the top restores them', () => {
+  assert.equal(compactFiltersOnScroll(false, 40, 20), true);
+  assert.equal(compactFiltersOnScroll(true, 20, 40), false);
+  assert.equal(compactFiltersOnScroll(true, 2, 30), false);
+  assert.equal(compactFiltersOnScroll(false, 30, 28), false);
+  assert.equal(compactFiltersOnScroll(true, 48, 44), true);
+});
+
+test('the collapsed filters are one read-only line of the current values', () => {
+  assert.equal(
+    readonlyFilterSummary({
+      vehicle: 'All vehicles',
+      rate: 'All rate types',
+      freeOnly: false,
+      evOnly: false,
+      showFull: false,
+      distance: '3 km',
+      sort: 'distance',
+    }),
+    'All vehicles · All rate types · 3 km · Sort by: distance'
+  );
+  assert.equal(
+    readonlyFilterSummary({
+      vehicle: 'Car',
+      rate: 'Hourly',
+      freeOnly: true,
+      evOnly: true,
+      showFull: true,
+      distance: '1.5 km',
+      sort: 'price',
+    }),
+    'Car · Hourly · Free parking · EV chargers · Show Full · 1.5 km · Sort by: price'
+  );
+});
 
 test('full listings are hidden unless Show Full is on', () => {
   assert.equal(searchFilterParams(base).p_hide_full, true);

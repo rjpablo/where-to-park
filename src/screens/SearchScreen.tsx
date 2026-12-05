@@ -6,6 +6,8 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   Platform,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
@@ -54,6 +56,7 @@ import {
   centerToCornerMeters,
   distanceAfterSearch,
   fitDistanceToMax,
+  formatDistanceKm,
   searchCapKm,
   searchLimitMessage,
   sliderMaxKm,
@@ -82,8 +85,11 @@ import { EV_COLOR, EV_ICON, EV_LABEL } from '../lib/ev';
 import { FilterDropdown } from '../components/FilterDropdown';
 import { cardRateText, isRateType, RATE_FILTER_OPTIONS } from '../lib/rates';
 import {
+  compactFiltersOnScroll,
   defaultVehicleFilter,
   isVehicleType,
+  optionLabel,
+  readonlyFilterSummary,
   SORT_LABELS,
   SORT_OPTIONS,
   VEHICLE_FILTER_OPTIONS,
@@ -206,6 +212,10 @@ export function SearchScreen() {
   // Choosing a place minimizes the sheet. The camera follow-up is the same
   // choice, so it must not open the sheet to Normal.
   const sheetForPlace = useRef(false);
+  // Scrolling down the results replaces the filter controls with one read-only line.
+  const compactFiltersRef = useRef(false);
+  const listOffsetRef = useRef(0);
+  const [compactFilters, setCompactFilters] = useState(false);
   const beginAreaSearchRef = useRef<
     (center: SearchCenter, view: MapViewport | null, clearName: boolean) => void
   >(() => {});
@@ -698,7 +708,12 @@ export function SearchScreen() {
     const searchKey = `${location.lat},${location.lng},${searchNonce}`;
     const isNewSearch = lastSearchKey.current !== searchKey;
     lastSearchKey.current = searchKey;
-    if (isNewSearch) pendingFit.current = true;
+    if (isNewSearch) {
+      pendingFit.current = true;
+      compactFiltersRef.current = false;
+      listOffsetRef.current = 0;
+      setCompactFilters(false);
+    }
     // A device-location search or Search this area opens Normal. Choosing a
     // place minimizes the sheet, including the follow-up once the map arrives.
     if (isNewSearch) {
@@ -744,6 +759,28 @@ export function SearchScreen() {
     // searchNonce forces a re-run (e.g. Search this area on the same centre).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, sortBy, location?.lat, location?.lng, searchNonce, search]);
+
+  const onResultsScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = event.nativeEvent.contentOffset.y;
+    const next = compactFiltersOnScroll(compactFiltersRef.current, y, listOffsetRef.current);
+    listOffsetRef.current = y;
+    if (next === compactFiltersRef.current) return;
+    compactFiltersRef.current = next;
+    setCompactFilters(next);
+  }, []);
+
+  const filterSummary = readonlyFilterSummary({
+    vehicle: optionLabel(
+      VEHICLE_FILTER_OPTIONS,
+      isVehicleType(filters.vehicleType) ? filters.vehicleType : null
+    ),
+    rate: optionLabel(RATE_FILTER_OPTIONS, isRateType(filters.rateType) ? filters.rateType : null),
+    freeOnly: filters.freeOnly,
+    evOnly: filters.evOnly,
+    showFull: filters.showFull,
+    distance: formatDistanceKm(filters.distanceKm),
+    sort: SORT_LABELS[sortBy],
+  });
 
   // After a new area search, zoom out when the map is too tight to show every pin.
   // A map that already shows them stays where it is. A search that was wider than
@@ -1140,7 +1177,13 @@ export function SearchScreen() {
 
                 {/* Vehicle, Rate, Free parking, EV chargers, then Show Full. The row scrolls sideways on
                   narrow screens. Gesture-handler ScrollView so it cooperates with the
-                  sheet's pan gesture (the sheet only takes vertical drags: activeOffsetY / failOffsetX). */}
+                  sheet's pan gesture (the sheet only takes vertical drags: activeOffsetY / failOffsetX).
+                  Scrolling down the results replaces this row and the slider with one read-only line. */}
+                {compactFilters ? (
+                  <Text style={styles.filterSummary} accessibilityRole="text" testID="filter-summary">
+                    {filterSummary}
+                  </Text>
+                ) : (
                 <GestureScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -1202,7 +1245,9 @@ export function SearchScreen() {
                     <Text style={styles.filterChipText}>Show Full</Text>
                   </TouchableOpacity>
                 </GestureScrollView>
+                )}
 
+                {compactFilters ? null : (
                 <DistanceSlider
                   valueKm={filters.distanceKm}
                   maxKm={distanceMaxKm}
@@ -1211,40 +1256,52 @@ export function SearchScreen() {
                   }}
                   testID="filter-distance"
                 />
+                )}
               </View>
             </View>
 
-            {/* Always mounted: collapsed, this sits below the visible part of the sheet. */}
-            <View style={styles.sortRow}>
-              <Text style={styles.sortLabel}>Sort by:</Text>
-              {SORT_OPTIONS.map((sort) => (
-                <TouchableOpacity
-                  key={sort}
-                  style={[styles.sortChip, sortBy === sort && styles.sortChipActive]}
-                  onPress={() => setSortBy(sort)}
-                  testID={`sort-${sort}`}
-                >
-                  <Text style={[styles.sortChipText, sortBy === sort && styles.sortChipTextActive]}>
-                    {SORT_LABELS[sort]}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <View style={styles.distanceNote} testID="distance-note">
-              <Ionicons
-                name="information-circle-outline"
-                size={14}
-                color={theme.colors.text.secondary}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              />
-              <Text style={styles.distanceNoteText}>
-                Distance and estimated travel time are from the search location, not your current
-                location.
-              </Text>
-            </View>
+            {/* Below the measured top. Hidden while the results are scrolled down. */}
+            {compactFilters ? null : (
+              <View style={styles.sortRow}>
+                <Text style={styles.sortLabel}>Sort by:</Text>
+                {SORT_OPTIONS.map((sort) => (
+                  <TouchableOpacity
+                    key={sort}
+                    style={[styles.sortChip, sortBy === sort && styles.sortChipActive]}
+                    onPress={() => setSortBy(sort)}
+                    testID={`sort-${sort}`}
+                  >
+                    <Text
+                      style={[styles.sortChipText, sortBy === sort && styles.sortChipTextActive]}
+                    >
+                      {SORT_LABELS[sort]}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+            {compactFilters ? null : (
+              <View style={styles.distanceNote} testID="distance-note">
+                <Ionicons
+                  name="information-circle-outline"
+                  size={14}
+                  color={theme.colors.text.secondary}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                />
+                <Text style={styles.distanceNoteText}>
+                  Distance and estimated travel time are from the search location, not your current
+                  location.
+                </Text>
+              </View>
+            )}
 
             <BottomSheetFlatList
+              // The published props omit onScroll; the scrollable still forwards it.
+              {...{
+                onScroll: onResultsScroll,
+                scrollEventThrottle: 16,
+              }}
               data={listData}
               renderItem={renderListItem}
               keyExtractor={(item) => item.id}
@@ -1447,6 +1504,13 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     // Bleed to the sheet edges so chips scroll under the side padding.
     marginHorizontal: -theme.spacing.lg,
+  },
+  filterSummary: {
+    ...theme.typography.bodySmall,
+    alignSelf: 'stretch',
+    color: theme.colors.text.secondary,
+    paddingTop: theme.spacing.xs,
+    paddingBottom: theme.spacing.sm,
   },
   filterRow: {
     flexDirection: 'row',
