@@ -73,7 +73,7 @@ Unit: `src/lib/searchFilters.test.ts`
 **SEARCH-10.** Change the sort. **Expect:** distance, price, rating, eta, and open spots. Open spots is labelled in lowercase and is last.
 Unit: `src/lib/searchFilters.test.ts`
 
-**SEARCH-11.** Read a result row. **Expect:** the pin and the row show how many spots are free. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
+**SEARCH-11.** Read a result row. **Expect:** the pin and the row show how many spots are free. The row shows the name, distance, price, rating, and Navigate, and does not show the listing address. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
 Unit: `src/lib/listingEta.test.ts`, `src/lib/availability.test.ts`
 
 **SEARCH-12.** Lower the distance slider and change a filter. **Expect:** the chosen distance is kept, clamped under the current maximum. Only a new area search resets the distance to 3 km, or to the maximum when that is under 3 km.

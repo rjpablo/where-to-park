@@ -23,7 +23,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | 🟧 EV chargers (PAD-9): EV Charging switch on List Your Space and Edit listing, ⚡ filter chip and share-link `ev`, ⚡ EV badge on result cards and Listing details |
 | 🔴     | 🟧 EV icon on map pins (suggested; pins are images, so it needs new pin artwork)                                                                                |
 | 🟢     | Sort by distance, price, rating, eta, and open spots                                                                                                             |
-| 🟢     | Pins and rows show free spots. A free listing's price reads Free. Drive-time ETAs fall back to a straight-line estimate                                         |
+| 🟢     | Pins and rows show free spots. A result row does not show the listing address. A free listing's price reads Free. Drive-time ETAs fall back to a straight-line estimate |
 | 🟢     | Clusters sum the free spots inside them. Tapping a cluster zooms until its pins are visible                                                                      |
 | 🟢     | Live availability refresh keeps the camera and the sheet where they are                                                                                         |
 | 🟢     | After a new area search, the map zooms out around the search centre only when a result pin is off screen                                                        |

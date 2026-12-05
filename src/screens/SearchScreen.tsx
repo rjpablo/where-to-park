@@ -968,10 +968,6 @@ export function SearchScreen() {
           ) : null}
         </View>
 
-        <Text style={styles.listItemAddress} numberOfLines={2} ellipsizeMode="tail">
-          {item.address}
-        </Text>
-
         <View style={styles.listItemFooter}>
           <Text
             style={[styles.listItemRating, !item.review_count && styles.listItemNotRated]}
@@ -1667,10 +1663,6 @@ const styles = StyleSheet.create({
   },
   listNavText: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '600' },
   listItemNotRated: { color: theme.colors.text.tertiary, fontWeight: '400' },
-  listItemAddress: {
-    ...theme.typography.bodySmall,
-    color: theme.colors.text.tertiary,
-  },
   emptyState: {
     padding: theme.spacing.xxl,
     alignItems: 'center',
