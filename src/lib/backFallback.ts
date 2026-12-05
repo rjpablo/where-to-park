@@ -25,6 +25,7 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   // Driver screens
   auth: () => SEARCH,
   'reset-password': () => '/auth',
+  'verify-email': () => LISTINGS,
   profile: () => SEARCH,
   notifications: () => SEARCH,
   shortcuts: () => SEARCH,

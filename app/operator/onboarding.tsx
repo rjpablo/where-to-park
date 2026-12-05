@@ -29,6 +29,7 @@ import type { Coordinate } from '../../src/components/map/types';
 import type { ProcessedImage } from '../../src/utils/processImage';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { listingMenuRoute } from '../../src/lib/listingRoutes';
+import { listingEmailStatus } from '../../src/lib/listingEmailSession';
 
 type ListingType = 'commercial' | 'residential';
 
@@ -178,6 +179,10 @@ export default function OnboardingScreen() {
           p_rules: rules.trim() || null,
         });
         if (rpcError) throw rpcError;
+        if (data?.error === 'email_not_verified' || data?.error === 'email_required') {
+          router.replace('/verify-email' as never);
+          return;
+        }
         if (data?.error) {
           setError(String(data.error));
           return;
@@ -245,6 +250,31 @@ export default function OnboardingScreen() {
       }
     }
   };
+
+  const [emailReady, setEmailReady] = React.useState(false);
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const status = await listingEmailStatus();
+      if (cancelled) return;
+      if (status.error || !status.verified) {
+        router.replace('/verify-email' as never);
+        return;
+      }
+      setEmailReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
+  if (!emailReady) {
+    return (
+      <View style={[styles.container, styles.centered]} testID="onboarding-email-check">
+        <Text>Loading...</Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView
@@ -696,6 +726,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
+  },
+  centered: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   progress: {
     flexDirection: 'row',

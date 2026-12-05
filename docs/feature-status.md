@@ -1,6 +1,6 @@
 # Feature status
 
-**As of 28 Nov 2026.** Planned features, and whether each one is in the app.
+**As of 5 Dec 2026.** Planned features, and whether each one is in the app.
 
 Add a row when a feature is planned. Status:
 
@@ -124,6 +124,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | 🟧 After submitting List Your Space, the app opens the new listing's menu (not Location details); Back does not return to the form |
 | 🟢     | List Your Space: name, pin, optional address filled from the pin, rules, photo, areas, reservation requests, free parking. Track capacity starts off. Off hides the field and keeps the number |
 | 🟢     | Guests see List your parking space. Choosing it asks them to sign in or create an account, then opens listing setup |
+| 🟢     | Adding a listing requires a verified email. Google counts. An email account opens a link sent to that address. Sign-in does not require it |
 | 🟢     | A new listing stays hidden until an admin publishes it                                                                     |
 | 🟢     | Edit listing, including restore saved pin and the free-parking switch. A successful save closes the form. The reservation switch and driver note save and load again while the listing is hidden. Track capacity is set per area on Areas (🟧 not on Rates or New/Edit rate) |
 | 🟢     | Hub for owners and managers: Availability, edit, areas, rates, fee presets, staff. A free listing hides fee presets       |
@@ -159,7 +160,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | Privacy Policy, public. Discloses AdMob ads and the advertising ID                                           |
 | 🟢     | Contact Us for guests and signed-in people: category, message, up to five images                             |
 | 🟡     | Phone sign-in. The screen can show it when `PHONE_SIGN_IN_ENABLED` is on. It is off                         |
-| 🔴     | Email verification                                                                                           |
+| 🟡     | Email verification. Required before adding a listing (Google counts; an email account opens a link). Not required to sign in |
 | 🔴     | Password reset                                                                                               |
 | 🔴     | Vehicle height, width, and length on a saved vehicle                                                         |
 
@@ -267,7 +268,7 @@ Candidates for a Reports screen for an owner or a manager, covering only that op
 
 ### Account
 
-- Email verification
+- Email verification before sign-in
 - Password reset
 - Vehicle height, width, and length on a saved vehicle
 

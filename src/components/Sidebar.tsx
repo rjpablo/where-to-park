@@ -15,6 +15,8 @@ import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
+import { listSpaceRoute } from '../lib/listingEmail';
+import { listingEmailStatus } from '../lib/listingEmailSession';
 import {
   buildSidebarItems,
   listSpaceSignInRoute,
@@ -144,7 +146,12 @@ export function Sidebar({ hasWorkspace, canReport }: Props) {
           if (error) throw error;
           await initialize();
         }
-        go('/operator/onboarding');
+        const status = await listingEmailStatus();
+        if (status.error) {
+          setNotice(status.error);
+          return;
+        }
+        go(listSpaceRoute(status.verified));
       } catch (err: any) {
         setNotice(err?.message || 'Could not start listing');
       } finally {

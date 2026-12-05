@@ -1,6 +1,6 @@
 # Test cases
 
-**As of 28 Nov 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
+**As of 5 Dec 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
 
 ```bash
 node --experimental-strip-types --test path/to/file.test.ts
@@ -35,7 +35,7 @@ Unit: `src/lib/backToExit.test.ts`
 
 **NAV-10.** On a phone with a build that includes the host list, open the public site (the first host in `web-host.json`), a search link, or a listing link from another app. **Expect:** the app opens on that page. Typing the address in Chrome can offer Open in the app. With no app installed, the page stays in the browser. Google sign-in that returns to the website's `/oauth-callback` stays in the browser. A second host in `web-host.json` opens the app the same way.
 
-**NAV-11.** As a guest, choose List your parking space. **Expect:** sign-in opens and says to sign in or create an account to list a parking space. The screen still offers creating an account. After sign-in, listing setup opens. A signed-in driver still goes straight to listing setup.
+**NAV-11.** As a guest, choose List your parking space. **Expect:** sign-in opens and says to sign in or create an account to list a parking space. The screen still offers creating an account. After sign-in, listing setup opens when the email is already verified (Google counts). Otherwise Verify email opens. A signed-in driver with a verified email still goes straight to listing setup.
 Unit: `src/lib/sidebar.test.ts`
 Unit: `src/lib/appLinks.test.ts`
 
@@ -349,6 +349,9 @@ Unit: `src/lib/passwordReset.test.ts`
 **ACCOUNT-13.** 🟧 Open the same reset link again, and open one older than an hour. **Expect:** 'This reset link has expired or was already used. Request a new one.' and **Request a new link** opens sign-in on Forgot password. Opening a web-requested link in another browser says to use the same device and browser.
 
 **ACCOUNT-14.** 🟧 Request a reset for a Google-only account, open the link, and save a password. **Expect:** that email can now sign in with email + password, and Continue with Google still opens the same account. With another account signed in on the device before opening the link, it is still listed on Accounts.
+
+**ACCOUNT-15.** Choose List your parking space, or + Add a listing, with an email account that has not verified, then with Google. **Expect:** the email account opens Verify email, addressed to that account's email, and Send verification email asks them to open the link on this device. Opening the link continues to listing setup. Google goes straight to listing setup. An account with no email is told to sign in with email or Google. Signing in does not require the link.
+Unit: `src/lib/listingEmail.test.ts`
 
 ## Admin
 

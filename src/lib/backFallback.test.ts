@@ -38,6 +38,7 @@ test('Reports falls back to Find Parking, and Collections to Reports', () => {
 });
 
 test('listing page and List Your Space fall back to My listings, My listings to search', () => {
+  assert.equal(backFallback('verify-email'), '/operator/listings');
   assert.equal(backFallback('operator/onboarding'), '/operator/listings');
   assert.equal(backFallback('operator/hub/[id]', { id: L }), '/operator/listings');
   assert.equal(backFallback('operator/listings'), '/search');

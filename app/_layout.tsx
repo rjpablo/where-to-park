@@ -83,6 +83,7 @@ export default function RootLayout() {
             options={{ title: 'Signing in', headerBackVisible: false }}
           />
           <Stack.Screen name="reset-password" options={{ title: 'Reset password' }} />
+          <Stack.Screen name="verify-email" options={{ title: 'Verify email' }} />
           <Stack.Screen name="profile" options={{ title: 'Profile' }} />
           <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
           <Stack.Screen name="shortcuts" options={{ title: 'Shortcuts' }} />

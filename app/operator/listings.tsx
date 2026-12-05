@@ -12,6 +12,8 @@ import {
 } from '../../src/lib/operatorAccess';
 import { theme } from '../../src/lib/theme';
 import { REVIEW_LABELS, reviewState } from '../../src/lib/listingReview';
+import { listSpaceRoute } from '../../src/lib/listingEmail';
+import { listingEmailStatus } from '../../src/lib/listingEmailSession';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 
 export default function ListingsDashboardScreen() {
@@ -87,7 +89,14 @@ export default function ListingsDashboardScreen() {
         </Text>
         <Button
           title="+ Add a listing"
-          onPress={() => router.push('/operator/onboarding')}
+          onPress={async () => {
+            const status = await listingEmailStatus();
+            if (status.error) {
+              setError(status.error);
+              return;
+            }
+            router.push(listSpaceRoute(status.verified) as never);
+          }}
           testID="listings-add"
         />
       </View>
