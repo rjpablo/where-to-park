@@ -7,6 +7,7 @@ import {
   ScrollView,
   Switch,
   TouchableOpacity,
+  Modal,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Button } from '../../src/components/Button';
@@ -48,6 +49,7 @@ export default function StaffScreen() {
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [now, setNow] = React.useState(Date.now());
   const [sending, setSending] = React.useState(false);
+  const [inviting, setInviting] = React.useState(false);
   const secondsLeft = resendSecondsLeft(sent?.at ?? null, now);
   React.useEffect(() => {
     if (!sent) return;
@@ -121,7 +123,20 @@ export default function StaffScreen() {
     setHelpOpen(false);
     setEmail('');
     setPhone('');
+    setInviting(false);
     await load();
+  };
+
+  const openInvite = () => {
+    setEmail('');
+    setPhone('');
+    setError(null);
+    setInviting(true);
+  };
+
+  const closeInvite = () => {
+    if (sending) return;
+    setInviting(false);
   };
 
   const invite = () =>
@@ -180,7 +195,10 @@ export default function StaffScreen() {
         {canWaive ? 'Staff allowed to waive' : 'Operator-only waivers'}
       </Text>
 
-      <Text style={styles.heading}>Members</Text>
+      <View style={styles.membersHead}>
+        <Text style={styles.membersTitle}>Members</Text>
+        <Button title="+ Invite staff" onPress={openInvite} testID="staff-invite-open" />
+      </View>
       {members.map((member) => (
         <View key={member.id} style={styles.card} testID={`staff-row-${member.role}`}>
           <View style={styles.memberRow}>
@@ -205,36 +223,6 @@ export default function StaffScreen() {
           )}
         </View>
       ))}
-
-      <Text style={styles.heading}>Invite by email or phone</Text>
-      <Text style={styles.meta}>
-        They join the team after they accept the invite in their notifications.
-      </Text>
-      <Text style={styles.label}>Email</Text>
-      <TextInput
-        style={styles.input}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-        placeholder="staff@wheretopark.local"
-        testID="staff-email"
-      />
-      <Text style={styles.label}>Phone</Text>
-      <TextInput
-        style={styles.input}
-        value={phone}
-        onChangeText={setPhone}
-        keyboardType="phone-pad"
-        placeholder="+63918…"
-        testID="staff-phone"
-      />
-      <Button
-        title={sending ? 'Sending…' : 'Invite staff'}
-        onPress={invite}
-        disabled={sending}
-        testID="staff-invite"
-      />
 
       {sent ? (
         <View style={styles.sentBox} testID="staff-invite-sent">
@@ -273,11 +261,70 @@ export default function StaffScreen() {
         </View>
       ) : null}
 
-      {error ? (
+      {error && !inviting ? (
         <Text style={styles.error} testID="staff-error">
           {error}
         </Text>
       ) : null}
+
+      <Modal visible={inviting} transparent animationType="slide" onRequestClose={closeInvite}>
+        <View style={styles.sheetBackdrop}>
+          <TouchableOpacity
+            style={styles.backdropTap}
+            onPress={closeInvite}
+            accessibilityLabel="Close invite staff"
+          />
+          <View style={[styles.sheet, bottomInset]} testID="staff-invite-sheet">
+            <View style={styles.sheetTitleRow}>
+              <Text style={styles.sheetHeading}>Invite staff</Text>
+              <TouchableOpacity
+                onPress={closeInvite}
+                disabled={sending}
+                accessibilityRole="button"
+                testID="staff-invite-close"
+              >
+                <Text style={styles.close}>Close</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <Text style={styles.meta}>
+                They join the team after they accept the invite in their notifications.
+              </Text>
+              <Text style={styles.label}>Email</Text>
+              <TextInput
+                style={styles.input}
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                placeholder="staff@wheretopark.local"
+                testID="staff-email"
+              />
+              <Text style={styles.label}>Phone</Text>
+              <TextInput
+                style={styles.input}
+                value={phone}
+                onChangeText={setPhone}
+                keyboardType="phone-pad"
+                placeholder="+63918…"
+                testID="staff-phone"
+              />
+              {error ? (
+                <Text style={styles.error} testID="staff-error">
+                  {error}
+                </Text>
+              ) : null}
+              <Button
+                title={sending ? 'Sending…' : 'Invite staff'}
+                onPress={invite}
+                loading={sending}
+                disabled={sending || (!email.trim() && !phone.trim())}
+                testID="staff-invite"
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -295,7 +342,15 @@ const styles = StyleSheet.create({
     color: theme.colors.text.secondary,
     marginBottom: theme.spacing.lg,
   },
-  heading: { ...theme.typography.h3, marginTop: theme.spacing.lg, marginBottom: theme.spacing.sm },
+  membersHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.lg,
+    marginBottom: theme.spacing.sm,
+  },
+  membersTitle: { ...theme.typography.h3 },
   label: { ...theme.typography.bodySmall, fontWeight: '600', marginTop: theme.spacing.sm },
   input: {
     borderWidth: 1,
@@ -336,4 +391,16 @@ const styles = StyleSheet.create({
   sentText: { ...theme.typography.body, color: theme.colors.success, fontWeight: '600' },
   link: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
   helpBox: { gap: theme.spacing.sm },
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  backdropTap: { flex: 1 },
+  sheet: {
+    maxHeight: '85%',
+    padding: theme.spacing.md,
+    backgroundColor: theme.colors.background,
+    borderTopLeftRadius: theme.borderRadius.lg,
+    borderTopRightRadius: theme.borderRadius.lg,
+  },
+  sheetTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  sheetHeading: { ...theme.typography.h3, flex: 1 },
+  close: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
 });

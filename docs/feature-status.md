@@ -107,7 +107,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 
 | Status | Feature                                                                                                                    |
 | ------ | -------------------------------------------------------------------------------------------------------------------------- |
-| 🟢     | Every listing has a Main area. It cannot be renamed or deleted                                                            |
+| 🟢     | Every listing has a Main area. It cannot be renamed or deleted. Adding an area starts from + New area, and the name form opens in a sheet |
 | 🟢     | An area can monitor a spot count and can limit vehicle types. No types selected means every type                          |
 | 🟢     | Free spots are total minus started open sessions, minus Reserved, minus Unavailable, and never below zero                 |
 | 🟢     | The Full switch makes drivers see zero spots. A listing is full only when every relevant area is full                     |
@@ -130,8 +130,8 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | Hub for owners and managers: Availability, edit, areas, rates, fee presets, staff. A free listing hides fee presets       |
 | 🟢     | Staff hub: Availability and Messages                                                                                       |
 | 🟢     | Delete listing by sliding to confirm. Refused while a session is still open                                               |
-| 🟢     | Fee presets                                                                                                                |
-| 🟢     | Staff invite by email or phone, without saying whether the account exists. Accept or decline. Resend waits three minutes  |
+| 🟢     | Fee presets. + New preset opens the form in a sheet. Edit uses the same sheet                                     |
+| 🟢     | Staff invite by email or phone, from + Invite staff, in a sheet. The screen does not say whether the account exists. Accept or decline. Resend waits three minutes |
 | 🔴     | Moving the pin sets the listing back to Unverified                                                                         |
 
 ## Chat and notifications
@@ -155,7 +155,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟡     | 🟧 Reset emails reach real users: needs custom SMTP (built-in mailer sends only to the team, ~2/hour)       |
 | 🟢     | Accounts saved on this device: switch, add, sign out one, continue as a guest                               |
 | 🟢     | Profile name, photo, and maps app. The photo is used in chat and reviews                                    |
-| 🟢     | Saved vehicles: type, plate, optional nickname, one default. Search starts on that type                      |
+| 🟢     | Saved vehicles: type, plate, optional nickname, one default. + New vehicle opens the form in a sheet. Search starts on that type |
 | 🟢     | Shortcuts                                                                                                    |
 | 🟢     | Privacy Policy, public. Discloses AdMob ads and the advertising ID                                           |
 | 🟢     | Contact Us for guests and signed-in people: category, message, up to five images                             |

@@ -1,5 +1,13 @@
 import React from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  ScrollView,
+  Modal,
+  TouchableOpacity,
+} from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
@@ -23,6 +31,8 @@ export default function FeePresetsScreen() {
   const [name, setName] = React.useState('Overnight parking');
   const [amount, setAmount] = React.useState('200');
   const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [formOpen, setFormOpen] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [locationName, setLocationName] = React.useState('Listing');
@@ -77,7 +87,31 @@ export default function FeePresetsScreen() {
     load();
   }, [load]);
 
+  const openNew = () => {
+    setEditingId(null);
+    setName('Overnight parking');
+    setAmount('200');
+    setError(null);
+    setFormOpen(true);
+  };
+
+  const openEdit = (preset: { id: string; name: string; amount: number }) => {
+    setEditingId(preset.id);
+    setName(preset.name);
+    setAmount(String(preset.amount));
+    setError(null);
+    setFormOpen(true);
+  };
+
+  const closeForm = () => {
+    if (saving) return;
+    setFormOpen(false);
+    setEditingId(null);
+  };
+
   const save = async () => {
+    if (saving || !name.trim()) return;
+    setSaving(true);
     setError(null);
     const { data, error: rpcError } = await supabase.rpc('upsert_fee_preset', {
       p_operator_id: operatorId,
@@ -86,11 +120,13 @@ export default function FeePresetsScreen() {
       p_preset_id: editingId,
       p_location_id: locationId,
     });
+    setSaving(false);
     if (rpcError || data?.error) {
       setError(rpcError?.message || String(data?.error));
       return;
     }
     showToast(editingId ? 'Preset updated' : 'Preset created', 'success');
+    setFormOpen(false);
     setEditingId(null);
     await load();
   };
@@ -128,7 +164,10 @@ export default function FeePresetsScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="fees-ready">
-      <Text style={styles.subtitle}>{locationName}</Text>
+      <View style={styles.head}>
+        <Text style={styles.subtitle}>{locationName}</Text>
+        <Button title="+ New preset" onPress={openNew} testID="preset-add-open" />
+      </View>
 
       {presets.map((preset) => (
         <View key={preset.id} style={styles.card} testID={`preset-row-${preset.name}`}>
@@ -140,11 +179,8 @@ export default function FeePresetsScreen() {
               title="Edit"
               size="small"
               variant="outline"
-              onPress={() => {
-                setEditingId(preset.id);
-                setName(preset.name);
-                setAmount(String(preset.amount));
-              }}
+              onPress={() => openEdit(preset)}
+              testID={`preset-edit-${preset.name}`}
             />
             <Button
               title="Delete"
@@ -155,23 +191,6 @@ export default function FeePresetsScreen() {
           </View>
         </View>
       ))}
-
-      <Text style={styles.heading}>{editingId ? 'Edit preset' : 'New preset'}</Text>
-      <Text style={styles.label}>Name</Text>
-      <TextInput style={styles.input} value={name} onChangeText={setName} testID="preset-name" />
-      <Text style={styles.label}>Amount (₱)</Text>
-      <TextInput
-        style={styles.input}
-        value={amount}
-        onChangeText={setAmount}
-        keyboardType="decimal-pad"
-        testID="preset-amount"
-      />
-      <Button
-        title={editingId ? 'Save preset' : 'Create preset'}
-        onPress={save}
-        testID="preset-save"
-      />
 
       <Text style={styles.heading}>Apply to a session ledger</Text>
       {sessions.length === 0 ? <Text style={styles.meta}>No active sessions</Text> : null}
@@ -197,11 +216,63 @@ export default function FeePresetsScreen() {
         );
       })}
 
-      {error ? (
+      {error && !formOpen ? (
         <Text style={styles.error} testID="fees-error">
           {error}
         </Text>
       ) : null}
+
+      <Modal visible={formOpen} transparent animationType="slide" onRequestClose={closeForm}>
+        <View style={styles.sheetBackdrop}>
+          <TouchableOpacity
+            style={styles.backdropTap}
+            onPress={closeForm}
+            accessibilityLabel="Close preset form"
+          />
+          <View style={[styles.sheet, bottomInset]} testID="preset-form-sheet">
+            <View style={styles.sheetTitleRow}>
+              <Text style={styles.sheetHeading}>{editingId ? 'Edit preset' : 'New preset'}</Text>
+              <TouchableOpacity
+                onPress={closeForm}
+                disabled={saving}
+                accessibilityRole="button"
+                testID="preset-form-close"
+              >
+                <Text style={styles.close}>Close</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <Text style={styles.label}>Name</Text>
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                testID="preset-name"
+              />
+              <Text style={styles.label}>Amount (₱)</Text>
+              <TextInput
+                style={styles.input}
+                value={amount}
+                onChangeText={setAmount}
+                keyboardType="decimal-pad"
+                testID="preset-amount"
+              />
+              {error ? (
+                <Text style={styles.error} testID="fees-error">
+                  {error}
+                </Text>
+              ) : null}
+              <Button
+                title={editingId ? 'Save preset' : 'Create preset'}
+                onPress={save}
+                loading={saving}
+                disabled={!name.trim()}
+                testID="preset-save"
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -214,10 +285,17 @@ const styles = StyleSheet.create({
     paddingTop: theme.spacing.lg,
   },
   centered: { justifyContent: 'center', alignItems: 'center' },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
+  },
   subtitle: {
     ...theme.typography.body,
     color: theme.colors.text.secondary,
-    marginBottom: theme.spacing.lg,
+    flex: 1,
   },
   heading: { ...theme.typography.h3, marginTop: theme.spacing.lg, marginBottom: theme.spacing.sm },
   label: { ...theme.typography.bodySmall, fontWeight: '600', marginTop: theme.spacing.sm },
@@ -243,4 +321,16 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.xs,
   },
   error: { ...theme.typography.body, color: theme.colors.danger, marginTop: theme.spacing.md },
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  backdropTap: { flex: 1 },
+  sheet: {
+    maxHeight: '85%',
+    padding: theme.spacing.md,
+    backgroundColor: theme.colors.background,
+    borderTopLeftRadius: theme.borderRadius.lg,
+    borderTopRightRadius: theme.borderRadius.lg,
+  },
+  sheetTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  sheetHeading: { ...theme.typography.h3, flex: 1 },
+  close: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
 });

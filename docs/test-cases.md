@@ -282,7 +282,7 @@ Unit: `src/lib/deleteListing.test.ts`, `src/lib/slideToConfirm.test.ts`
 **MANAGE-06.** Edit the listing. Move the pin, clear the address, change Free parking, and change the reservation-requests switch and its note. **Expect:** the address field is on the pin picker. A blank address is filled from the pin. A restore control appears only after the pin moves away from the saved position and puts it back. Spot capacity is not on this screen. Manage areas opens Areas. Free parking is on this screen and saves with the form. Turning it off stops counting spots and keeps the capacity number. A successful save closes the form and returns to the listing menu. Reopening Edit shows the saved reservation switch and note, including while the listing is still hidden. If the photo fails to upload, the form stays open.
 Unit: `src/lib/geocoding/address.test.ts`, `src/lib/pinRestore.test.ts`
 
-**MANAGE-07.** Open Areas. Try to rename or delete Main, add an area, and delete another area. **Expect:** Main is listed first and has no delete. Its name is read-only. Deleting another area asks first.
+**MANAGE-07.** Open Areas. Try to rename or delete Main, add an area, and delete another area. **Expect:** the list has no name field. **+ New area** opens a sheet with the name and Add area. Main is listed first and has no delete. Its name is read-only. Deleting another area asks first.
 Unit: `src/lib/areas.test.ts`
 
 **MANAGE-08.** Edit an area's monitoring, total, and vehicle types, leaving every type unchecked. **Expect:** no types selected means every type. A monitored area stores a total.
@@ -294,9 +294,9 @@ Unit: `src/lib/listingCapacity.test.ts`, `src/lib/quotePreview.test.ts`, `src/li
 **MANAGE-10.** Create a rate and edit one. **Expect:** the form has type, amounts, an optional vehicle, days of the week, and effective dates. Dates are Manila days, and the end date covers that whole day. Saving returns to the list. The default rate's edit does not send a vehicle, an area, or an inactive flag.
 Unit: `src/lib/rateForm.test.ts`
 
-**MANAGE-11.** Add a fee preset. **Expect:** it is a named extra charge that staff can later apply on Add fee.
+**MANAGE-11.** Add a fee preset, then edit one. **Expect:** the list has no form. **+ New preset** opens a sheet with the name and amount. Edit opens that same sheet. It is a named extra charge that staff can later apply on Add fee.
 
-**MANAGE-12.** Invite staff by an email that has an account, and by one that does not. **Expect:** the screen does not say whether the account exists. The person is not added immediately. They get a notification with Accept and Decline and appear in Members only after Accept. Resend waits three minutes. An invite can be limited to specific listings.
+**MANAGE-12.** Invite staff by an email that has an account, and by one that does not. **Expect:** the members list has no invite form. **+ Invite staff** opens a sheet with email and phone. The screen does not say whether the account exists. The person is not added immediately. They get a notification with Accept and Decline and appear in Members only after Accept. Resend waits three minutes. An invite can be limited to specific listings.
 Unit: `src/lib/staffInvite.test.ts`
 
 **MANAGE-13.** As an owner or manager, open Reports and then Collections. **Expect:** the listing dropdown starts on All listings. The date-range dropdown under it starts on Today, in Philippine time. Custom opens the system date picker for the start and the end, not a text field. Payments is one total, not split by method. Collected is payments minus refunds. Extra fees are not shown. Waivers and refunds follow the dates. Still to collect is the open balance now, and the note says it does not follow the dates. A payment line shows the time, listing, plate, method, amount, and who recorded it. Staff who are not an owner or manager do not see Reports.
@@ -334,7 +334,7 @@ Unit: `src/lib/accounts.test.ts`
 **ACCOUNT-05.** On Profile, change the display name and photo, and link Google. **Expect:** the name and photo save. The phone is shown when the account has one. The photo is the one used in chat and reviews.
 Unit: `src/lib/avatar.test.ts`
 
-**ACCOUNT-06.** Save two vehicles and mark one as the default. **Expect:** each has a type, a plate, and an optional nickname. Find Parking starts on the default type. Reserve a spot can pick a saved vehicle.
+**ACCOUNT-06.** Save two vehicles and mark one as the default. **Expect:** the list has no form. **+ New vehicle** opens a sheet with nickname, plate, and type. Each saved vehicle has a type, a plate, and an optional nickname. Find Parking starts on the default type. Reserve a spot can pick a saved vehicle.
 
 **ACCOUNT-07.** On Shortcuts, hold a row and drag it, then delete one. **Expect:** the order changes. Delete asks first. The sidebar shows the first three.
 Unit: `src/lib/shortcuts.test.ts`

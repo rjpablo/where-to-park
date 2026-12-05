@@ -177,7 +177,7 @@ Every listing has a **Main** area. It cannot be renamed or deleted. An area can 
 
 **Edit listing** (`/operator/edit/[id]`) changes the name, pin, optional address, rules, photos, the free-parking switch, 🟧 the EV Charging switch, and the reservation-requests switch. While requests are on, the note for drivers can be edited. Those two settings are saved with the form and load again when the listing is still hidden. A successful save closes the form and returns to the listing menu. If the photo upload fails, the form stays open so it can be retried. The address field is on the pin picker. A blank address is taken from the pinned place. Spot capacity is not edited here. **Manage areas** opens Areas. Turning free parking off stops counting spots and keeps the capacity number. 🟧 Track capacity is set per area on Areas (no longer on Rates or Edit rate).
 
-**Areas** (`/operator/areas`) lists areas and adds one. Delete asks first. Main has no delete.
+**Areas** (`/operator/areas`) lists areas. **+ New area** opens the name form in a sheet. Saving opens that area. Delete asks first. Main has no delete.
 
 **Area** (`/operator/area-edit`) sets the name (read-only for Main), whether spots are monitored, the total when they are, and the vehicle types. No types selected means every type.
 
@@ -185,9 +185,9 @@ Every listing has a **Main** area. It cannot be renamed or deleted. An area can 
 
 **New rate / Edit rate** (`/operator/rate-edit`) is the rate form: type, amounts, optional vehicle, days of the week, and effective dates. Saving returns to the list.
 
-**Fee Presets** (`/operator/fees`) are named extra charges (for example a lost ticket) that staff can apply to a session.
+**Fee Presets** (`/operator/fees`) are named extra charges (for example a lost ticket) that staff can apply to a session. **+ New preset** opens the name and amount in a sheet. Edit on a row opens that same sheet.
 
-**Staff** (`/operator/staff`) invites by email or phone. The screen never says whether that account already exists. An existing account is not added immediately. They get a notification with Accept and Decline, and appear in Members only after Accept. Resend waits three minutes. An invite can assign the person to specific listings.
+**Staff** (`/operator/staff`) lists members. **+ Invite staff** opens the email or phone form in a sheet. The screen never says whether that account already exists. An existing account is not added immediately. They get a notification with Accept and Decline, and appear in Members only after Accept. Resend waits three minutes. An invite can assign the person to specific listings.
 
 **Reports** (`/operator/reports`) is for an owner or a manager. Staff do not see it. When the account runs more than one operator, the screen asks which one. The only report is Collections.
 
@@ -211,7 +211,7 @@ Push is Android, through Expo and FCM. The app registers this device's token aft
 
 **Profile** (`/profile`) sets the display name and photo, shows the phone when there is one, and can link Google. The photo is used in chat and reviews.
 
-**Saved vehicles** (`/vehicles`) stores a vehicle type, plate, and optional nickname. One vehicle is the default. Search starts on that type, and Reserve a spot can pick it.
+**Saved vehicles** (`/vehicles`) lists saved vehicles. **+ New vehicle** opens the form in a sheet: nickname, plate, and type. One vehicle is the default. Search starts on that type, and Reserve a spot can pick it.
 
 **Shortcuts** (`/shortcuts`) are the signed-in user's saved listings. On Listing details, **Add shortcut** saves the listing. The shortcuts screen reorders them by holding a row and dragging, and delete asks first. Signing in can merge shortcuts that were saved on the device before the account existed.
 

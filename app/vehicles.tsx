@@ -1,5 +1,13 @@
 import React from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  ScrollView,
+  Modal,
+  TouchableOpacity,
+} from 'react-native';
 import { Button } from '../src/components/Button';
 import { supabase } from '../src/lib/supabase';
 import { useAuthStore } from '../src/stores/authStore';
@@ -16,6 +24,8 @@ export default function VehiclesScreen() {
   const [nickname, setNickname] = React.useState('My car');
   const [plate, setPlate] = React.useState('');
   const [type, setType] = React.useState<(typeof TYPES)[number]>('car');
+  const [adding, setAdding] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
 
@@ -34,17 +44,35 @@ export default function VehiclesScreen() {
     load();
   }, [initialize, load]);
 
+  const openAdd = () => {
+    setNickname('My car');
+    setPlate('');
+    setType('car');
+    setError(null);
+    setAdding(true);
+  };
+
+  const closeAdd = () => {
+    if (saving) return;
+    setAdding(false);
+  };
+
   const save = async () => {
+    if (!nickname.trim() || saving) return;
+    setSaving(true);
     const { data, error: rpcError } = await supabase.rpc('upsert_vehicle', {
       p_nickname: nickname.trim(),
       p_vehicle_type: type,
       p_plate: plate.trim() || null,
       p_is_default: vehicles.length === 0,
     });
+    setSaving(false);
     if (rpcError || data?.error) {
       setError(rpcError?.message || String(data?.error));
       return;
     }
+    setError(null);
+    setAdding(false);
     await load();
   };
 
@@ -67,7 +95,10 @@ export default function VehiclesScreen() {
       contentContainerStyle={bottomInset}
       testID="vehicles-ready"
     >
-      {!user ? <Text style={styles.meta}>Sign in to save vehicles</Text> : null}
+      <View style={styles.head}>
+        {!user ? <Text style={styles.signIn}>Sign in to save vehicles</Text> : null}
+        <Button title="+ New vehicle" onPress={openAdd} testID="vehicle-add-open" />
+      </View>
 
       {vehicles.map((v) => (
         <View key={v.id} style={styles.card} testID={`vehicle-row-${v.nickname}`}>
@@ -84,33 +115,65 @@ export default function VehiclesScreen() {
         </View>
       ))}
 
-      <Text style={styles.heading}>Add vehicle</Text>
-      <TextInput
-        style={styles.input}
-        value={nickname}
-        onChangeText={setNickname}
-        testID="vehicle-nickname"
-      />
-      <TextInput
-        style={styles.input}
-        value={plate}
-        onChangeText={setPlate}
-        placeholder="Plate"
-        testID="vehicle-plate"
-      />
-      <View style={styles.row}>
-        {TYPES.map((t) => (
-          <Button
-            key={t}
-            title={t}
-            size="small"
-            variant={type === t ? 'primary' : 'outline'}
-            onPress={() => setType(t)}
+      {error && !adding ? <Text style={styles.error}>{error}</Text> : null}
+
+      <Modal visible={adding} transparent animationType="slide" onRequestClose={closeAdd}>
+        <View style={styles.sheetBackdrop}>
+          <TouchableOpacity
+            style={styles.backdropTap}
+            onPress={closeAdd}
+            accessibilityLabel="Close add vehicle"
           />
-        ))}
-      </View>
-      <Button title="Save vehicle" onPress={save} testID="vehicle-save" />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+          <View style={[styles.sheet, bottomInset]} testID="vehicle-add-sheet">
+            <View style={styles.sheetTitleRow}>
+              <Text style={styles.sheetHeading}>Add vehicle</Text>
+              <TouchableOpacity
+                onPress={closeAdd}
+                disabled={saving}
+                accessibilityRole="button"
+                testID="vehicle-add-close"
+              >
+                <Text style={styles.close}>Close</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <TextInput
+                style={styles.input}
+                value={nickname}
+                onChangeText={setNickname}
+                placeholder="Nickname"
+                testID="vehicle-nickname"
+              />
+              <TextInput
+                style={styles.input}
+                value={plate}
+                onChangeText={setPlate}
+                placeholder="Plate"
+                testID="vehicle-plate"
+              />
+              <View style={styles.row}>
+                {TYPES.map((t) => (
+                  <Button
+                    key={t}
+                    title={t}
+                    size="small"
+                    variant={type === t ? 'primary' : 'outline'}
+                    onPress={() => setType(t)}
+                  />
+                ))}
+              </View>
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+              <Button
+                title="Save vehicle"
+                onPress={save}
+                loading={saving}
+                disabled={!nickname.trim()}
+                testID="vehicle-save"
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -122,7 +185,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.lg,
     paddingTop: theme.spacing.lg,
   },
-  heading: { ...theme.typography.h3, marginTop: theme.spacing.lg, marginBottom: theme.spacing.sm },
+  head: {
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
+  },
+  signIn: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.text.secondary,
+    alignSelf: 'stretch',
+  },
   meta: {
     ...theme.typography.bodySmall,
     color: theme.colors.text.secondary,
@@ -149,4 +221,16 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
   },
   error: { color: theme.colors.danger, marginTop: theme.spacing.md },
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  backdropTap: { flex: 1 },
+  sheet: {
+    maxHeight: '85%',
+    padding: theme.spacing.md,
+    backgroundColor: theme.colors.background,
+    borderTopLeftRadius: theme.borderRadius.lg,
+    borderTopRightRadius: theme.borderRadius.lg,
+  },
+  sheetTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  sheetHeading: { ...theme.typography.h3, flex: 1 },
+  close: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
 });
