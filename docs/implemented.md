@@ -1,6 +1,6 @@
 # Implemented features and screens
 
-**As of 6 Dec 2026.** This is an inventory of what the app contains today. The plan, and what is still open, is in [feature-status.md](feature-status.md). Checks for that behavior are in [test-cases.md](test-cases.md). The design history, including changes that were later revised, lives in [spec.md](spec.md). API shapes are in [api.md](api.md). Push setup is in [push-notifications.md](push-notifications.md). Google sign-in setup is in [google-sign-in.md](google-sign-in.md). Cloud builds are in [eas-build.md](eas-build.md).
+**As of 8 Dec 2026.** This is an inventory of what the app contains today. The plan, and what is still open, is in [feature-status.md](feature-status.md). Checks for that behavior are in [test-cases.md](test-cases.md). The design history, including changes that were later revised, lives in [spec.md](spec.md). API shapes are in [api.md](api.md). Push setup is in [push-notifications.md](push-notifications.md). Google sign-in setup is in [google-sign-in.md](google-sign-in.md). Cloud builds are in [eas-build.md](eas-build.md).
 
 Where To Park is an Expo SDK 54 app (Android first, web for preview). Routes live in `app/`. The backend is Supabase: Postgres, Auth, Realtime, Storage, and RPCs. Money is Philippine pesos. Listing times and rate days use Asia/Manila. The product language is English.
 
@@ -29,7 +29,7 @@ A feature that depends on a database function only works after that migration ha
 | Driver           | Any signed-in account                                   | Everything a guest can do, plus saved vehicles, shortcuts, reviews, reports, chat, and reservation requests where the listing allows them              |
 | Staff            | Invited by an owner or manager and assigned to listings | Availability, walk-in check-in, sessions, payments, fees, refunds, and chat for those listings. Cannot change rates, areas, staff, or listing settings |
 | Owner or manager | Creates a listing, or is invited as a manager           | Everything staff can do, plus listing details, photos, areas, rates, fee presets, overnight, reservation requests, and staff invites                   |
-| Admin            | `profiles.is_admin`                                     | Publish, verify, or reject listings, moderate reports, read and delete contact messages, turn push types on or off, set the search radius limit       |
+| Admin            | `profiles.is_admin`                                     | Publish, verify, or reject listings, moderate reports, read and delete contact messages, turn push types on or off, set the search radius limit        |
 
 Operator membership roles are `owner`, `manager`, and `staff`. Admin is a profile flag, not a membership.
 
@@ -37,56 +37,56 @@ The sidebar (☰ on Find Parking) changes with the account. Guests see Sign in, 
 
 ## Screen index
 
-| Screen                 | Route                    | Header                 |
-| ---------------------- | ------------------------ | ---------------------- |
-| Find Parking           | `/search` (also `/`)     | Find Parking           |
-| Sign in                | `/auth`                  | Sign in                |
-| Google return          | `/oauth-callback`        | Signing in             |
-| 🟧 Reset password      | `/reset-password`        | Reset password         |
-| Accounts               | `/accounts`              | Accounts               |
-| Profile                | `/profile`               | Profile                |
-| Notifications          | `/notifications`         | Notifications          |
-| Shortcuts              | `/shortcuts`             | Shortcuts              |
-| Saved vehicles         | `/vehicles`              | Vehicles               |
-| Privacy Policy         | `/privacy`               | Privacy Policy         |
-| Contact Us             | `/contact`               | Contact Us             |
-| Listing details        | `/location/[id]`         | Listing details        |
-| Reserve a spot         | `/reserve/[locationId]`  | Reserve a spot         |
-| Sessions               | `/sessions`              | Sessions               |
-| Session (driver)       | `/sessions/[id]`         | Session                |
-| Messages (one thread)  | `/chat/[locationId]`     | Messages               |
-| My listings            | `/operator/listings`     | My listings            |
-| Listing                | `/operator/hub/[id]`     | Listing                |
-| List Your Space        | `/operator/onboarding`   | List Your Space        |
-| Edit listing           | `/operator/edit/[id]`    | Edit listing           |
-| Areas                  | `/operator/areas`        | Areas                  |
-| Area                   | `/operator/area-edit`    | Area                   |
-| Rates                  | `/operator/rates`        | Rates                  |
-| New rate / Edit rate   | `/operator/rate-edit`    | Rate                   |
-| Fee Presets            | `/operator/fees`         | Fee Presets            |
-| Staff                  | `/operator/staff`        | Staff                  |
-| Reports                | `/operator/reports`      | Reports                |
-| Collections            | `/operator/reports/collections` | Collections     |
-| Messages (inbox)       | `/operator/inbox`        | Messages               |
-| Availability           | `/operator/availability` | Availability           |
-| Available slots editor | `/operator/slots-editor` | Available slots editor |
-| Check In               | `/staff/checkin`         | Check In               |
-| Session (staff)        | `/staff/session`         | Session                |
-| Edit details           | `/staff/session-edit`    | Edit details           |
-| Apply payment          | `/staff/session-pay`     | Apply payment          |
-| Add fee                | `/staff/session-fee`     | Add fee                |
-| Verification Queue     | `/admin/verify`          | Verification Queue     |
-| Moderation             | `/admin/reports`         | Moderation             |
-| Contact messages       | `/admin/contact`         | Contact messages       |
-| Contact message        | `/admin/contact-item`    | Contact message        |
-| Push notifications     | `/admin/push`            | Push notifications     |
-| System Settings        | `/admin/settings`        | System Settings        |
+| Screen                 | Route                           | Header                 |
+| ---------------------- | ------------------------------- | ---------------------- |
+| Find Parking           | `/search` (also `/`)            | Find Parking           |
+| Sign in                | `/auth`                         | Sign in                |
+| Google return          | `/oauth-callback`               | Signing in             |
+| 🟧 Reset password      | `/reset-password`               | Reset password         |
+| Accounts               | `/accounts`                     | Accounts               |
+| Profile                | `/profile`                      | Profile                |
+| Notifications          | `/notifications`                | Notifications          |
+| Shortcuts              | `/shortcuts`                    | Shortcuts              |
+| Saved vehicles         | `/vehicles`                     | Vehicles               |
+| Privacy Policy         | `/privacy`                      | Privacy Policy         |
+| Contact Us             | `/contact`                      | Contact Us             |
+| Listing details        | `/location/[id]`                | Listing details        |
+| Reserve a spot         | `/reserve/[locationId]`         | Reserve a spot         |
+| Sessions               | `/sessions`                     | Sessions               |
+| Session (driver)       | `/sessions/[id]`                | Session                |
+| Messages (one thread)  | `/chat/[locationId]`            | Messages               |
+| My listings            | `/operator/listings`            | My listings            |
+| Listing                | `/operator/hub/[id]`            | Listing                |
+| List Your Space        | `/operator/onboarding`          | List Your Space        |
+| Edit listing           | `/operator/edit/[id]`           | Edit listing           |
+| Areas                  | `/operator/areas`               | Areas                  |
+| Area                   | `/operator/area-edit`           | Area                   |
+| Rates                  | `/operator/rates`               | Rates                  |
+| New rate / Edit rate   | `/operator/rate-edit`           | Rate                   |
+| Fee Presets            | `/operator/fees`                | Fee Presets            |
+| Staff                  | `/operator/staff`               | Staff                  |
+| Reports                | `/operator/reports`             | Reports                |
+| Collections            | `/operator/reports/collections` | Collections            |
+| Messages (inbox)       | `/operator/inbox`               | Messages               |
+| Availability           | `/operator/availability`        | Availability           |
+| Available slots editor | `/operator/slots-editor`        | Available slots editor |
+| Check In               | `/staff/checkin`                | Check In               |
+| Session (staff)        | `/staff/session`                | Session                |
+| Edit details           | `/staff/session-edit`           | Edit details           |
+| Apply payment          | `/staff/session-pay`            | Apply payment          |
+| Add fee                | `/staff/session-fee`            | Add fee                |
+| Verification Queue     | `/admin/verify`                 | Verification Queue     |
+| Moderation             | `/admin/reports`                | Moderation             |
+| Contact messages       | `/admin/contact`                | Contact messages       |
+| Contact message        | `/admin/contact-item`           | Contact message        |
+| Push notifications     | `/admin/push`                   | Push notifications     |
+| System Settings        | `/admin/settings`               | System Settings        |
 
 Opening a screen from a link with no back history still shows Back. It goes to that screen's parent (`src/lib/backFallback.ts`) instead of leaving the app.
 
 ## Links from the web
 
-The public site is the first host in `web-host.json` (today `where-to-park.expo.app`). Its pages (home, search, a listing, and the other screens) are Android App Links. Tapping one with an app build that includes that host opens that page in the app. Typing the address in Chrome can offer Open in the app. With no app installed, the page stays in the browser. The site serves `/.well-known/assetlinks.json` for `com.thebadcompany.wheretopark`, listing the EAS keystore certificate and 🟧 Google Play's app-signing certificate, so EAS APKs and Play installs both verify. Google sign-in that returns to `/oauth-callback` on the website stays in the browser. iOS claims the same hosts. The Apple association file is not published: it needs the Apple Team ID, and iOS is not released. `wheretopark://` links still open the app. Replacing the address is in [eas-build.md](eas-build.md). The current website already serves the association file. An already-installed app opens https links only after a build that includes the host list.
+The public site is the first host in `web-host.json` (today `where-to-park.expo.app`). Its pages (home, search, a listing, and the other screens) are Android App Links. Tapping one with an app build that includes that host opens that page in the app. Typing the address in Chrome can offer Open in the app. With no app installed, the page stays in the browser. On an Android phone or tablet, when the page stays in the browser, the site shows its own Open in the app prompt (`src/components/OpenInAppPrompt.web.tsx`; the app build renders nothing there). It is not shown on iPhone, iPad, or a desktop browser, and not on `/oauth-callback`. Dismissing it hides it for the rest of that browser tab. Open sends that page to the installed app (`wheretopark://` via a Chrome intent). If the app is not installed, the same choice opens the Play Store listing for `com.thebadcompany.wheretopark`. The site serves `/.well-known/assetlinks.json` for `com.thebadcompany.wheretopark`, listing the EAS keystore certificate and 🟧 Google Play's app-signing certificate, so EAS APKs and Play installs both verify. Google sign-in that returns to `/oauth-callback` on the website stays in the browser. iOS claims the same hosts. The Apple association file is not published: it needs the Apple Team ID, and iOS is not released. `wheretopark://` links still open the app. Replacing the address is in [eas-build.md](eas-build.md). The current website already serves the association file. An already-installed app opens https links only after a build that includes the host list.
 
 ## Finding parking
 

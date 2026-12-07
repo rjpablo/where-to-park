@@ -11,6 +11,7 @@ import { Toast } from '../src/components/Toast';
 import { ShortcutsMergePrompt } from '../src/components/ShortcutsMergePrompt';
 import { PushNotificationsBridge } from '../src/components/PushNotificationsBridge';
 import { FallbackBackButton } from '../src/components/FallbackBackButton';
+import { OpenInAppPrompt } from '../src/components/OpenInAppPrompt';
 import { backFallback, type RouteParams } from '../src/lib/backFallback';
 import { theme } from '../src/lib/theme';
 
@@ -43,17 +44,21 @@ export default function RootLayout() {
   // Restore the saved session before any screen decides the user is signed out.
   if (!initialized) {
     return (
-      <View
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-        testID="auth-restoring"
-      >
-        <ActivityIndicator size="large" color="#2563eb" />
+      <View style={{ flex: 1 }}>
+        <OpenInAppPrompt />
+        <View
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+          testID="auth-restoring"
+        >
+          <ActivityIndicator size="large" color="#2563eb" />
+        </View>
       </View>
     );
   }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <OpenInAppPrompt />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={avoidKeyboard}>
         <Stack
           screenOptions={({ navigation, route }) => {

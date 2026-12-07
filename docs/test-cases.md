@@ -1,6 +1,6 @@
 # Test cases
 
-**As of 6 Dec 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
+**As of 8 Dec 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
 
 ```bash
 node --experimental-strip-types --test path/to/file.test.ts
@@ -38,6 +38,9 @@ Unit: `src/lib/backToExit.test.ts`
 **NAV-11.** As a guest, choose List your parking space. **Expect:** sign-in opens and says to sign in or create an account to list a parking space. The screen still offers creating an account. After sign-in, listing setup opens when the email is already verified (Google counts). Otherwise Verify email opens. A signed-in driver with a verified email still goes straight to listing setup.
 Unit: `src/lib/sidebar.test.ts`
 Unit: `src/lib/appLinks.test.ts`
+
+**NAV-12.** On an Android phone, open the public site in the browser on a page the app claims (home, a search link, or a listing) when the browser stays on the page. **Expect:** a prompt says Open in the app. It is not shown on iPhone, iPad, or a desktop browser, and not on the website's `/oauth-callback`. Open opens that page in the installed app. With the app not installed, the same choice opens the Play Store listing. Dismissing it hides the prompt for the rest of that browser tab.
+Unit: `src/lib/openInApp.test.ts`
 
 ## Finding parking
 
@@ -243,7 +246,6 @@ Unit: `src/lib/walkIn.test.ts`
 
 **TOAST-01.** 🟧 After a success on the Session page, Availability (check-in, held spaces, session ended, reservation cancelled), Areas, Fee presets, Rates, Staff, Profile, Accounts, Vehicles, Moderation, System Settings, List Your Space (photo failed after submit), Listing details (review, report, shortcut), and Notifications (accept/decline invite). **Expect:** the confirmation is a toast at the top, just below the header, with a red-orange background and white text for an error, a yellow background and dark text for info, and a green background and dark text for a success, the same on every screen, and it fades after about 3 seconds without moving the page layout. Form and validation errors stay on the page and are not toasts.
 Unit: `src/lib/toastColors.test.ts`
-
 
 ## Availability
 
