@@ -9,7 +9,7 @@ export function followUpForMapMove(reason: MapMoveReason): 'search' | 'offer' | 
   return 'none';
 }
 
-/** Results sheet after a search. Choosing a place drops it so the map stays visible. */
-export function resultsSheetForSearch(fromPlace: boolean): 'minimized' | 'normal' {
-  return fromPlace ? 'minimized' : 'normal';
+/** Every parking search drops the results sheet so the map stays visible. */
+export function resultsSheetForSearch(): 'minimized' {
+  return 'minimized';
 }

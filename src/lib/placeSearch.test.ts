@@ -9,7 +9,6 @@ test('choosing a place searches it; a pan or the location button only offers Sea
   assert.equal(followUpForMapMove('camera'), 'none');
 });
 
-test('choosing a place minimizes the results sheet; other searches open Normal', () => {
-  assert.equal(resultsSheetForSearch(true), 'minimized');
-  assert.equal(resultsSheetForSearch(false), 'normal');
+test('every parking search minimizes the results sheet', () => {
+  assert.equal(resultsSheetForSearch(), 'minimized');
 });

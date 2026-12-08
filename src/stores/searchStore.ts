@@ -68,7 +68,7 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     distanceKm: DEFAULT_DISTANCE_KM,
   },
   sortBy: 'distance',
-  // Every new search opens the sheet in Normal (SearchScreen snaps it there).
+  // A parking search snaps this to Minimized. It stays here until that search.
   sheetPosition: 'normal',
   cameraPosition: null,
   searchOrigin: null,

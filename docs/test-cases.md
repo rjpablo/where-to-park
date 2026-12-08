@@ -44,7 +44,7 @@ Unit: `src/lib/openInApp.test.ts`
 
 ## Finding parking
 
-**SEARCH-01.** Open Find Parking with location allowed. **Expect:** the first search is around the device location. The map shows those listing pins and the sheet lists the same results. The sheet opens at Normal. Tapping a row opens Listing details.
+**SEARCH-01.** Open Find Parking with location allowed. **Expect:** the first search is around the device location. The map shows those listing pins and the sheet lists the same results. The sheet opens Minimized. Tapping a row opens Listing details.
 Unit: `src/lib/userLocation.test.ts`
 
 **SEARCH-02.** Drag the sheet handle, and tap the handle. **Expect:** drag moves among Minimized, Normal, and Maximized. Dragging the handle still moves the sheet after the results list has been scrolled. A tap cycles Minimized, then Normal, then Maximized, then Minimized. Maximized leaves a strip of map under the header. Minimized shows a double up arrow and the text "more details" in place of the drag bar. Normal and Maximized keep the bar.
@@ -58,7 +58,7 @@ Unit: `src/components/map/camera.test.ts` (`zoomOutToFit`)
 **SEARCH-05.** After a search, change a filter or the sort, and wait for a live availability update. **Expect:** the pins and the list update. The camera and the sheet position stay put.
 Unit: `src/lib/liveAvailability.test.ts`
 
-**SEARCH-06.** Pan or zoom the map. **Expect:** Search this area appears. Tapping it searches the map centre and opens the sheet at Normal. The distance is the farthest visible corner, rounded up, from 0.5 km up to the search limit (50 km unless an admin changed it). A wider map uses that limit.
+**SEARCH-06.** Pan or zoom the map. **Expect:** Search this area appears. Tapping it searches the map centre and minimizes the sheet. The distance is the farthest visible corner, rounded up, from 0.5 km up to the search limit (50 km unless an admin changed it). A wider map uses that limit.
 Unit: `src/lib/distance.test.ts`
 
 **SEARCH-07.** Pick a place in the search box. **Expect:** the keyboard closes, the results sheet minimizes, the map moves to that place, and a parking search runs for it. Search this area is not required. ◎ recenters on the device location at zoom 15 and offers Search this area without searching. Denying location permission shows a short message and does not search another city. A place search still moves the map and searches that place.

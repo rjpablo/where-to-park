@@ -213,9 +213,6 @@ export function SearchScreen() {
   // A chosen place searches again once the map has finished moving there,
   // so the distance matches the place on screen.
   const searchAfterPlace = useRef(false);
-  // Choosing a place minimizes the sheet. The camera follow-up is the same
-  // choice, so it must not open the sheet to Normal.
-  const sheetForPlace = useRef(false);
   // Scrolling down the results replaces the filter controls with one read-only line.
   const compactFiltersRef = useRef(false);
   const listOffsetRef = useRef(0);
@@ -339,7 +336,6 @@ export function SearchScreen() {
     // offer Search this area.
     if (follow === 'search') {
       setMapCenter(viewport.center);
-      sheetForPlace.current = true;
       beginAreaSearchRef.current(
         { lat: viewport.center.latitude, lng: viewport.center.longitude },
         viewport,
@@ -383,8 +379,7 @@ export function SearchScreen() {
     userPlaced.current = true;
     pickedName.current = place.name;
     searchAfterPlace.current = true;
-    sheetForPlace.current = true;
-    const mode = resultsSheetForSearch(true);
+    const mode = resultsSheetForSearch();
     setSheetPosition(mode);
     sheetRef.current?.snapToIndex(sheetModeIndex(mode));
     setMapCenter(place.coordinate);
@@ -728,12 +723,9 @@ export function SearchScreen() {
       listOffsetRef.current = 0;
       setCompactFilters(false);
     }
-    // A device-location search or Search this area opens Normal. Choosing a
-    // place minimizes the sheet, including the follow-up once the map arrives.
+    // A new parking search minimizes the sheet. A filter or sort re-run keeps it.
     if (isNewSearch) {
-      const fromPlace = sheetForPlace.current;
-      sheetForPlace.current = false;
-      const mode = resultsSheetForSearch(fromPlace);
+      const mode = resultsSheetForSearch();
       setSheetPosition(mode);
       sheetRef.current?.snapToIndex(sheetModeIndex(mode));
     }
