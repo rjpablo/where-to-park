@@ -151,7 +151,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | Status | Feature                                                                                                                                                                   |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🟢     | Email and password sign-in and create account. Google sign-in. Phone sign-in is off unless the flag is on                                                                 |
-| 🟢     | 🟧 Forgot password: reset link by email, set a new password (PAD-8). Same answer for unknown emails                                                                       |
+| 🟢     | 🟧 Forgot password: reset link by email, set a new password (PAD-8). Same answer for unknown emails. Another link waits 3 minutes |
 | 🟡     | 🟧 Reset and verification emails: the sender is one database row, currently Gmail SMTP. The row is on and the Send Email hook is connected on staging. The Auth email rate limit still caps how many go out. Production setup is in email-delivery.md |
 | 🟢     | Accounts saved on this device: switch, add, sign out one, continue as a guest                                                                                             |
 | 🟢     | Profile name, photo, and maps app. The photo is used in chat and reviews                                                                                                  |

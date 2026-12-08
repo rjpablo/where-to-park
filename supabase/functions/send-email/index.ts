@@ -129,10 +129,26 @@ Deno.serve(async (req) => {
   const problem = deliveryProblem(row);
   if (problem || !row) return json(500, { error: { message: problem || 'email_delivery_disabled' } });
 
+  const action = emailData.email_action_type;
+  if (action === 'recovery') {
+    const { data: claimed, error: claimError } = await admin.rpc('claim_password_reset_send', {
+      p_email: userEmail,
+    });
+    if (claimError) {
+      console.error(`send-email recovery cooldown: ${claimError.message}`);
+    } else if (claimed === false) {
+      return json(429, {
+        error: {
+          http_code: 429,
+          message: 'Wait 3 minutes before requesting another link.',
+        },
+      });
+    }
+  }
+
   const message = authEmail(Deno.env.get('SUPABASE_URL') ?? '', emailData);
   const email = outboundEmail(row, userEmail, message);
   const provider = row.provider;
-  const action = emailData.email_action_type;
   const sending =
     provider === 'smtp'
       ? sendSmtp(email, row)

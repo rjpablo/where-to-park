@@ -72,6 +72,26 @@ export function recoveryLinkErrorMessage(error: string | null, description: stri
   return description || error || 'This reset link could not be used. Request a new one.';
 }
 
+/** Another reset link for this device, and another recovery mail for one address, wait this long. */
+export const RESET_LINK_COOLDOWN_MS = 3 * 60 * 1000;
+
+/**
+ * Milliseconds until another link can be requested.
+ * requestedAt is when the wait ends. 0 when it is missing or already over.
+ */
+export function resetCooldownRemaining(until: number | null, now: number): number {
+  if (until == null || !Number.isFinite(until)) return 0;
+  const left = until - now;
+  return left > 0 ? left : 0;
+}
+
+/** The wait shown when a link was just requested. At least one minute. */
+export function resetCooldownMessage(remainingMs: number): string {
+  const minutes = Math.max(1, Math.ceil(remainingMs / 60_000));
+  const unit = minutes === 1 ? 'minute' : 'minutes';
+  return `Wait ${minutes} ${unit} before requesting another link.`;
+}
+
 /** Shown after "Send reset link", whether or not the email has an account (no enumeration). */
 export function resetRequestSentMessage(email: string): string {
   return (
@@ -106,7 +126,10 @@ export function passwordResetErrorMessage(
   err: { message?: string; code?: string; status?: number } | null | undefined
 ): string {
   const code = String(err?.code || '');
-  const m = String(err?.message || '').toLowerCase();
+  const raw = String(err?.message || '');
+  const m = raw.toLowerCase();
+  if (m.includes('before requesting another link'))
+    return 'Wait 3 minutes before requesting another link.';
   if (
     code === 'over_email_send_rate_limit' ||
     code === 'over_request_rate_limit' ||

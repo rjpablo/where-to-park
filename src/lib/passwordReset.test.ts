@@ -4,6 +4,9 @@ import {
   parseRecoveryLink,
   passwordResetErrorMessage,
   recoveryLinkErrorMessage,
+  RESET_LINK_COOLDOWN_MS,
+  resetCooldownMessage,
+  resetCooldownRemaining,
   resetRedirectFor,
   resetRequestSentMessage,
   validateNewPassword,
@@ -66,6 +69,25 @@ test('validateResetEmail and validateNewPassword', () => {
   assert.match(validateNewPassword('short', 'short') || '', /at least 8/);
   assert.equal(validateNewPassword('12345678', '1234567x'), 'The passwords do not match');
   assert.equal(validateNewPassword('12345678', '12345678'), null);
+});
+
+test('a reset link cannot be requested again for 3 minutes', () => {
+  const now = Date.parse('2026-12-09T02:00:00Z');
+  assert.equal(RESET_LINK_COOLDOWN_MS, 3 * 60 * 1000);
+  assert.equal(resetCooldownRemaining(null, now), 0);
+  assert.equal(resetCooldownRemaining(now, now), 0);
+  assert.equal(resetCooldownRemaining(now + 3 * 60 * 1000, now), 3 * 60 * 1000);
+  assert.equal(resetCooldownRemaining(now + 1000, now + 1000), 0);
+  assert.equal(resetCooldownMessage(3 * 60 * 1000), 'Wait 3 minutes before requesting another link.');
+  assert.equal(resetCooldownMessage(61 * 1000), 'Wait 2 minutes before requesting another link.');
+  assert.equal(resetCooldownMessage(1000), 'Wait 1 minute before requesting another link.');
+  assert.match(
+    passwordResetErrorMessage({
+      status: 429,
+      message: 'Wait 3 minutes before requesting another link.',
+    }),
+    /Wait 3 minutes before requesting another link/
+  );
 });
 
 test('reset messages never reveal whether the email exists', () => {

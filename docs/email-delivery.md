@@ -13,7 +13,7 @@ Supabase Auth does not use its built-in mailer once the Send Email hook is on. A
 
 The message text is built in `supabase/functions/send-email/lib.ts`. The link is `{project url}/auth/v1/verify?token={token_hash}&type={email_action_type}&redirect_to={redirect_to}`. Recovery and magic-link copy tells the person to open it on the same device. A reauthentication email sends the numeric code.
 
-Auth gives the hook 5 seconds to answer. Starting the function plus Gmail takes longer than that on a cold start, and the message still goes out after Auth has stopped waiting. The function checks the row and answers, then sends. A failed answer makes the app show an error and a second tap sends a second message.
+Auth gives the hook 5 seconds to answer. Starting the function plus Gmail takes longer than that on a cold start, and the message still goes out after Auth has stopped waiting. The function checks the row and answers, then sends. A recovery mail to the same address is sent at most once every 3 minutes (`claim_password_reset_send`). The app uses that same wait before it asks again.
 
 Auth letters this function sends: signup, recovery (Forgot password), invite, magic link (listing email verification), email change, and reauthentication.
 

@@ -356,6 +356,9 @@ Unit: `src/lib/privacyPolicy.test.ts`
 **ACCOUNT-11.** 🟧 On Sign in, tap **Forgot password?**, then send a reset link to a team email that has an account, and again to an email with no account. **Expect:** the link shows only in sign-in mode. Both sends show the same 'If an account uses … we've sent it a link …' message (with the Google hint). A bad email is refused. Sending many quickly shows 'Too many reset emails …'. **Back to sign in** returns to the form.
 Unit: `src/lib/passwordReset.test.ts`
 
+**ACCOUNT-18.** Send a reset link, then send another before 3 minutes are up, including after leaving Forgot password and opening it again. **Expect:** the second tap does not send and says to wait before requesting another link. After 3 minutes a new link can be sent. A request that fails to send does not start the wait.
+Unit: `src/lib/passwordReset.test.ts`
+
 **ACCOUNT-12.** 🟧 Open the reset email on the same device (app request: the phone with the app; web request: the same browser). **Expect:** Reset password opens ('Checking your reset link…', then 'Choose a new password', 'For <email>'). Mismatched or short passwords are refused. **Save password** shows 'Password updated. You are signed in.' and opens Find Parking. Sign out, then sign in with the new password: it works; the old one does not.
 
 **ACCOUNT-13.** 🟧 Open the same reset link again, and open one older than an hour. **Expect:** 'This reset link has expired or was already used. Request a new one.' and **Request a new link** opens sign-in on Forgot password. Opening a web-requested link in another browser says to use the same device and browser.

@@ -16,9 +16,11 @@ import {
 import { authDestination, rememberAuthNext, safeNext } from '../lib/authReturn';
 import {
   passwordResetErrorMessage,
+  resetCooldownMessage,
   resetRequestSentMessage,
   validateResetEmail,
 } from '../lib/passwordReset';
+import { beginResetCooldown, cancelResetCooldown } from '../lib/passwordResetCooldown';
 import { firstParam } from '../lib/params';
 import { listSpaceSignInPrompt } from '../lib/sidebar';
 import { theme } from '../lib/theme';
@@ -154,13 +156,22 @@ export function AuthScreen() {
       setError(invalid);
       return;
     }
+    const wait = await beginResetCooldown();
+    if (wait > 0) {
+      setError(resetCooldownMessage(wait));
+      return;
+    }
     setResetBusy(true);
     try {
       const addr = normalizeEmail(email);
       await requestPasswordReset(addr);
       showToast(resetRequestSentMessage(addr), 'success');
     } catch (err: any) {
-      setError(passwordResetErrorMessage(err));
+      const message = passwordResetErrorMessage(err);
+      const serverWait =
+        message.includes('before requesting another link') || err?.status === 429;
+      if (!serverWait) await cancelResetCooldown();
+      setError(message);
     } finally {
       setResetBusy(false);
     }
