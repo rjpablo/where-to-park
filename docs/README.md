@@ -10,7 +10,8 @@ All documentation asked for during development lives in this folder
 | [spec.md](./spec.md) | App product/spec. Changes since 1.0.8 are marked 🟧. |
 | [api.md](./api.md) | Server calls (RPCs, tables, policies) the app uses. |
 | [eas-build.md](./eas-build.md) | EAS project, build profiles, staging vs prod env, package id, keystore notes. |
-| [google-sign-in.md](./google-sign-in.md) | Google OAuth clients, redirect URLs, auth config on staging/prod. 🟧 Forgot password: reset redirects, Recovery template, SMTP (none yet) and the prod checklist. |
+| [google-sign-in.md](./google-sign-in.md) | Google OAuth clients, redirect URLs, auth config on staging/prod. 🟧 Forgot password: reset redirects and the Recovery template. Mail setup is in [email-delivery.md](./email-delivery.md). |
+| [email-delivery.md](./email-delivery.md) | Auth mail (reset and verification): the `email_delivery` row, the `send-email` function, and the Send Email hook. Staging is done. Production steps are in that file. |
 | [push-notifications.md](./push-notifications.md) | Push setup steps and the Firebase / EAS / Supabase identifiers used. Secrets stay off the repo. |
 | [deep-links.md](./deep-links.md) | 🟧 Shared search links: URL format (🟧 now with `ev`, the EV chargers filter), how the website and the Android app (App Links, `wheretopark://`) open them, assetlinks.json and the Play signing fingerprint to add, search page SEO tags. |
 | [seo.md](./seo.md) | 🟧 Search engines and link previews: robots.txt, the generated sitemap.xml (popular places and listing areas), the reviewed popular-places list with coordinates, the Open Graph share image, Google Search Console steps. |

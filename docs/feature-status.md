@@ -1,6 +1,6 @@
 # Feature status
 
-**As of 8 Dec 2026.** Planned features, and whether each one is in the app.
+**As of 9 Dec 2026.** Planned features, and whether each one is in the app.
 
 Add a row when a feature is planned. Status:
 
@@ -152,7 +152,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🟢     | Email and password sign-in and create account. Google sign-in. Phone sign-in is off unless the flag is on                                                                 |
 | 🟢     | 🟧 Forgot password: reset link by email, set a new password (PAD-8). Same answer for unknown emails                                                                       |
-| 🟡     | 🟧 Reset emails reach real users: needs custom SMTP (built-in mailer sends only to the team, ~2/hour)                                                                     |
+| 🟡     | 🟧 Reset and verification emails: the sender is one database row, currently Gmail SMTP. The row is on and the Send Email hook is connected on staging. The Auth email rate limit still caps how many go out. Production setup is in email-delivery.md |
 | 🟢     | Accounts saved on this device: switch, add, sign out one, continue as a guest                                                                                             |
 | 🟢     | Profile name, photo, and maps app. The photo is used in chat and reviews                                                                                                  |
 | 🟢     | Saved vehicles: type, plate, optional nickname, one default. + New vehicle opens the form in a sheet. Delete asks first and hides the vehicle. Search starts on that type |

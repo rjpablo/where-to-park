@@ -1,6 +1,6 @@
 # Test cases
 
-**As of 8 Dec 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
+**As of 9 Dec 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
 
 ```bash
 node --experimental-strip-types --test path/to/file.test.ts
@@ -364,6 +364,9 @@ Unit: `src/lib/passwordReset.test.ts`
 
 **ACCOUNT-15.** Choose List your parking space, or + Add a listing, with an email account that has not verified, then with Google. **Expect:** the email account opens Verify email, addressed to that account's email, and Send verification email asks them to open the link on this device. Opening the link continues to listing setup. Google goes straight to listing setup. An account with no email is told to sign in with email or Google. Signing in does not require the link.
 Unit: `src/lib/listingEmail.test.ts`
+
+**ACCOUNT-17.** Reset and verification mail use the saved sender. **Expect:** the message comes from the address on the email delivery row (Gmail SMTP on staging). The Send Email hook is connected, so a non-team address can receive it. Sending many quickly still hits the Auth email rate limit.
+Unit: `supabase/functions/send-email/lib.test.ts`
 
 ## Admin
 

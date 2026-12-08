@@ -161,3 +161,8 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # send-push is called by Postgres (pg_net) with the x-push-secret header, not a user JWT.
 [functions.send-push]
 verify_jwt = false
+
+# Auth calls send-email with a webhook signature, not a user JWT.
+# The hook stays off until email_delivery has a from address and secret.
+[functions.send-email]
+verify_jwt = false
