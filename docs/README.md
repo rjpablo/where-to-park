@@ -16,6 +16,7 @@ All documentation asked for during development lives in this folder
 | [deep-links.md](./deep-links.md) | 🟧 Shared search links: URL format (🟧 now with `ev`, the EV chargers filter), how the website and the Android app (App Links, `wheretopark://`) open them, assetlinks.json and the Play signing fingerprint to add, search page SEO tags. |
 | [seo.md](./seo.md) | 🟧 Search engines and link previews: robots.txt, the generated sitemap.xml (popular places and listing areas), the reviewed popular-places list with coordinates, the Open Graph share image, Google Search Console steps. |
 | [admob.md](./admob.md) | AdMob banner ads: App ID and ad unit IDs, where to swap them, which screens show ads, Play Console ads / advertising ID / Data safety steps, app-ads.txt. |
+| [play-store-listing.md](./play-store-listing.md) | Google Play store listing copy for search ranking: suggested title, short and full description with alternates, and a Play Console checklist. |
 | [applying-migrations.md](./applying-migrations.md) | How to apply `supabase/migrations/` to staging (and later prod): Management API method used by the bot, CLI alternative, 0007 exclusion, verification and failure rules. |
 
 ## Related (not in this folder)
