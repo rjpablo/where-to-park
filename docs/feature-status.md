@@ -1,6 +1,6 @@
 # Feature status
 
-**As of 9 Dec 2026.** Planned features, and whether each one is in the app.
+**As of 10 Dec 2026.** Planned features, and whether each one is in the app.
 
 Add a row when a feature is planned. Status:
 
@@ -9,6 +9,16 @@ Add a row when a feature is planned. Status:
 - 🔴 — planned, not built.
 
 Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the design history, including behavior that was later revised. Checks are in [test-cases.md](test-cases.md).
+
+## Next Priorities
+
+| Status | Feature                                                        |
+| ------ | -------------------------------------------------------------- |
+| 🔴     | iOS release                                                    |
+| 🔴     | Online checkout (PayMongo, GCash), webhooks, and payouts       |
+| 🔴     | Interstitial ads                                               |
+| 🔴     | Staff rate a driver from a session                             |
+| 🔴     | Shift cash summary per staff                                   |
 
 ## Search and map
 
