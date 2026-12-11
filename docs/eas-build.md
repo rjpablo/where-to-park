@@ -83,7 +83,27 @@ agent; EAS uses the same signing key, so new builds install over them.
 `app.config.js` reads `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`
 and the optional `EXPO_PUBLIC_MAP_STYLE_URL` into `expo.extra`. `src/lib/supabase.ts`
 reads them from there or from `process.env`. For EAS builds they come from the
-`env` block of the build profile in `eas.json`. No EAS dashboard environment variables are used.
+`env` block of the build profile in `eas.json`.
+
+🟧 **Which Supabase server the app uses is decided only by these two variables** (rj t275u,
+12 Dec 2026). No project URL or key is hardcoded in the app code: without them the client gets a
+dead placeholder (`placeholder.supabase.co`) and logs "Supabase configuration missing". Per profile:
+
+| Where the app runs | `EXPO_PUBLIC_SUPABASE_URL` comes from | Server |
+|---|---|---|
+| EAS `development` profile (dev client) | `eas.json` `build.development.env` (🟧 added 12 Dec 2026; it had none before) | staging |
+| EAS `preview` profile (internal APK) | `eas.json` `build.preview.env` | staging |
+| EAS `production` profile (Play AAB) | `eas.json` `build.production.env` | prod |
+| Dev client JS from `expo start` | the dev machine's shell or `.env` / `.env.local` (Metro serves the config) | whatever you set; use staging |
+| Web deploys | `deploy-web.sh` exports them per target (`prod` / `staging`) | per target |
+
+A dev client loads its JavaScript and config from the Metro server, so for day-to-day work the laptop's
+`.env.local` wins over the values baked into the dev build. To switch a profile's server, change its
+`env` block in `eas.json` and rebuild.
+
+🟧 **EAS environment variables:** one, `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` (visibility sensitive;
+development, preview and production), the Google Maps key for PAD-17
+([google-maps-provider.md](./google-maps-provider.md)). EAS adds it to builds of every profile.
 
 The anon key is public by design (JWT role `anon`) and is compiled into every APK and web
 bundle; row-level security protects the data. Never put the service-role key, a Supabase
