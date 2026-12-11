@@ -185,7 +185,7 @@ After it runs: delete the 3 storage files above, check `select count(*) from pub
 - OpenRouteService: staging never had `OPENROUTE_SERVICE_API_KEY` either, so ETAs use the straight-line fallback on both. Nothing to do.
 
 ## Not done (by design)
-Versions and builds unchanged (next Play upload would be versionCode 23).
+Versions and builds: see the release below.
 
 ## Remaining checklist
 1. **OpenRouteService key**: optional; neither staging nor prod has one, both use the straight-line fallback.
@@ -194,3 +194,10 @@ Versions and builds unchanged (next Play upload would be versionCode 23).
 4. **Delete demo data** before launch with the script above, plus the 3 storage files.
 5. **Build**: versionCode 23 production build (points at prod now) when rj asks, then test sign-in, search, listing creation, push and email on the build.
 6. Optional: add staging's preview-deploy and localhost redirect URLs to prod if needed; compare `platform_settings` and `push_settings` with staging.
+
+## Release 1.1.2 (23), 12 Dec 2026 (rj t273u)
+- Bump commit `c25a7fc` "Release 1.1.2 (23)" on `cursor/where-to-park-android-50c5` (`app.json` only, as rj's 1.1.0 and 1.1.1 bumps).
+- EAS production build [9591f4ae-182e-48f5-b727-bb2b779772d8](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/9591f4ae-182e-48f5-b727-bb2b779772d8): FINISHED 03:05 PHT. [AAB](https://expo.dev/artifacts/eas/0Bqb7rpNmSViuNxC9zhJBiBOtfd1wTKODC_peCQCt2E.aab).
+- **First build against prod.** In the downloaded AAB: version 1.1.2, versionCode 23, `supabaseUrl` = `https://pvxtdvyrqviuhhclbije.supabase.co`, no staging ref in the JS bundle.
+- Not submitted to Play (no `eas submit`).
+- Prod checks so far: rj signed up on prod with Google (`rjpablo.dev@gmail.com`) and was made admin; the prod password-reset email arrived.
