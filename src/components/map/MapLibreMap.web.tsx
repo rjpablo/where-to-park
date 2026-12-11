@@ -15,62 +15,20 @@ import { cameraForPlace, cameraForPoints, cameraOnCenter, NO_INSETS, type LngLat
 import {
   CLUSTER_LABEL_EXPRESSION,
   CLUSTER_PROPERTIES,
-  PIN_CENTER_Y,
   PIN_COLORS,
-  PIN_HEIGHT,
   PIN_IMAGE_EXPRESSION,
   PIN_LABEL_OFFSET,
   PIN_LABEL_SIZE,
-  PIN_RADIUS,
-  PIN_STROKE,
-  PIN_WIDTH,
-  teardropPoints,
   type PinImageName,
   USER_PUCK,
 } from './pins';
-
-const PIN_PIXEL_RATIO = 2;
+import { PIN_PIXEL_RATIO, pinImageData } from './pinCanvas';
 
 // Metro's Babel pass injects helpers into maplibre-gl's inlined worker source,
 // which then fails inside the worker ("_wrapNativeSuper is not defined") and the
 // map never loads. Use the prebuilt CSP worker served from /public instead
 // (copied by scripts/copy-maplibre-worker.js).
 maplibregl.setWorkerUrl('/maplibre-gl-csp-worker.js');
-
-/** Draws the teardrop pin on a canvas (same geometry as the native PNGs). */
-function pinImageData(name: PinImageName): ImageData | null {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = PIN_WIDTH * PIN_PIXEL_RATIO;
-  canvas.height = PIN_HEIGHT * PIN_PIXEL_RATIO;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.scale(PIN_PIXEL_RATIO, PIN_PIXEL_RATIO);
-  const cx = PIN_WIDTH / 2;
-  const fill = (pts: [number, number][], color: string) => {
-    ctx.beginPath();
-    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-  };
-  fill(
-    teardropPoints(cx + 0.6, PIN_CENTER_Y + 1, PIN_RADIUS + PIN_STROKE, PIN_HEIGHT - 0.2),
-    'rgba(0,0,0,0.24)'
-  );
-  fill(teardropPoints(cx, PIN_CENTER_Y, PIN_RADIUS + PIN_STROKE, PIN_HEIGHT - 1), '#ffffff');
-  fill(
-    teardropPoints(cx, PIN_CENTER_Y, PIN_RADIUS, PIN_HEIGHT - 1 - PIN_STROKE * 1.6),
-    PIN_COLORS[name]
-  );
-  if (name === 'pin-place') {
-    ctx.beginPath();
-    ctx.arc(cx, PIN_CENTER_Y, 5, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-  }
-  return ctx.getImageData(0, 0, canvas.width, canvas.height);
-}
 
 function ensurePinImages(m: maplibregl.Map) {
   (Object.keys(PIN_COLORS) as PinImageName[]).forEach((name) => {
@@ -80,7 +38,7 @@ function ensurePinImages(m: maplibregl.Map) {
   });
 }
 
-export const Map = forwardRef<MapHandle, MapProps>(function Map(
+export const MapLibreMap = forwardRef<MapHandle, MapProps>(function MapLibreMap(
   {
     region,
     initialZoom = DEFAULT_MAP_ZOOM,
