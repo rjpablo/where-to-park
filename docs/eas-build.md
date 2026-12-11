@@ -102,14 +102,15 @@ is unset, so the map uses OpenFreeMap liberty.
 | Web | https://where-to-park.expo.app | — |
 | Management API token (env) | `SUPABASE_STAGING_ACCESS_TOKEN` | `SUPABASE_ACCESS_TOKEN` |
 
-The anon keys are in `eas.json` (`build.preview.env` = staging). 🟧 **`build.production.env` points at
-staging too for now (rj, 1.0.11: "use staging for now. we'll switch to prod db once closed testing
-is done")**: the production AAB for Play closed testing talks to staging. **After closed testing,
-switch `build.production.env` back to prod** (URL `https://pvxtdvyrqviuhhclbije.supabase.co` and
-the prod anon key), apply the pending migrations and auth config to prod (see
-`docs/google-sign-in.md`), and bump the version before the next production build.
+The anon keys are in `eas.json` (`build.preview.env` = staging). From 1.0.11 until 12 Dec 2026,
+`build.production.env` also pointed at staging (rj: "use staging for now. we'll switch to prod db once
+closed testing is done"). 🟧 **Since 12 Dec 2026 (rj t270u, PAD-16) `build.production.env` points at
+prod** (URL `https://pvxtdvyrqviuhhclbije.supabase.co` and the prod anon key). `preview` and
+`development` stay on staging. The next production build uses prod once it is built; no version bump
+or build was made with the switch. Prod's database (migrations through 0106), edge functions and auth
+settings are described in [prod-cutover.md](./prod-cutover.md).
 
-- **All testing and test writes go to staging** (preview APKs, the web deploy, local web runs).
+- **All testing and test writes go to staging** (preview APKs, the staging web, local web runs, the dev server).
   Prod is only touched for releases.
 - Staging has the same schema as prod: every migration in `supabase/migrations` in order,
   **except `20241029000007_auth_uid.sql`, which must never be applied to a hosted project**.
@@ -256,6 +257,7 @@ Expo Go is not needed; this is a standalone APK.
 |---|---|---|---|
 | 1.0.3 | 4 | [0f4441a0-abd3-43c4-b380-1f694510c367](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/0f4441a0-abd3-43c4-b380-1f694510c367) | First EAS build, from commit `0748102`. Signed with `wheretopark-preview`. The universal APK is about 119 MB because it includes all ABIs. |
 | 🟧 1.0.19 | 20 | [ac4bf688-1eb5-442b-89f7-33489efec4b4](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/ac4bf688-1eb5-442b-89f7-33489efec4b4) | Production AAB (points at staging), Nov 22, 2026, from `develop` merge `fd46f2b` (cut `3508a6b`). Share search links, App Links with the Play signing fingerprint, map fix, ads 16.3.4 (built without the Kotlin pin). [AAB](https://expo.dev/artifacts/eas/PcXBfA7jka7-H38PqAP4Jytx1akLFSz934iTrKgDlHc.aab). |
+| 🟧 1.1.2 | 23 | [9591f4ae-182e-48f5-b727-bb2b779772d8](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/9591f4ae-182e-48f5-b727-bb2b779772d8) | Production AAB, Dec 12, 2026, from `c25a7fc` on `cursor/where-to-park-android-50c5`. **First build against prod Supabase** (`pvxtdvyrqviuhhclbije`): the bundle's `supabaseUrl` is prod and has no staging ref (checked in the downloaded AAB). Not submitted to Play yet. [AAB](https://expo.dev/artifacts/eas/0Bqb7rpNmSViuNxC9zhJBiBOtfd1wTKODC_peCQCt2E.aab) |
 
 ## Web deploy
 
@@ -264,9 +266,20 @@ The web version is hosted on EAS Hosting (free `*.expo.app` domain) for testing:
 - Production URL: https://where-to-park.expo.app (dev domain `where-to-park`, set on the first deploy)
 - Dashboard: https://expo.dev/projects/811e8d6d-6c98-4307-9cca-f82f0c767a1a/hosting/deployments
 
-The web app uses **staging** (since 1.0.8). To redeploy, export with the preview (staging)
-env, then promote the deployment to production (EAS Hosting's "production" alias, i.e. the
-where-to-park.expo.app URL; it still talks to staging Supabase). `EXPO_TOKEN` must be set in the shell; never commit it.
+🟧 **Web URLs since 12 Dec 2026 (rj t270u, PAD-16):**
+
+| Web | URL | Supabase |
+|---|---|---|
+| Production | https://where-to-park.expo.app | **prod** (`pvxtdvyrqviuhhclbije`) |
+| Staging (testing) | https://where-to-park--staging.expo.app | staging (`ckspplijrygjlencrduw`) |
+
+Both are deployed by `/workspace/wtp-test/deploy-web.sh` on the bot's box: with no argument it
+exports with prod's URL and anon key and deploys with `eas deploy --prod`; `deploy-web.sh staging`
+exports with staging's and deploys with `eas deploy --alias staging`. The script refuses to deploy if
+the exported bundle contains the other project's ref. `EXPO_TOKEN` must be set in the shell; never
+commit it. The staging alias is covered by staging's redirect allow-list entry
+`https://where-to-park--*.expo.app/**`. After a deploy, the production URL can keep serving the
+previous bundle from the edge cache for a few minutes.
 
 ```sh
 # EXPO_PUBLIC_* values are the ones in eas.json → build.preview.env (staging; public, safe to embed)
