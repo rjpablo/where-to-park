@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Image, LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
+import { LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, type Details, type Region } from 'react-native-maps';
 import type { MapHandle, MapProps, MapViewport } from './types';
 import { DEFAULT_MAP_ZOOM, mapCenter } from './style';
@@ -18,15 +18,7 @@ import {
   coordinateOffset,
   NO_INSETS,
 } from './camera';
-import {
-  PIN_CENTER_Y,
-  PIN_HEIGHT,
-  PIN_LABEL_SIZE,
-  PIN_WIDTH,
-  USER_PUCK,
-  pinImageName,
-  pinLabelText,
-} from './pins';
+import { PIN_HEIGHT, PIN_LABEL_SIZE, PIN_WIDTH, pinImageName, pinLabelText } from './pins';
 import { PinClusterer, fromGoogleZoom, toGoogleZoom, type ClusterItem } from './googleClusters';
 
 /**
@@ -39,6 +31,9 @@ const PIN_IMAGES = {
   'pin-full': require('../../../assets/map/pin-full.png'),
   'pin-stale': require('../../../assets/map/pin-stale.png'),
 };
+// PAD-19: the cluster circle and the location puck as images too (see the note on markers below).
+const CLUSTER_IMAGE = require('../../../assets/map/cluster.png');
+const USER_PUCK_IMAGE = require('../../../assets/map/user-puck.png');
 
 type Cam = { center: { latitude: number; longitude: number }; zoom: number };
 
@@ -75,7 +70,7 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
   const ignoreUntil = useRef(0);
   const firstRegion = useRef(true);
   const [googleZoom, setGoogleZoom] = useState(Math.floor(toGoogleZoom(initialZoom)));
-  // Custom marker views are drawn once into a bitmap; redraw briefly after changes.
+  // Marker label views are drawn into a bitmap; redraw briefly after changes.
   const [tracks, setTracks] = useState(true);
 
   const clusterer = useMemo(() => new PinClusterer({ radius: 60, maxZoom: 15 }), []);
@@ -86,7 +81,7 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
 
   useEffect(() => {
     setTracks(true);
-    const t = setTimeout(() => setTracks(false), 800);
+    const t = setTimeout(() => setTracks(false), 1500);
     return () => clearTimeout(t);
   }, [items, userLocation]);
 
@@ -239,14 +234,11 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
             key="user-location"
             coordinate={userLocation.coordinate}
             anchor={{ x: 0.5, y: 0.5 }}
-            tracksViewChanges={tracks}
+            image={USER_PUCK_IMAGE}
+            tracksViewChanges={false}
             tappable={false}
             zIndex={1}
-          >
-            <View style={styles.puckHalo}>
-              <View style={styles.puckDot} />
-            </View>
-          </Marker>
+          />
         ) : null}
         {items.map((item) =>
           item.kind === 'cluster' ? (
@@ -254,6 +246,7 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
               key={item.key}
               coordinate={item.coordinate}
               anchor={{ x: 0.5, y: 0.5 }}
+              image={CLUSTER_IMAGE}
               tracksViewChanges={tracks}
               zIndex={2}
               onPress={(e) => {
@@ -261,8 +254,10 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
                 expandCluster(item.clusterId);
               }}
             >
-              <View style={styles.cluster}>
-                <Text style={styles.clusterText}>{String(item.slots)}</Text>
+              <View collapsable={false} style={styles.clusterLabel}>
+                <Text style={styles.clusterText} numberOfLines={1} allowFontScaling={false}>
+                  {String(item.slots)}
+                </Text>
               </View>
             </Marker>
           ) : (
@@ -270,6 +265,7 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
               key={item.key}
               coordinate={item.pin.coordinate}
               anchor={{ x: 0.5, y: 1 }}
+              image={PIN_IMAGES[pinImageName(item.pin) as keyof typeof PIN_IMAGES]}
               tracksViewChanges={tracks}
               zIndex={3}
               onPress={(e) => {
@@ -277,12 +273,8 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
                 onPinPress?.(item.pin.id);
               }}
             >
-              <View style={styles.pin}>
-                <Image
-                  source={PIN_IMAGES[pinImageName(item.pin) as keyof typeof PIN_IMAGES]}
-                  style={styles.pinImage}
-                />
-                <Text style={styles.pinText} numberOfLines={1}>
+              <View collapsable={false} style={styles.pinLabel}>
+                <Text style={styles.pinText} numberOfLines={1} allowFontScaling={false}>
                   {pinLabelText(item.pin)}
                 </Text>
               </View>
@@ -294,44 +286,51 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
   );
 });
 
+/*
+ * PAD-19 bug fix: pins (and clusters, puck) were cut off on Android Google Maps.
+ * react-native-maps 1.20.1 on the New Architecture never learns a custom marker view's
+ * size, so it draws the view into a 100x100 px bitmap. Anything bigger in px (a 44 dp pin
+ * on a 2.6x+ screen) is clipped. The shapes are now the Marker's `image` (drawn at the
+ * image's own pixel size, density picked by RN), and the child view only holds the number,
+ * placed inside the top 100 px: the pin's bulb centre is 16 dp down, at most ~64 px.
+ */
+const LABEL_TOP = 4;
+const LABEL_HEIGHT = 24;
+
 const styles = StyleSheet.create({
   map: { flex: 1 },
-  pin: { width: PIN_WIDTH, height: PIN_HEIGHT },
-  pinImage: { width: PIN_WIDTH, height: PIN_HEIGHT },
+  pinLabel: {
+    width: PIN_WIDTH,
+    height: PIN_HEIGHT,
+    backgroundColor: 'transparent',
+  },
   pinText: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: PIN_CENTER_Y - 7,
-    lineHeight: 14,
+    top: LABEL_TOP,
+    height: LABEL_HEIGHT,
+    lineHeight: LABEL_HEIGHT,
     textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
     color: '#ffffff',
     fontSize: PIN_LABEL_SIZE,
     fontWeight: '700',
   },
-  cluster: {
+  clusterLabel: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(37,99,235,0.9)',
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  clusterText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
-  puckHalo: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: `${USER_PUCK.halo}2e`,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  puckDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: USER_PUCK.dot,
-    borderWidth: 3,
-    borderColor: USER_PUCK.ring,
+  clusterText: {
+    color: '#ffffff',
+    fontSize: 12,
+    lineHeight: 16,
+    includeFontPadding: false,
+    fontWeight: '700',
+    textAlign: 'center',
   },
 });
