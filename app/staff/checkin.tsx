@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { WalkInForm, type WalkInValues } from '../../src/components/WalkInForm';
@@ -74,11 +75,12 @@ export default function CheckInScreen() {
     if (data?.error === 'no_longer_available' && data?.area_id)
       return walkInErrorMessage('no_longer_available_area');
     if (data?.error) return walkInErrorMessage(data.error);
+    const plate = v.plate.toUpperCase();
+    const reserved = new Date(v.startAt).getTime() > Date.now();
+    showToast(`${reserved ? 'Reservation saved for' : 'Checked in'} ${plate}`, 'success');
     const back = sessionReturnRoute(from, {
       locationId,
-      checkedIn: v.plate.toUpperCase(),
       ...(v.areaId ? { areaId: v.areaId } : {}),
-      ...(new Date(v.startAt).getTime() > Date.now() ? { reserved: '1' } : {}),
     });
     if (from === 'availability') router.dismissTo(back);
     else router.replace(back);

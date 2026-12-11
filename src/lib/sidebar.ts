@@ -52,6 +52,7 @@ export type SidebarItemKey =
   | 'notifications'
   | 'listings'
   | 'list_space'
+  | 'reports'
   | 'sessions'
   | 'vehicles'
   | 'verify'
@@ -59,6 +60,7 @@ export type SidebarItemKey =
   | 'contact'
   | 'contact_admin'
   | 'push_admin'
+  | 'system_settings'
   | 'sign_out';
 
 export type SidebarItem = {
@@ -78,6 +80,8 @@ export type SidebarUser = {
   isAdmin: boolean;
   /** Operator account, staff/owner membership, or admin. */
   hasWorkspace: boolean;
+  /** Owner or manager. Staff-only accounts do not see Reports. */
+  canReport?: boolean;
 } | null;
 
 export function formatCount(n: number): string {
@@ -101,11 +105,34 @@ function item(
   return { key, label, route, count, countLabel, alert, section };
 }
 
-/** Items in display order for the signed-in role (guests get Sign in only). */
+/** Listing setup, opened after a guest signs in from List your parking space. */
+export const LIST_SPACE_PATH = '/operator/onboarding';
+
+/** Sign-in (which also offers creating an account), then listing setup. */
+export function listSpaceSignInRoute(): string {
+  return `/auth?next=${encodeURIComponent(LIST_SPACE_PATH)}`;
+}
+
+/** The sign-in screen's prompt when a guest chose List your parking space. */
+export function listSpaceSignInPrompt(next: string | null | undefined): string | null {
+  if (!next) return null;
+  let path = next;
+  try {
+    path = decodeURIComponent(next);
+  } catch {
+    return null;
+  }
+  return path === LIST_SPACE_PATH
+    ? 'Sign in or create an account to list your parking space'
+    : null;
+}
+
+/** Items in display order. Guests get Sign in, List your parking space, and Contact Us. */
 export function buildSidebarItems(user: SidebarUser, counts: SidebarCounts): SidebarItem[] {
   if (!user) {
     return [
       item('sign_in', 'Sign in', '/auth', counts),
+      item('list_space', 'List your parking space', undefined, counts),
       item('contact', 'Contact Us', '/contact', counts),
     ];
   }
@@ -139,6 +166,9 @@ export function buildSidebarItems(user: SidebarUser, counts: SidebarCounts): Sid
   } else {
     items.push(item('list_space', 'List your parking space', undefined, counts));
   }
+  if (user.canReport) {
+    items.push(item('reports', 'Reports', '/operator/reports', counts));
+  }
   items.push(item('sessions', 'Sessions', '/sessions', counts));
   items.push(item('vehicles', 'Saved vehicles', '/vehicles', counts, 'vehicles'));
   items.push(item('contact', 'Contact Us', '/contact', counts));
@@ -171,7 +201,24 @@ export function buildSidebarItems(user: SidebarUser, counts: SidebarCounts): Sid
         undefined,
         'admin'
       ),
-      item('push_admin', 'Push notifications', '/admin/push', counts, undefined, undefined, 'admin')
+      item(
+        'push_admin',
+        'Push notifications',
+        '/admin/push',
+        counts,
+        undefined,
+        undefined,
+        'admin'
+      ),
+      item(
+        'system_settings',
+        'System settings',
+        '/admin/settings',
+        counts,
+        undefined,
+        undefined,
+        'admin'
+      )
     );
   }
   items.push(item('sign_out', 'Sign out', undefined, counts));

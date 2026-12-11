@@ -6,10 +6,12 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   Platform,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import BottomSheet, { BottomSheetFlatList } from '@gorhom/bottom-sheet';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSearchStore } from '../stores/searchStore';
@@ -23,16 +25,21 @@ import {
   MapViewport,
 } from '../components/map/types';
 import { PlaceSearchBox } from '../components/PlaceSearchBox';
+import { followUpForMapMove, resultsSheetForSearch, type MapMoveReason } from '../lib/placeSearch';
 import { Sidebar } from '../components/Sidebar';
 import { useLocateMe } from '../hooks/useLocateMe';
-import { RECENTER_ZOOM } from '../lib/userLocation';
+import { deviceLocationPending, RECENTER_ZOOM } from '../lib/userLocation';
 import { LocateButton, LocationNotice } from '../components/map/LocateButton';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  mapHeightAboveSheet,
   maximizedHeight,
   nextSheetMode,
+  MORE_DETAILS_LABEL,
+  sheetShowsMoreDetails,
   normalHeight,
   peekHeight,
+  sheetCoverOnMap,
   sheetModeAt,
   sheetModeIndex,
 } from '../lib/sheetLayout';
@@ -48,27 +55,43 @@ import {
   SEARCH_START_ZOOM,
   centerToCornerMeters,
   distanceAfterSearch,
+  type SearchDistanceMode,
+  fitDistanceToMax,
+  formatDistanceKm,
+  searchCapKm,
+  searchLimitMessage,
   sliderMaxKm,
+  zoomForCornerMeters,
 } from '../lib/distance';
+import { showToast } from '../stores/toastStore';
 import { getGeocoder, type PlaceSuggestion } from '../lib/geocoding';
 import { firstParam } from '../lib/params';
 import {
+  buildSearchShareUrl,
   parseSearchLink,
+  parseSearchLinkFilters,
   sameSearchCenter,
+  searchLinkFiltersKey,
+  shareSearchParams,
+  searchSeo,
+  type SearchLinkQuery,
   searchCenterKey,
-  searchDocumentDescription,
-  searchDocumentTitle,
   searchLinkParams,
   type SearchCenter,
 } from '../lib/searchLink';
-import { distanceMeters } from '../components/map/camera';
+import { distanceMeters, zoomOutToFit } from '../components/map/camera';
 import { formatPeso, formatDistance, formatDuration } from '../utils/formatters';
 import { theme } from '../lib/theme';
+import { EV_COLOR, EV_ICON, EV_LABEL } from '../lib/ev';
 import { FilterDropdown } from '../components/FilterDropdown';
 import { cardRateText, isRateType, RATE_FILTER_OPTIONS } from '../lib/rates';
 import {
+  compactFiltersOnScroll,
   defaultVehicleFilter,
   isVehicleType,
+  optionLabel,
+  readonlyFilterSummary,
+  showSortAndDistanceNote,
   SORT_LABELS,
   SORT_OPTIONS,
   VEHICLE_FILTER_OPTIONS,
@@ -77,10 +100,16 @@ import { formatListingRating } from '../lib/rating';
 import { useAuthStore } from '../stores/authStore';
 import { supabase } from '../lib/supabase';
 import { loadMyMemberships } from '../lib/operatorAccess';
-import { useBottomInset } from '../hooks/useBottomInset';
+import { useBannerSlot } from '../hooks/useBannerSlot';
+import { AdBanner } from '../components/AdBanner';
 import { listingAvailability, listingPinLabel, visibleResults } from '../lib/areas';
 import { useAvailabilityChanges } from '../hooks/useAvailabilityChanges';
 import { changeAffectsSearch, LIVE_REFRESH_DEBOUNCE_MS } from '../lib/liveAvailability';
+import { shareLink } from '../utils/shareLink';
+import webHost from '../../web-host.json';
+
+/** The public site: shared links and the canonical address use it. */
+const SITE_ORIGIN = `https://${webHost.hosts[0]}`;
 
 // Results sheet, three modes (snap points, drag the handle between them):
 // - Minimized: fits its top part (title, summary, one row of filters, distance slider);
@@ -103,22 +132,40 @@ const SHEET_LAYER = 30;
 const RECENTER_GAP = 16;
 /** Screen size of the centre cursor (the Search this area spot). */
 const CENTRE_CURSOR = 28;
-/** Default search origin until the driver searches or opens a link with coordinates. */
-const BAGUIO_CENTRE: SearchCenter = { lat: 16.4023, lng: 120.596 };
-
+/** How far the minimized sheet overlaps the map, so the edge does not show a gap. */
+const MAP_UNDER_SHEET = 8;
+/**
+ * Bug fix (map missing): the map shows the Philippines while there is no search
+ * centre yet (no link, device location pending, denied, or unavailable). It is
+ * only a view: no search runs there. The first real centre flies the map to it.
+ */
+const PLACEHOLDER_REGION: MapRegion = {
+  latitude: 12.8797,
+  longitude: 121.774,
+  latitudeDelta: 15,
+  longitudeDelta: 15,
+};
+const PLACEHOLDER_ZOOM = 4.5;
 export function SearchScreen() {
   const router = useRouter();
-  const routeParams = useLocalSearchParams<{
-    lat?: string | string[];
-    lng?: string | string[];
-    place?: string | string[];
-  }>();
+  const routeParams = useLocalSearchParams<SearchLinkQuery>();
   // First paint only: a link already in the URL, so the map and the first search
-  // start there. Later links are applied in the effect below.
+  // start there. With no link, the first search waits for the device location.
   const openingLink = useRef(parseSearchLink(routeParams)).current;
-  const openingCenter = openingLink
+  const openingCenter: SearchCenter | null = openingLink
     ? { lat: openingLink.lat, lng: openingLink.lng }
-    : BAGUIO_CENTRE;
+    : null;
+  // A shared link's radius: new searches use it (not the visible-map max) until the
+  // driver runs a search of their own. Only with the link's coordinates.
+  const linkRadiusKm = useRef<number | null>(
+    openingLink ? (parseSearchLinkFilters(routeParams).distanceKm ?? null) : null
+  );
+  // Search this area uses the visible map. The first search and a chosen place stay at 1.5 km.
+  const visibleAreaSearch = useRef(false);
+  // A shared link set the vehicle filter, so the account's default vehicle does not replace it.
+  const linkSetVehicle = useRef(false);
+  const appliedLinkFilters = useRef<string | null>(null);
+  const publishedFilters = useRef<string | null>(null);
   const {
     results,
     loading,
@@ -133,9 +180,9 @@ export function SearchScreen() {
     sheetPosition,
     setSheetPosition,
   } = useSearchStore();
-  // Search origin: Baguio, unless the URL already names a centre.
-  const [location, setLocation] = useState(openingCenter);
-  const locationRef = useRef(openingCenter);
+  // Search origin: a shared link, else the device location. Never a stand-in city.
+  const [location, setLocation] = useState<SearchCenter | null>(openingCenter);
+  const locationRef = useRef<SearchCenter | null>(openingCenter);
   locationRef.current = location;
   const [placeLabel, setPlaceLabel] = useState<string | null>(openingLink?.place ?? null);
   const placeLabelRef = useRef(placeLabel);
@@ -144,42 +191,75 @@ export function SearchScreen() {
   const [movedViewport, setMovedViewport] = useState<MapViewport | null>(null);
   const mapRef = useRef<MapHandle>(null);
   const sheetRef = useRef<BottomSheet>(null);
-  const [mapCenter, setMapCenter] = useState<Coordinate>({
-    latitude: openingCenter.lat,
-    longitude: openingCenter.lng,
-  });
+  // A new area search may need to zoom the map out once its pins arrive.
+  // The flag survives the distance-slider re-run; the token is spent when that search returns.
+  const pendingFit = useRef(false);
+  const fitToken = useRef(0);
+  const fittedToken = useRef(0);
+  const [mapCenter, setMapCenter] = useState<Coordinate | null>(
+    openingCenter ? { latitude: openingCenter.lat, longitude: openingCenter.lng } : null
+  );
   // Slider max = distance from the search centre to the farthest visible corner.
   const [distanceMaxKm, setDistanceMaxKm] = useState(MAX_DISTANCE_KM);
+  const [searchCap, setSearchCap] = useState(MAX_DISTANCE_KM);
   // Identifies the current search (centre + 'Search this area' nonce) so the
   // effect can tell a new search from a filter/sort re-run.
   const lastSearchKey = useRef<string | null>(null);
+  // A new search wider than the cap: zoom the map in to that cap once results show.
+  const limitToCap = useRef(false);
   const latestViewport = useRef<MapViewport | null>(null);
   // After jumping to a searched place, offer "Search this area" there too.
   const offerSearchAfterMove = useRef(false);
+  // A chosen place searches again once the map has finished moving there,
+  // so the distance matches the place on screen.
+  const searchAfterPlace = useRef(false);
+  // Scrolling down the results replaces the filter controls with one read-only line.
+  const compactFiltersRef = useRef(false);
+  const listOffsetRef = useRef(0);
+  const [compactFilters, setCompactFilters] = useState(false);
+  const beginAreaSearchRef = useRef<
+    (center: SearchCenter, view: MapViewport | null, clearName: boolean) => void
+  >(() => {});
   // Name from the search box, kept until the driver pans, recenters, or clears it.
   const pickedName = useRef<string | null>(null);
   // Centre we last wrote into the URL, so that write does not search again.
   const localPublish = useRef<string | null>(null);
   // Coordinates we already reverse-geocoded (or that arrived with a name).
   const reversedFor = useRef<string | null>(
-    openingLink?.place ? searchCenterKey(openingCenter) : null
+    openingLink?.place && openingCenter ? searchCenterKey(openingCenter) : null
   );
+  // The driver picked a place before the device fix arrived, so that pick wins.
+  const userPlaced = useRef(false);
+  const deviceSeeded = useRef(openingCenter != null);
   const linkSeq = useRef(0);
   const authUser = useAuthStore((s) => s.user);
   // Row Navigate buttons use the same map app as the details page (phone default for guests).
   const navApp = preferredNavApp(authUser?.preferred_nav_app);
   const [etas, setEtas] = useState<Record<string, { duration_s: number; source: string }>>({});
   const [hasWorkspace, setHasWorkspace] = useState(false);
+  const [canReport, setCanReport] = useState(false);
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // Expanded, the sheet reaches the screen bottom (behind the nav bar): end the list above it.
-  const listBottom = useBottomInset(theme.spacing.lg);
-  // Collapsed height = measured top part of the sheet (see onLayout below).
+  // With the bottom banner ad showing, the map and sheet end above the ad, which already
+  // pads for the nav bar, so neither the list nor the collapsed sheet adds that inset.
+  // screenH (measured below) is then the height above the ad, so the map and sheet math
+  // (mapHeightAboveSheet, sheetCoverOnMap, normal/maximized) follows automatically.
+  const {
+    contentInset: listBottom,
+    bannerShown,
+    onBannerShownChange,
+  } = useBannerSlot(theme.spacing.lg);
+  const sheetBottomInset = bannerShown ? 0 : insets.bottom;
+  // Collapsed height = the handle plus the measured top part of the sheet (see onLayout below).
+  // The handle is the sheet's own handle, not part of the scrolling content, so a drag on it
+  // still moves the sheet after the results list has been scrolled.
   const [peekContentHeight, setPeekContentHeight] = useState<number | null>(null);
+  const [sheetHandleHeight, setSheetHandleHeight] = useState(0);
   const peekPx = peekContentHeight
     ? peekHeight(
-        peekContentHeight,
-        insets.bottom,
+        peekContentHeight + sheetHandleHeight,
+        sheetBottomInset,
         SHEET_PEEK_MIN,
         SHEET_PEEK_MAX_FRACTION,
         windowHeight
@@ -191,6 +271,10 @@ export function SearchScreen() {
   const maxPx = maximizedHeight(screenH, SHEET_MAX_GAP, normalPx);
   const snapPoints = useMemo(() => [peekPx, normalPx, maxPx], [peekPx, normalPx, maxPx]);
   const currentSheetPx = snapPoints[sheetModeIndex(sheetPosition)];
+  // The map ends just under the minimized sheet, so the centre cursor sits in the
+  // map the driver can see. A taller sheet still covers more of that map.
+  const mapHeight = mapHeightAboveSheet(screenH, peekPx, MAP_UNDER_SHEET);
+  const sheetOnMap = sheetCoverOnMap(currentSheetPx, peekPx, MAP_UNDER_SHEET);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   // Keep cluster zooms clear of the bottom sheet (collapsed or expanded height).
   const overlayInsets = useMemo(
@@ -198,27 +282,68 @@ export function SearchScreen() {
       top: 72, // place search box
       right: 0,
       left: 0,
-      bottom: currentSheetPx,
+      bottom: sheetOnMap,
     }),
-    [currentSheetPx]
+    [sheetOnMap]
   );
 
-  // Initial camera only; later moves come from the user, clusters, place search, or a link.
-  const region = useRef<MapRegion>({
-    latitude: openingCenter.lat,
-    longitude: openingCenter.lng,
-    latitudeDelta: 0.05,
-    longitudeDelta: 0.05,
-  }).current;
+  // Initial camera only, captured the first time a real centre exists.
+  const regionRef = useRef<MapRegion | null>(
+    openingCenter
+      ? {
+          latitude: openingCenter.lat,
+          longitude: openingCenter.lng,
+          latitudeDelta: 0.05,
+          longitudeDelta: 0.05,
+        }
+      : null
+  );
+  // From the first search centre only. A pan or a place pick on the placeholder
+  // map must not snap the camera to it.
+  if (location && !regionRef.current) {
+    // The placeholder map is replaced by one opening here (see `key` on <Map>), so
+    // its viewport must not size this search. The new map's first viewport then
+    // searches again with the real one, as when the screen opens from a link.
+    latestViewport.current = null;
+    regionRef.current = {
+      latitude: location.lat,
+      longitude: location.lng,
+      latitudeDelta: 0.05,
+      longitudeDelta: 0.05,
+    };
+  }
+  const region = regionRef.current;
+  const mapRegion = region ?? PLACEHOLDER_REGION;
+  const mapZoom = region ? SEARCH_START_ZOOM : PLACEHOLDER_ZOOM;
 
   const handleViewportChange = useCallback((viewport: MapViewport) => {
     const user = viewport.isUserInteraction;
     const first = latestViewport.current == null;
     latestViewport.current = viewport;
-    // A place pick or the current-location button asked for the button, even
-    // when that jump is not a finger on the map.
-    if (offerSearchAfterMove.current) {
-      offerSearchAfterMove.current = false;
+    const reason: MapMoveReason = searchAfterPlace.current
+      ? 'place'
+      : offerSearchAfterMove.current
+        ? 'recenter'
+        : first
+          ? 'camera'
+          : user
+            ? 'gesture'
+            : 'camera';
+    if (reason === 'place') searchAfterPlace.current = false;
+    if (reason === 'recenter') offerSearchAfterMove.current = false;
+    const follow = followUpForMapMove(reason);
+    // A chosen place searches that view. ◎ and a finger on the map only
+    // offer Search this area.
+    if (follow === 'search') {
+      setMapCenter(viewport.center);
+      beginAreaSearchRef.current(
+        { lat: viewport.center.latitude, lng: viewport.center.longitude },
+        viewport,
+        true
+      );
+      return;
+    }
+    if (follow === 'offer') {
       setMapCenter(viewport.center);
       setMovedViewport(viewport);
       return;
@@ -251,10 +376,20 @@ export function SearchScreen() {
   } = useLocateMe(recenter);
 
   const handlePlaceSelect = useCallback((place: PlaceSuggestion) => {
+    userPlaced.current = true;
     pickedName.current = place.name;
-    offerSearchAfterMove.current = true;
+    searchAfterPlace.current = true;
+    const mode = resultsSheetForSearch();
+    setSheetPosition(mode);
+    sheetRef.current?.snapToIndex(sheetModeIndex(mode));
+    setMapCenter(place.coordinate);
+    beginAreaSearchRef.current(
+      { lat: place.coordinate.latitude, lng: place.coordinate.longitude },
+      null,
+      false
+    );
     mapRef.current?.focus(place, { atCenter: true });
-  }, []);
+  }, [setSheetPosition]);
 
   // Writes lat/lng/place on the web and keeps the document title in step.
   // A picked name is used as-is. Otherwise one reverse lookup fills it in;
@@ -286,7 +421,7 @@ export function SearchScreen() {
         resolved = null;
       }
       if (seq !== linkSeq.current) return;
-      if (!sameSearchCenter(center, locationRef.current)) return;
+      if (!locationRef.current || !sameSearchCenter(center, locationRef.current)) return;
       const name = resolved?.trim() || null;
       if (!name) return;
       placeLabelRef.current = name;
@@ -299,6 +434,13 @@ export function SearchScreen() {
   const latParam = firstParam(routeParams.lat);
   const lngParam = firstParam(routeParams.lng);
   const placeParam = firstParam(routeParams.place);
+  const radiusParam = firstParam(routeParams.r);
+  const vehicleParam = firstParam(routeParams.v);
+  const rateParam = firstParam(routeParams.rate);
+  const freeParam = firstParam(routeParams.free);
+  const evParam = firstParam(routeParams.ev);
+  const fullParam = firstParam(routeParams.full);
+  const sortParam = firstParam(routeParams.sort);
   // A URL with coordinates (including one that arrives while this screen is open)
   // becomes the search. Our own address update is ignored.
   useEffect(() => {
@@ -306,7 +448,7 @@ export function SearchScreen() {
     if (!linked) return;
     const center: SearchCenter = { lat: linked.lat, lng: linked.lng };
     const key = searchCenterKey(center);
-    const same = sameSearchCenter(center, locationRef.current);
+    const same = locationRef.current != null && sameSearchCenter(center, locationRef.current);
     if (same && localPublish.current === key) {
       if (linked.place && linked.place !== placeLabelRef.current) {
         placeLabelRef.current = linked.place;
@@ -315,6 +457,7 @@ export function SearchScreen() {
       return;
     }
     if (!same) {
+      linkRadiusKm.current = parseSearchLinkFilters({ r: radiusParam }).distanceKm ?? null;
       localPublish.current = null;
       pickedName.current = null;
       locationRef.current = center;
@@ -337,7 +480,92 @@ export function SearchScreen() {
     if (!linked.place && reversedFor.current !== key) {
       void publishSearchLink(center, null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latParam, lngParam, placeParam, publishSearchLink]);
+
+  // Filters and sort from a shared link (only with valid coordinates). Bad values are
+  // ignored. On the web they then leave the address bar, which keeps lat/lng/place.
+  useEffect(() => {
+    if (!parseSearchLink({ lat: latParam, lng: lngParam })) return;
+    const linked = parseSearchLinkFilters({
+      v: vehicleParam,
+      rate: rateParam,
+      free: freeParam,
+      ev: evParam,
+      full: fullParam,
+      sort: sortParam,
+    });
+    const key = searchLinkFiltersKey(linked);
+    if (key === searchLinkFiltersKey({}) || appliedLinkFilters.current === key) return;
+    // Our own address-bar update (web), not a link.
+    if (publishedFilters.current === key) return;
+    appliedLinkFilters.current = key;
+    const store = useSearchStore.getState();
+    const next: Partial<typeof store.filters> = {};
+    if (linked.vehicleType !== undefined) {
+      linkSetVehicle.current = true;
+      if (linked.vehicleType !== store.filters.vehicleType) next.vehicleType = linked.vehicleType;
+    }
+    if (linked.rateType !== undefined && linked.rateType !== store.filters.rateType) {
+      next.rateType = linked.rateType;
+    }
+    if (linked.freeOnly !== undefined && linked.freeOnly !== store.filters.freeOnly) {
+      next.freeOnly = linked.freeOnly;
+    }
+    if (linked.evOnly !== undefined && linked.evOnly !== store.filters.evOnly) {
+      next.evOnly = linked.evOnly;
+    }
+    if (linked.showFull !== undefined && linked.showFull !== store.filters.showFull) {
+      next.showFull = linked.showFull;
+    }
+    if (Object.keys(next).length) setFilters(next);
+    if (linked.sortBy && linked.sortBy !== store.sortBy) setSortBy(linked.sortBy);
+  }, [
+    latParam,
+    lngParam,
+    vehicleParam,
+    rateParam,
+    freeParam,
+    evParam,
+    fullParam,
+    sortParam,
+    setFilters,
+    setSortBy,
+  ]);
+
+  // Web: the address bar carries the distance, filters and sort too, so it is
+  // the same link Share sends, and a reload keeps the search.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !location) return;
+    const params = shareSearchParams({ ...location, ...filters, sortBy });
+    const own = parseSearchLinkFilters(params);
+    publishedFilters.current = searchLinkFiltersKey(own);
+    router.setParams({
+      r: params.r,
+      v: params.v,
+      rate: params.rate,
+      free: params.free,
+      full: params.full,
+      sort: params.sort,
+    });
+  }, [location, filters, sortBy, router]);
+
+  const beginAreaSearch = useCallback(
+    (center: SearchCenter, view: MapViewport | null, clearName: boolean) => {
+      if (view) latestViewport.current = view;
+      // The driver's own search: back to the visible-map distance.
+      linkRadiusKm.current = null;
+      locationRef.current = center;
+      setLocation(center);
+      setMovedViewport(null);
+      setSearchNonce((n) => n + 1);
+      const known = pickedName.current;
+      if (clearName) pickedName.current = null;
+      void publishSearchLink(center, known);
+    },
+    [publishSearchLink]
+  );
+  beginAreaSearchRef.current = beginAreaSearch;
 
   const searchThisArea = () => {
     if (!movedViewport) return;
@@ -346,17 +574,12 @@ export function SearchScreen() {
     // The live camera, not the viewport from when the button appeared.
     const view = mapRef.current?.readViewport() ?? latestViewport.current;
     if (!view) return;
-    latestViewport.current = view;
-    // The cursor sits on the map centre, so that centre is the search point.
-    const next: SearchCenter = { lat: view.center.latitude, lng: view.center.longitude };
-    locationRef.current = next;
-    // The search effect recomputes the slider max for this centre and viewport.
-    setLocation(next);
-    setMovedViewport(null);
-    setSearchNonce((n) => n + 1);
-    const known = pickedName.current;
-    pickedName.current = null;
-    void publishSearchLink(next, known);
+    visibleAreaSearch.current = true;
+    beginAreaSearch(
+      { lat: view.center.latitude, lng: view.center.longitude },
+      view,
+      true
+    );
   };
 
   // rj t140u: Full listings are only shown (grey pin / row) while 'Show Full' is on.
@@ -397,18 +620,22 @@ export function SearchScreen() {
   useEffect(() => {
     if (!authUser) {
       setHasWorkspace(false);
+      setCanReport(false);
       return;
     }
     // Account switch: don't keep the previous account's workspace while loading.
     setHasWorkspace(!!authUser.is_admin || authUser.account_type === 'operator');
+    setCanReport(false);
     loadMyMemberships(authUser.id)
       .then((rows) => {
         setHasWorkspace(
           !!authUser.is_admin || authUser.account_type === 'operator' || rows.length > 0
         );
+        setCanReport(rows.some((row) => row.role === 'owner' || row.role === 'manager'));
       })
       .catch(() => {
         setHasWorkspace(!!authUser.is_admin || authUser.account_type === 'operator');
+        setCanReport(false);
       });
   }, [authUser]);
 
@@ -439,27 +666,68 @@ export function SearchScreen() {
           .select('vehicle_type')
           .eq('driver_id', authUserId)
           .eq('is_default', true)
+          .is('deleted_at', null)
           .maybeSingle();
         type = vehicle?.vehicle_type ?? null;
       }
-      if (!cancelled) setFilters({ vehicleType: defaultVehicleFilter(!!authUserId, type) });
+      if (cancelled || linkSetVehicle.current) return;
+      setFilters({ vehicleType: defaultVehicleFilter(!!authUserId, type) });
     })();
     return () => {
       cancelled = true;
     };
   }, [authUserId, setFilters]);
 
+  // The first search, when this screen did not open from a link, is the device location.
   useEffect(() => {
-    // Each search recomputes the slider max from the visible map. A new search
-    // (first load, 'Search this area') sets the distance to that max; a re-run
-    // for a filter/sort change keeps the user's value, clamped under the max.
+    if (deviceSeeded.current || userPlaced.current || locationRef.current || !userLocation) return;
+    deviceSeeded.current = true;
+    const center: SearchCenter = {
+      lat: userLocation.coordinate.latitude,
+      lng: userLocation.coordinate.longitude,
+    };
+    locationRef.current = center;
+    setLocation(center);
+    setMapCenter(userLocation.coordinate);
+    void publishSearchLink(center, null);
+  }, [userLocation, publishSearchLink]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase.rpc('get_search_radius_cap');
+      if (cancelled || error || data == null) return;
+      setSearchCap(searchCapKm(Number(data)));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!location) return;
+    // Each search recomputes the slider max from the visible map. The first search
+    // and a chosen place start at 1.5 km. Search this area uses the visible map,
+    // capped at the search limit. A filter or sort re-run keeps the user's value.
     const searchKey = `${location.lat},${location.lng},${searchNonce}`;
     const isNewSearch = lastSearchKey.current !== searchKey;
     lastSearchKey.current = searchKey;
-    // Every new search (first load, 'Search this area') opens the sheet in Normal.
+    let distanceMode: SearchDistanceMode = 'keep';
     if (isNewSearch) {
-      setSheetPosition('normal');
-      sheetRef.current?.snapToIndex(sheetModeIndex('normal'));
+      distanceMode = visibleAreaSearch.current ? 'visible' : 'start';
+      visibleAreaSearch.current = false;
+    }
+    if (isNewSearch) {
+      pendingFit.current = true;
+      compactFiltersRef.current = false;
+      listOffsetRef.current = 0;
+      setCompactFilters(false);
+    }
+    // A new parking search minimizes the sheet. A filter or sort re-run keeps it.
+    if (isNewSearch) {
+      const mode = resultsSheetForSearch();
+      setSheetPosition(mode);
+      sheetRef.current?.snapToIndex(sheetModeIndex(mode));
     }
     const origin: [number, number] = [location.lng, location.lat];
     const viewport = latestViewport.current;
@@ -473,18 +741,129 @@ export function SearchScreen() {
           ].map((corner) => distanceMeters(origin, corner as [number, number]))
         )
       : // Before the map reports its first viewport: estimate from the opening zoom.
-        centerToCornerMeters(windowWidth, windowHeight, SEARCH_START_ZOOM, location.lat);
-    const maxKm = sliderMaxKm(farthest);
+        centerToCornerMeters(windowWidth, mapHeight, SEARCH_START_ZOOM, location.lat);
+    const maxKm = sliderMaxKm(farthest, searchCap);
     setDistanceMaxKm(maxKm);
-    const next = distanceAfterSearch(isNewSearch, filters.distanceKm, maxKm);
+    if (isNewSearch) {
+      const limited = searchLimitMessage(farthest, searchCap);
+      limitToCap.current = limited != null;
+      if (limited) showToast(limited, 'info');
+    }
+    const next =
+      isNewSearch && linkRadiusKm.current != null
+        ? fitDistanceToMax(linkRadiusKm.current, maxKm)
+        : distanceAfterSearch(distanceMode, filters.distanceKm, maxKm);
     if (next !== filters.distanceKm) {
       setFilters({ distanceKm: next }); // re-runs this effect (same search) with the new value
       return;
     }
+    if (pendingFit.current) {
+      pendingFit.current = false;
+      fitToken.current += 1;
+    }
     search(location.lat, location.lng, Math.round(filters.distanceKm * 1000));
     // searchNonce forces a re-run (e.g. Search this area on the same centre).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, sortBy, location.lat, location.lng, searchNonce, search]);
+  }, [filters, sortBy, location?.lat, location?.lng, searchNonce, search]);
+
+  const renderSheetHandle = useCallback(() => {
+    const minimized = sheetShowsMoreDetails(sheetPosition);
+    return (
+      <TouchableOpacity
+        testID="sheet-expand-toggle"
+        accessibilityLabel={minimized ? MORE_DETAILS_LABEL : 'Toggle search sheet'}
+        onPress={() =>
+          sheetRef.current?.snapToIndex(sheetModeIndex(nextSheetMode(sheetPosition)))
+        }
+        onLayout={(e) => {
+          const height = Math.ceil(e.nativeEvent.layout.height);
+          setSheetHandleHeight((current) => (current === height ? current : height));
+        }}
+        style={styles.sheetHandleHit}
+      >
+        {minimized ? (
+          <View style={styles.moreDetails} testID="sheet-more-details">
+            <MaterialIcons
+              name="keyboard-double-arrow-up"
+              size={18}
+              color={theme.colors.text.secondary}
+            />
+            <Text style={styles.moreDetailsText}>{MORE_DETAILS_LABEL}</Text>
+          </View>
+        ) : (
+          <View style={styles.sheetHandle} />
+        )}
+      </TouchableOpacity>
+    );
+  }, [sheetPosition]);
+
+  const onResultsScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = event.nativeEvent.contentOffset.y;
+    const next = compactFiltersOnScroll(compactFiltersRef.current, y, listOffsetRef.current);
+    listOffsetRef.current = y;
+    if (next === compactFiltersRef.current) return;
+    compactFiltersRef.current = next;
+    setCompactFilters(next);
+  }, []);
+
+  const filterSummary = readonlyFilterSummary({
+    vehicle: optionLabel(
+      VEHICLE_FILTER_OPTIONS,
+      isVehicleType(filters.vehicleType) ? filters.vehicleType : null
+    ),
+    rate: optionLabel(RATE_FILTER_OPTIONS, isRateType(filters.rateType) ? filters.rateType : null),
+    freeOnly: filters.freeOnly,
+    evOnly: filters.evOnly,
+    showFull: filters.showFull,
+    distance: formatDistanceKm(filters.distanceKm),
+    sort: SORT_LABELS[sortBy],
+  });
+
+  // After a new area search, zoom out when the map is too tight to show every pin.
+  // A map that already shows them stays where it is. A search that was wider than
+  // the cap zooms in so the farthest corner is that cap.
+  useEffect(() => {
+    if (loading || fitToken.current === fittedToken.current) return;
+    const view = mapRef.current?.readViewport() ?? latestViewport.current;
+    if (!view) return;
+    fittedToken.current = fitToken.current;
+    if (limitToCap.current) {
+      limitToCap.current = false;
+      const zoom = zoomForCornerMeters(
+        windowWidth,
+        mapHeight,
+        searchCapKm(searchCap) * 1000,
+        view.center.latitude
+      );
+      if (zoom != null) {
+        mapRef.current?.focus(
+          {
+            coordinate: { latitude: view.center.latitude, longitude: view.center.longitude },
+            zoom,
+          },
+          { atCenter: true }
+        );
+      }
+      return;
+    }
+    if (shown.length === 0) return;
+    const points = shown
+      .map((row) => listingPoint(row))
+      .filter((point): point is { lat: number; lng: number } => point != null)
+      .map((point) => [point.lng, point.lat] as [number, number]);
+    const zoom = zoomOutToFit(
+      points,
+      [view.center.longitude, view.center.latitude],
+      view.zoom,
+      { width: windowWidth, height: mapHeight },
+      { top: 72, right: 0, bottom: sheetCoverOnMap(normalPx, peekPx, MAP_UNDER_SHEET), left: 0 }
+    );
+    if (zoom == null) return;
+    mapRef.current?.focus(
+      { coordinate: { latitude: view.center.latitude, longitude: view.center.longitude }, zoom },
+      { atCenter: true }
+    );
+  }, [loading, shown, windowWidth, mapHeight, normalPx, peekPx, mapCenter, searchCap]);
 
   // Live availability (rj t143u): a change to a listing in the results, or one inside the
   // searched circle that could now enter them, quietly re-runs the same search
@@ -508,13 +887,15 @@ export function SearchScreen() {
         .join(','),
     [results]
   );
+  const searchLat = location?.lat;
+  const searchLng = location?.lng;
   useEffect(() => {
-    if (!etaIdsKey) return;
+    if (!etaIdsKey || searchLat == null || searchLng == null) return;
     const ids = etaIdsKey.split(',');
     supabase
       .rpc('get_etas', {
-        p_lat: location.lat,
-        p_lng: location.lng,
+        p_lat: searchLat,
+        p_lng: searchLng,
         p_location_ids: ids,
       })
       .then(({ data }) => {
@@ -524,7 +905,7 @@ export function SearchScreen() {
         });
         setEtas(next);
       });
-  }, [etaIdsKey, location.lat, location.lng]);
+  }, [etaIdsKey, searchLat, searchLng]);
 
   // Stable list props: expanding or collapsing the sheet re-renders this screen, but
   // the rows only re-render when the results, ETAs or nav app change.
@@ -577,11 +958,18 @@ export function SearchScreen() {
               <Text style={styles.badgeText}>Monthly</Text>
             </View>
           )}
+          {/* PAD-9: EV chargers. */}
+          {item.has_ev_chargers ? (
+            <View
+              style={[styles.badge, styles.evBadge]}
+              accessibilityLabel={EV_LABEL}
+              testID={`ev-badge-${item.id}`}
+            >
+              <Ionicons name={EV_ICON} size={12} color="#fff" />
+              <Text style={styles.badgeText}>EV</Text>
+            </View>
+          ) : null}
         </View>
-
-        <Text style={styles.listItemAddress} numberOfLines={2} ellipsizeMode="tail">
-          {item.address}
-        </Text>
 
         <View style={styles.listItemFooter}>
           <Text
@@ -614,254 +1002,371 @@ export function SearchScreen() {
     [etas, navApp, router]
   );
 
+  const seo = searchSeo(SITE_ORIGIN, location ? { ...location, place: placeLabel } : null);
+  const shareSearch = () => {
+    if (!location) return;
+    const url = buildSearchShareUrl(SITE_ORIGIN, {
+      ...location,
+      place: placeLabel,
+      distanceKm: filters.distanceKm,
+      vehicleType: filters.vehicleType,
+      rateType: filters.rateType,
+      freeOnly: filters.freeOnly,
+      evOnly: filters.evOnly,
+      showFull: filters.showFull,
+      sortBy,
+    });
+    void shareLink(url, seo.title);
+  };
+
   return (
-    <View style={styles.container} onLayout={(e) => setScreenH(e.nativeEvent.layout.height)}>
-      {Platform.OS === 'web' ? (
-        <Head>
-          <title>{searchDocumentTitle(placeLabel)}</title>
-          <meta name="description" content={searchDocumentDescription(placeLabel)} />
-        </Head>
-      ) : null}
-      {/* Map with location pins */}
-      <Map
-        ref={mapRef}
-        region={region}
-        initialZoom={SEARCH_START_ZOOM}
-        pins={pins}
-        onPinPress={handlePinPress}
-        style={styles.map}
-        showsUserLocation={false}
-        userLocation={userLocation}
-        clusterPins
-        overlayInsets={overlayInsets}
-        onViewportChange={handleViewportChange}
-      />
-
-      <View
-        pointerEvents="none"
-        style={styles.centreCursor}
-        testID="map-centre-cursor"
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-      >
-        <View style={styles.centreCursorRing} />
-        <View style={styles.centreCursorDot} />
-      </View>
-
-      <View
-        style={[styles.topOverlay, suggestionsOpen && styles.topOverlayRaised]}
-        pointerEvents="box-none"
-      >
-        <PlaceSearchBox
-          near={mapCenter}
-          label={placeLabel}
-          onSuggestionsVisibleChange={setSuggestionsOpen}
-          onSelect={handlePlaceSelect}
-          onClear={() => {
-            pickedName.current = null;
-          }}
-        />
-        {movedViewport ? (
-          <TouchableOpacity
-            style={styles.searchAreaButton}
-            onPress={searchThisArea}
-            accessibilityRole="button"
-            testID="search-this-area"
-          >
-            <Text style={styles.searchAreaText}>Search this area</Text>
-          </TouchableOpacity>
+    <View style={styles.screen}>
+      <View style={styles.container} onLayout={(e) => setScreenH(e.nativeEvent.layout.height)}>
+        {Platform.OS === 'web' ? (
+          <Head>
+            <title>{seo.title}</title>
+            <meta name="description" content={seo.description} />
+            <link rel="canonical" href={seo.canonical} />
+            <meta property="og:type" content="website" />
+            <meta property="og:site_name" content="Where To Park" />
+            <meta property="og:title" content={seo.title} />
+            <meta property="og:description" content={seo.description} />
+            <meta property="og:url" content={seo.canonical} />
+            <meta property="og:image" content={seo.image} />
+            <meta property="og:image:secure_url" content={seo.image} />
+            <meta property="og:image:type" content="image/png" />
+            <meta property="og:image:width" content={String(seo.imageWidth)} />
+            <meta property="og:image:height" content={String(seo.imageHeight)} />
+            <meta property="og:image:alt" content={seo.imageAlt} />
+            <meta name="twitter:card" content="summary_large_image" />
+            <meta name="twitter:title" content={seo.title} />
+            <meta name="twitter:description" content={seo.description} />
+            <meta name="twitter:image" content={seo.image} />
+            <meta name="twitter:image:alt" content={seo.imageAlt} />
+          </Head>
         ) : null}
-      </View>
+        {/* Map with location pins */}
+        <Map
+          // A new map at the first search centre, not a flight from the placeholder:
+          // a flight can be cut short by the sheet's camera nudge.
+          key={region ? 'search' : 'placeholder'}
+          ref={mapRef}
+          region={mapRegion}
+          initialZoom={mapZoom}
+          pins={pins}
+          onPinPress={handlePinPress}
+          style={StyleSheet.flatten([
+            styles.map,
+            { bottom: Math.max(0, peekPx - MAP_UNDER_SHEET) },
+          ])}
+          showsUserLocation={false}
+          userLocation={userLocation}
+          clusterPins
+          overlayInsets={overlayInsets}
+          onViewportChange={handleViewportChange}
+        />
 
-      {/* ◎ button: fixed on the map overlay layer (under the sheet), at the right, RECENTER_GAP
+        <View
+          pointerEvents="none"
+          style={[styles.centreCursor, { top: mapHeight / 2 }]}
+          testID="map-centre-cursor"
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        >
+          <View style={styles.centreCursorRing} />
+          <View style={styles.centreCursorDot} />
+        </View>
+
+        <View
+          style={[styles.topOverlay, suggestionsOpen && styles.topOverlayRaised]}
+          pointerEvents="box-none"
+        >
+          <PlaceSearchBox
+            near={mapCenter ?? undefined}
+            label={placeLabel}
+            onSuggestionsVisibleChange={setSuggestionsOpen}
+            onSelect={handlePlaceSelect}
+            onClear={() => {
+              pickedName.current = null;
+            }}
+          />
+          {movedViewport ? (
+            <TouchableOpacity
+              style={styles.searchAreaButton}
+              onPress={searchThisArea}
+              accessibilityRole="button"
+              testID="search-this-area"
+            >
+              <Text style={styles.searchAreaText}>Search this area</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {/* ◎ button: fixed on the map overlay layer (under the sheet), at the right, RECENTER_GAP
           above the Minimized sheet. It follows the measured Minimized height, not the live
           sheet position, so Normal and Maximized simply cover it. Hidden while place
           suggestions are open (that layer is then lifted above the sheet). */}
-      {!suggestionsOpen ? (
-        <View
-          style={[styles.recenterWrap, { bottom: peekPx + RECENTER_GAP }]}
-          pointerEvents="box-none"
-          testID="recenter-layer"
-        >
-          <LocationNotice text={locationNotice} />
-          <LocateButton
-            active={permission === 'granted' && !!userLocation}
-            onPress={handleRecenter}
-          />
-        </View>
-      ) : null}
-
-      {/* Bottom sheet: swipe up/down anywhere on it (header or list) to expand/restore. */}
-      <BottomSheet
-        ref={sheetRef}
-        index={sheetModeIndex(sheetPosition)}
-        snapPoints={snapPoints}
-        onChange={(index) => {
-          if (index >= 0) setSheetPosition(sheetModeAt(index));
-        }}
-        handleComponent={null}
-        // bottom-sheet v5 adds a content-sized snap point by default; ours are measured px.
-        enableDynamicSizing={false}
-        enablePanDownToClose={false}
-        // Horizontal drags (distance slider, chips) must not move the sheet.
-        activeOffsetY={[-8, 8]}
-        failOffsetX={[-8, 8]}
-        backgroundStyle={styles.sheetBackground}
-        style={styles.sheet}
-        // Draw the sheet above all map overlays; on Android sibling order follows
-        // elevation, so it needs a higher elevation than the search box (12).
-        containerStyle={styles.sheetLayer}
-      >
-        <View
-          style={styles.sheetBody}
-          testID={loading ? 'search-loading' : error ? 'search-error' : 'search-ready'}
-        >
-          {/* Top part: always shown; its measured height is the collapsed height. */}
+        {!suggestionsOpen ? (
           <View
-            testID="sheet-top"
-            onLayout={(e) => setPeekContentHeight(e.nativeEvent.layout.height)}
+            style={[styles.recenterWrap, { bottom: peekPx + RECENTER_GAP }]}
+            pointerEvents="box-none"
+            testID="recenter-layer"
           >
-            <TouchableOpacity
-              testID="sheet-expand-toggle"
-              accessibilityLabel="Toggle search sheet"
-              onPress={() =>
-                sheetRef.current?.snapToIndex(sheetModeIndex(nextSheetMode(sheetPosition)))
-              }
-              style={styles.sheetHandleHit}
-            >
-              <View style={styles.sheetHandle} />
-            </TouchableOpacity>
+            <LocationNotice text={locationNotice} />
+            <LocateButton
+              active={permission === 'granted' && !!userLocation}
+              onPress={handleRecenter}
+            />
+          </View>
+        ) : null}
 
-            <View style={styles.sheetHeader}>
-              <View style={styles.sheetTitleRow}>
-                <View style={styles.sheetTitleBlock}>
-                  <Text style={styles.sheetTitle} testID="sheet-title">
-                    Search Result
+        {/* Bottom sheet: swipe up/down anywhere on it (header or list) to expand/restore. */}
+        <BottomSheet
+          ref={sheetRef}
+          index={sheetModeIndex(sheetPosition)}
+          snapPoints={snapPoints}
+          onChange={(index) => {
+            if (index >= 0) setSheetPosition(sheetModeAt(index));
+          }}
+          // The library's handle gesture, so a drag still minimizes the sheet after the
+          // results list is scrolled. A handle drawn inside the content is treated as a
+          // list drag and snaps back.
+          handleComponent={renderSheetHandle}
+          // bottom-sheet v5 adds a content-sized snap point by default; ours are measured px.
+          enableDynamicSizing={false}
+          enablePanDownToClose={false}
+          // Horizontal drags (distance slider, chips) must not move the sheet.
+          activeOffsetY={[-8, 8]}
+          failOffsetX={[-8, 8]}
+          backgroundStyle={styles.sheetBackground}
+          style={styles.sheet}
+          // Draw the sheet above all map overlays; on Android sibling order follows
+          // elevation, so it needs a higher elevation than the search box (12).
+          containerStyle={styles.sheetLayer}
+        >
+          <View
+            style={styles.sheetBody}
+            testID={loading ? 'search-loading' : error ? 'search-error' : 'search-ready'}
+          >
+            {/* Top part below the handle: always shown. Its height plus the handle is the
+              collapsed height. */}
+            <View
+              testID="sheet-top"
+              onLayout={(e) => setPeekContentHeight(e.nativeEvent.layout.height)}
+            >
+              <View style={styles.sheetHeader}>
+                <View style={styles.sheetTitleRow}>
+                  <View style={styles.sheetTitleBlock}>
+                    <Text style={styles.sheetTitle} testID="sheet-title">
+                      Search Result
+                    </Text>
+                    <Text
+                      style={styles.sheetSummary}
+                      numberOfLines={1}
+                      testID="search-summary"
+                      accessibilityLiveRegion="polite"
+                    >
+                      {loading ? 'Searching…' : error ? 'Search failed' : searchSummary(shown)}
+                    </Text>
+                  </View>
+                  {location ? (
+                    <TouchableOpacity
+                      style={styles.shareButton}
+                      onPress={shareSearch}
+                      accessibilityRole="button"
+                      accessibilityLabel="Share this search"
+                      hitSlop={8}
+                      testID="search-share"
+                    >
+                      <Ionicons
+                        name={Platform.OS === 'ios' ? 'share-outline' : 'share-social-outline'}
+                        size={20}
+                        color={theme.colors.primary}
+                      />
+                      <Text style={styles.shareText}>Share</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+
+                {/* Vehicle, Rate, Free parking, EV chargers, then Show Full. The row scrolls sideways on
+                  narrow screens. Gesture-handler ScrollView so it cooperates with the
+                  sheet's pan gesture (the sheet only takes vertical drags: activeOffsetY / failOffsetX).
+                  Scrolling down the results replaces this row and the slider with one read-only line. */}
+                {compactFilters ? (
+                  <Text style={styles.filterSummary} accessibilityRole="text" testID="filter-summary">
+                    {filterSummary}
                   </Text>
-                  <Text
-                    style={styles.sheetSummary}
-                    numberOfLines={1}
-                    testID="search-summary"
-                    accessibilityLiveRegion="polite"
+                ) : (
+                <GestureScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.filterScroll}
+                  contentContainerStyle={styles.filterRow}
+                  keyboardShouldPersistTaps="handled"
+                  testID="filter-row"
+                >
+                  <FilterDropdown
+                    label="Vehicle"
+                    showLabel={false}
+                    value={isVehicleType(filters.vehicleType) ? filters.vehicleType : null}
+                    options={VEHICLE_FILTER_OPTIONS}
+                    onChange={(vehicleType) => setFilters({ vehicleType })}
+                    testID="search-vehicle-filter"
+                  />
+                  <FilterDropdown
+                    label="Rate type"
+                    showLabel={false}
+                    value={isRateType(filters.rateType) ? filters.rateType : null}
+                    options={RATE_FILTER_OPTIONS}
+                    onChange={(rateType) => setFilters({ rateType })}
+                    testID="filter-rate-type"
+                  />
+                  <TouchableOpacity
+                    style={[styles.filterChip, filters.freeOnly && styles.filterChipActive]}
+                    onPress={() => setFilters({ freeOnly: !filters.freeOnly })}
+                    accessibilityState={{ selected: filters.freeOnly }}
+                    accessibilityLabel="Free parking"
+                    testID="filter-free"
                   >
-                    {loading ? 'Searching…' : error ? 'Search failed' : searchSummary(shown)}
+                    <Text style={styles.filterChipText}>Free parking</Text>
+                  </TouchableOpacity>
+                  {/* PAD-9: EV chargers only. */}
+                  <TouchableOpacity
+                    style={[
+                      styles.filterChip,
+                      styles.filterChipIcon,
+                      filters.evOnly && styles.filterChipActive,
+                    ]}
+                    onPress={() => setFilters({ evOnly: !filters.evOnly })}
+                    accessibilityState={{ selected: filters.evOnly }}
+                    accessibilityLabel="EV chargers"
+                    testID="filter-ev"
+                  >
+                    <Ionicons
+                      name={EV_ICON}
+                      size={14}
+                      color={filters.evOnly ? theme.colors.text.primary : EV_COLOR}
+                    />
+                    <Text style={styles.filterChipText}>{EV_LABEL}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.filterChip, filters.showFull && styles.filterChipActive]}
+                    onPress={() => setFilters({ showFull: !filters.showFull })}
+                    accessibilityState={{ selected: filters.showFull }}
+                    testID="filter-show-full"
+                  >
+                    <Text style={styles.filterChipText}>Show Full</Text>
+                  </TouchableOpacity>
+                </GestureScrollView>
+                )}
+
+                {compactFilters ? null : (
+                <DistanceSlider
+                  valueKm={filters.distanceKm}
+                  maxKm={distanceMaxKm}
+                  onChangeKm={(km) => {
+                    setFilters({ distanceKm: km });
+                  }}
+                  testID="filter-distance"
+                />
+                )}
+              </View>
+            </View>
+
+            {/* Below the measured top. Hidden while the results are scrolled down, and when
+                the list has no rows. */}
+            {compactFilters || !showSortAndDistanceNote(listData.length) ? null : (
+              <View style={styles.sortRow}>
+                <Text style={styles.sortLabel}>Sort by:</Text>
+                {SORT_OPTIONS.map((sort) => (
+                  <TouchableOpacity
+                    key={sort}
+                    style={[styles.sortChip, sortBy === sort && styles.sortChipActive]}
+                    onPress={() => setSortBy(sort)}
+                    testID={`sort-${sort}`}
+                  >
+                    <Text
+                      style={[styles.sortChipText, sortBy === sort && styles.sortChipTextActive]}
+                    >
+                      {SORT_LABELS[sort]}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+            {compactFilters || !showSortAndDistanceNote(listData.length) ? null : (
+              <View style={styles.distanceNote} testID="distance-note">
+                <Ionicons
+                  name="information-circle-outline"
+                  size={14}
+                  color={theme.colors.text.secondary}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                />
+                <Text style={styles.distanceNoteText}>
+                  Distance and estimated travel time are from the search location, not your current
+                  location.
+                </Text>
+              </View>
+            )}
+
+            <BottomSheetFlatList
+              // The published props omit onScroll; the scrollable still forwards it.
+              {...{
+                onScroll: onResultsScroll,
+                scrollEventThrottle: 16,
+              }}
+              data={listData}
+              renderItem={renderListItem}
+              keyExtractor={(item) => item.id}
+              style={styles.list}
+              contentContainerStyle={[styles.listContent, listBottom]}
+              ListEmptyComponent={
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyText}>
+                    {loading
+                      ? 'Searching...'
+                      : error
+                        ? `Error: ${error}`
+                        : !location
+                          ? deviceLocationPending(permission, !!userLocation)
+                            ? 'Finding your location…'
+                            : 'Location is not available. Search for a place.'
+                          : 'No listings found. Update the filters or update the search area.'}
                   </Text>
                 </View>
-              </View>
-
-              {/* Vehicle, Rate, Show Full in one row that scrolls sideways on narrow screens.
-                  Gesture-handler ScrollView so it cooperates with the sheet's pan gesture
-                  (the sheet only takes vertical drags: activeOffsetY / failOffsetX). */}
-              <GestureScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.filterScroll}
-                contentContainerStyle={styles.filterRow}
-                keyboardShouldPersistTaps="handled"
-                testID="filter-row"
-              >
-                <FilterDropdown
-                  label="Vehicle"
-                  showLabel={false}
-                  value={isVehicleType(filters.vehicleType) ? filters.vehicleType : null}
-                  options={VEHICLE_FILTER_OPTIONS}
-                  onChange={(vehicleType) => setFilters({ vehicleType })}
-                  testID="search-vehicle-filter"
-                />
-                <FilterDropdown
-                  label="Rate type"
-                  showLabel={false}
-                  value={isRateType(filters.rateType) ? filters.rateType : null}
-                  options={RATE_FILTER_OPTIONS}
-                  onChange={(rateType) => setFilters({ rateType })}
-                  testID="filter-rate-type"
-                />
-                <TouchableOpacity
-                  style={[styles.filterChip, filters.showFull && styles.filterChipActive]}
-                  onPress={() => setFilters({ showFull: !filters.showFull })}
-                  accessibilityState={{ selected: filters.showFull }}
-                  testID="filter-show-full"
-                >
-                  <Text style={styles.filterChipText}>Show Full</Text>
-                </TouchableOpacity>
-              </GestureScrollView>
-
-              <DistanceSlider
-                valueKm={filters.distanceKm}
-                maxKm={distanceMaxKm}
-                onChangeKm={(km) => {
-                  setFilters({ distanceKm: km });
-                }}
-                testID="filter-distance"
-              />
-            </View>
-          </View>
-
-          {/* Always mounted: collapsed, this sits below the visible part of the sheet. */}
-          <View style={styles.sortRow}>
-            <Text style={styles.sortLabel}>Sort by:</Text>
-            {SORT_OPTIONS.map((sort) => (
-              <TouchableOpacity
-                key={sort}
-                style={[styles.sortChip, sortBy === sort && styles.sortChipActive]}
-                onPress={() => setSortBy(sort)}
-                testID={`sort-${sort}`}
-              >
-                <Text style={[styles.sortChipText, sortBy === sort && styles.sortChipTextActive]}>
-                  {SORT_LABELS[sort]}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <View style={styles.distanceNote} testID="distance-note">
-            <Ionicons
-              name="information-circle-outline"
-              size={14}
-              color={theme.colors.text.secondary}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
+              }
             />
-            <Text style={styles.distanceNoteText}>
-              Distance and estimated travel time are from the search location, not your current
-              location.
-            </Text>
           </View>
+        </BottomSheet>
 
-          <BottomSheetFlatList
-            data={listData}
-            renderItem={renderListItem}
-            keyExtractor={(item) => item.id}
-            style={styles.list}
-            contentContainerStyle={[styles.listContent, listBottom]}
-            ListEmptyComponent={
-              <View style={styles.emptyState}>
-                <Text style={styles.emptyText}>
-                  {loading ? 'Searching...' : error ? `Error: ${error}` : 'No locations found'}
-                </Text>
-              </View>
-            }
-          />
-        </View>
-      </BottomSheet>
-
-      <Sidebar hasWorkspace={hasWorkspace} />
+        <Sidebar hasWorkspace={hasWorkspace} canReport={canReport} />
+      </View>
+      {/* Bottom of the screen, below the map and the results sheet (rj t196u). */}
+      <AdBanner onShownChange={onBannerShownChange} testID="search-ad" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
   },
   map: {
-    flex: 1,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
-  // Fixed at the centre of the map. The results sheet does not move it.
+  // Centre of the shortened map. The results sheet does not move it.
   centreCursor: {
     position: 'absolute',
     left: '50%',
-    top: '50%',
     width: CENTRE_CURSOR,
     height: CENTRE_CURSOR,
     marginLeft: -CENTRE_CURSOR / 2,
@@ -956,6 +1461,18 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: theme.spacing.md,
   },
+  moreDetails: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.xs,
+    marginBottom: theme.spacing.sm,
+  },
+  moreDetailsText: {
+    ...theme.typography.bodySmall,
+    fontWeight: '600',
+    color: theme.colors.text.secondary,
+  },
   sheetHeader: {
     paddingHorizontal: theme.spacing.lg,
     paddingBottom: theme.spacing.md,
@@ -976,6 +1493,21 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     marginRight: theme.spacing.sm,
   },
+  shareButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 6,
+    paddingHorizontal: theme.spacing.sm,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  shareText: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.primary,
+    fontWeight: '600',
+  },
   sheetSummary: {
     ...theme.typography.bodySmall,
     color: theme.colors.text.secondary,
@@ -986,6 +1518,13 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     // Bleed to the sheet edges so chips scroll under the side padding.
     marginHorizontal: -theme.spacing.lg,
+  },
+  filterSummary: {
+    ...theme.typography.bodySmall,
+    alignSelf: 'stretch',
+    color: theme.colors.text.secondary,
+    paddingTop: theme.spacing.xs,
+    paddingBottom: theme.spacing.sm,
   },
   filterRow: {
     flexDirection: 'row',
@@ -1001,6 +1540,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
+  filterChipIcon: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   filterChipActive: {
     backgroundColor: theme.colors.primary,
     borderColor: theme.colors.primary,
@@ -1081,6 +1621,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.sm,
     marginLeft: theme.spacing.sm,
   },
+  evBadge: { backgroundColor: EV_COLOR, flexDirection: 'row', alignItems: 'center', gap: 2 },
   badgeText: {
     ...theme.typography.caption,
     color: '#fff',
@@ -1126,10 +1667,6 @@ const styles = StyleSheet.create({
   },
   listNavText: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '600' },
   listItemNotRated: { color: theme.colors.text.tertiary, fontWeight: '400' },
-  listItemAddress: {
-    ...theme.typography.bodySmall,
-    color: theme.colors.text.tertiary,
-  },
   emptyState: {
     padding: theme.spacing.xxl,
     alignItems: 'center',
@@ -1137,5 +1674,6 @@ const styles = StyleSheet.create({
   emptyText: {
     ...theme.typography.body,
     color: theme.colors.text.secondary,
+    textAlign: 'center',
   },
 });

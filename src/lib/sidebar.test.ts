@@ -5,6 +5,8 @@ import {
   buildSidebarItems,
   EMPTY_COUNTS,
   formatCount,
+  listSpaceSignInPrompt,
+  listSpaceSignInRoute,
   needsAttention,
   parseSidebarCounts,
   type SidebarCounts,
@@ -42,11 +44,20 @@ test('badge: a trigger disabled in the database no longer lights it', () => {
   ]);
 });
 
-test('items: guest sees Sign in and Contact Us', () => {
+test('items: guest sees Sign in, List your parking space, and Contact Us', () => {
+  const items = buildSidebarItems(null, EMPTY_COUNTS);
   assert.deepEqual(
-    buildSidebarItems(null, EMPTY_COUNTS).map((i) => i.key),
-    ['sign_in', 'contact']
+    items.map((i) => i.key),
+    ['sign_in', 'list_space', 'contact']
   );
+  assert.equal(items.find((i) => i.key === 'list_space')?.label, 'List your parking space');
+  assert.equal(items.find((i) => i.key === 'list_space')?.route, undefined);
+  assert.equal(listSpaceSignInRoute(), '/auth?next=%2Foperator%2Fonboarding');
+  assert.equal(
+    listSpaceSignInPrompt('%2Foperator%2Fonboarding'),
+    'Sign in or create an account to list your parking space'
+  );
+  assert.equal(listSpaceSignInPrompt('/sessions'), null);
 });
 
 test('items: driver vs operator vs admin are role-appropriate', () => {
@@ -62,11 +73,16 @@ test('items: driver vs operator vs admin are role-appropriate', () => {
     'sign_out',
   ]);
   const op = buildSidebarItems({ isAdmin: false, hasWorkspace: true }, base).map((i) => i.key);
-  assert.ok(op.includes('listings') && !op.includes('list_space') && !op.includes('verify'));
+  assert.ok(
+    op.includes('listings') &&
+      !op.includes('list_space') &&
+      !op.includes('verify') &&
+      !op.includes('reports')
+  );
   const admin = buildSidebarItems({ isAdmin: true, hasWorkspace: true }, base);
   assert.deepEqual(
     admin.filter((i) => i.section === 'admin').map((i) => i.key),
-    ['verify', 'moderation', 'contact_admin', 'push_admin']
+    ['verify', 'moderation', 'contact_admin', 'push_admin', 'system_settings']
   );
   assert.equal(admin[admin.length - 1].key, 'sign_out');
 });
@@ -102,6 +118,16 @@ test('items: each shows its own count; red only for enabled triggers', () => {
   assert.equal(byKey.contact_admin.alert, false, 'informational');
   assert.equal(byKey.contact.countLabel, '');
   assert.equal(byKey.sign_out.countLabel, '');
+});
+
+test('items: Reports sits under My listings for an owner or manager', () => {
+  const owner = buildSidebarItems(
+    { isAdmin: false, hasWorkspace: true, canReport: true },
+    base
+  ).map((i) => i.key);
+  assert.equal(owner[owner.indexOf('listings') + 1], 'reports');
+  const staff = buildSidebarItems({ isAdmin: false, hasWorkspace: true }, base).map((i) => i.key);
+  assert.ok(!staff.includes('reports'));
 });
 
 test('items: unseen verify/reject outcomes show on My listings in red', () => {

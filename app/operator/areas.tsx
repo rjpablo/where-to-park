@@ -12,6 +12,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import {
@@ -28,13 +29,13 @@ export default function AreasScreen() {
   // Edge-to-edge: the content ends just above the navigation bar (one inset).
   const bottomInset = useBottomInset(theme.spacing.lg);
   const router = useRouter();
-  const sp = useLocalSearchParams<{ locationId?: string | string[]; saved?: string | string[] }>();
+  const sp = useLocalSearchParams<{ locationId?: string | string[] }>();
   const locationId = firstParam(sp.locationId);
-  const saved = firstParam(sp.saved);
   const [areas, setAreas] = React.useState<Area[]>([]);
   const [areaName, setAreaName] = React.useState('');
+  const [adding, setAdding] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [notice, setNotice] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [locationName, setLocationName] = React.useState('Listing');
   // Area waiting for the delete confirmation, and the delete in flight.
@@ -72,19 +73,34 @@ export default function AreasScreen() {
     }, [load])
   );
 
+  const openAdd = () => {
+    setAreaName('');
+    setError(null);
+    setAdding(true);
+  };
+
+  const closeAdd = () => {
+    if (saving) return;
+    setAdding(false);
+    setAreaName('');
+  };
+
   const addArea = async () => {
-    if (!areaName.trim()) return;
+    if (!areaName.trim() || saving) return;
+    setSaving(true);
     const { data, error: rpcError } = await supabase.rpc('upsert_area', {
       p_location_id: locationId,
       p_name: areaName.trim(),
     });
+    setSaving(false);
     if (rpcError || data?.error) {
       setError(rpcError?.message || areaErrorMessage(data?.error));
       return;
     }
     setError(null);
     setAreaName('');
-    setNotice(`Area saved`);
+    setAdding(false);
+    showToast('Area saved', 'success');
     await load();
     // Straight to its settings (total spots, vehicle types, monitoring).
     if (data?.area_id) {
@@ -117,13 +133,11 @@ export default function AreasScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="areas-ready">
-      <Text style={styles.subtitle}>{locationName}</Text>
+      <View style={styles.head}>
+        <Text style={styles.subtitle}>{locationName}</Text>
+        <Button title="+ New area" onPress={openAdd} testID="area-add-open" />
+      </View>
 
-      {saved ? (
-        <Text style={styles.notice} testID="areas-saved">
-          Saved {saved}
-        </Text>
-      ) : null}
       {areas.map((area) => (
         <View key={area.id} style={styles.row} testID={`area-row-${area.name}`}>
           <View style={styles.rowMain}>
@@ -160,25 +174,55 @@ export default function AreasScreen() {
           )}
         </View>
       ))}
-      <TextInput
-        style={styles.input}
-        value={areaName}
-        onChangeText={setAreaName}
-        placeholder="New area name"
-        testID="area-name"
-      />
-      <Button title="Add area" onPress={addArea} testID="area-add" />
-
-      {error ? (
+      {error && !adding ? (
         <Text style={styles.error} testID="areas-error">
           {error}
         </Text>
       ) : null}
-      {notice ? (
-        <Text style={styles.notice} testID="areas-notice">
-          {notice}
-        </Text>
-      ) : null}
+
+      <Modal visible={adding} transparent animationType="slide" onRequestClose={closeAdd}>
+        <View style={styles.sheetBackdrop}>
+          <TouchableOpacity
+            style={styles.backdropTap}
+            onPress={closeAdd}
+            accessibilityLabel="Close add area"
+          />
+          <View style={[styles.sheet, bottomInset]} testID="area-add-sheet">
+            <View style={styles.sheetTitleRow}>
+              <Text style={styles.sheetHeading}>Add area</Text>
+              <TouchableOpacity
+                onPress={closeAdd}
+                disabled={saving}
+                accessibilityRole="button"
+                testID="area-add-close"
+              >
+                <Text style={styles.close}>Close</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <TextInput
+                style={styles.input}
+                value={areaName}
+                onChangeText={setAreaName}
+                placeholder="New area name"
+                testID="area-name"
+              />
+              {error ? (
+                <Text style={styles.error} testID="areas-error">
+                  {error}
+                </Text>
+              ) : null}
+              <Button
+                title="Add area"
+                onPress={addArea}
+                loading={saving}
+                disabled={!areaName.trim()}
+                testID="area-add"
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={!!pendingDelete}
@@ -189,7 +233,10 @@ export default function AreasScreen() {
         <View style={styles.backdrop}>
           <View style={styles.dialog} testID="area-delete-dialog">
             <Text style={styles.dialogTitle}>Delete '{pendingDelete?.name}'?</Text>
-            <Text style={styles.dialogBody}>This removes the area from {locationName}.</Text>
+            <Text style={styles.dialogBody}>
+              This removes the area and its rates from {locationName}. Past sessions keep their
+              history. You can reuse the name for a new area.
+            </Text>
             <Button
               title="Delete"
               variant="danger"
@@ -220,10 +267,17 @@ const styles = StyleSheet.create({
     paddingTop: theme.spacing.lg,
   },
   centered: { justifyContent: 'center', alignItems: 'center' },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
+  },
   subtitle: {
     ...theme.typography.body,
     color: theme.colors.text.secondary,
-    marginBottom: theme.spacing.lg,
+    flex: 1,
   },
   input: {
     borderWidth: 1,
@@ -249,7 +303,6 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   error: { ...theme.typography.body, color: theme.colors.danger, marginTop: theme.spacing.md },
-  notice: { ...theme.typography.body, color: theme.colors.success, marginTop: theme.spacing.md },
   // Same dialog look as the listing delete (operator/hub).
   backdrop: {
     flex: 1,
@@ -274,4 +327,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.lg,
   },
   cancelText: { ...theme.typography.body, fontWeight: '600', color: theme.colors.text.secondary },
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  backdropTap: { flex: 1 },
+  sheet: {
+    maxHeight: '85%',
+    padding: theme.spacing.md,
+    backgroundColor: theme.colors.background,
+    borderTopLeftRadius: theme.borderRadius.lg,
+    borderTopRightRadius: theme.borderRadius.lg,
+  },
+  sheetTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  sheetHeading: { ...theme.typography.h3, flex: 1 },
+  close: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
 });
