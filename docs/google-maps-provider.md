@@ -51,7 +51,7 @@ The setting is only a request. The app still draws MapLibre when:
 
 - the build has no Google Maps key (`EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` empty);
 - **Android:** the build has no `react-native-maps` native code, i.e. any APK / dev client built before
-  PAD-17 (checked with `UIManager.hasViewManagerConfig('AIRGoogleMap')`);
+  PAD-17 (checked with `UIManager.hasViewManagerConfig('AIRMap')`, react-native-maps' Android view manager);
 - **web:** the Maps JavaScript API fails to load, or Google rejects the key (`gm_authFailure`);
 - the Google map throws while drawing (error boundary; MapLibre for the rest of the session).
 
