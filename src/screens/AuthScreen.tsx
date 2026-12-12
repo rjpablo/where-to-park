@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TextInput, Image, Pressable } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../components/Button';
+import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { useAuthStore } from '../stores/authStore';
 import { isLocalSupabaseUrl } from '../lib/env';
 import { PHONE_SIGN_IN_ENABLED } from '../lib/authConfig';
@@ -328,13 +329,7 @@ export function AuthScreen() {
             </Text>
           ) : null}
           <Text style={styles.or}>or</Text>
-          <Button
-            title="Continue with Google"
-            variant="outline"
-            onPress={google}
-            loading={googleBusy}
-            testID="auth-google"
-          />
+          <GoogleAuthButton onPress={google} loading={googleBusy} />
         </View>
       )}
 
