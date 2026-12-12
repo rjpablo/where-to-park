@@ -311,6 +311,9 @@ Unit: `src/lib/listingPhotos.test.ts`
 **MANAGE-15.** On List Your Space, tap Next with the name empty, then on the rate step with a rate missing, then submit with a reservation note that is too long. On Edit listing, save with the name empty. **Expect:** the form stays on the step that has the problem, the field is outlined, and the cursor is in that field. The review step jumps back to the field. Editing the field clears the outline.
 Unit: `src/lib/listingForm.test.ts`, `src/lib/rates.test.ts`
 
+**MANAGE-16.** On List Your Space and on Edit listing, press the header back button or the system back button, then press it again from a later step. **Expect:** a dialog asks "Leave this form?" and says what was entered will not be saved. Stay keeps the form. Leave closes it. The step Back button moves to the previous step without asking. After a successful submit, the form closes without asking.
+Unit: `src/lib/listingLeave.test.ts`
+
 ## Chat and notifications
 
 **CHAT-01.** Open Messages as a driver, then as staff. **Expect:** the driver sees their own conversations. Staff also see driver threads on their listings. A row shows the latest message and an unread mark. Opening a row opens that thread. A `driverId` on the chat route opens that driver's thread.

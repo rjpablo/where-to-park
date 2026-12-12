@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TextInput, ScrollView, Image, Switch } from 're
 import { useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { FacilityPhotoField } from '../../src/components/FacilityPhotoField';
+import { ListingLeaveDialog } from '../../src/components/ListingLeaveDialog';
 import { EvChargersSwitch } from '../../src/components/EvChargersSwitch';
 import { MapPinPicker } from '../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../src/lib/geocoding';
@@ -29,6 +30,7 @@ import {
 } from '../../src/lib/rates';
 import type { Coordinate } from '../../src/components/map/types';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
+import { useConfirmLeave } from '../../src/hooks/useConfirmLeave';
 import { useInvalidFields } from '../../src/hooks/useInvalidFields';
 import {
   listingIssues,
@@ -79,6 +81,7 @@ export default function OnboardingScreen() {
   const defaultRateIdRef = React.useRef<string | null>(null);
   const [photoError, setPhotoError] = React.useState<string | null>(null);
   const fields = useInvalidFields();
+  const leave = useConfirmLeave();
 
   const rateInput = {
     rateType,
@@ -143,6 +146,7 @@ export default function OnboardingScreen() {
   const openListing = (locationId: string) => {
     // Open the listing menu (rj PAD-5), replacing the form in history so Back
     // cannot return to a submitted form.
+    leave.allow();
     router.replace(listingMenuRoute(locationId));
   };
 
@@ -184,6 +188,7 @@ export default function OnboardingScreen() {
         });
         if (rpcError) throw rpcError;
         if (data?.error === 'email_not_verified' || data?.error === 'email_required') {
+          leave.allow();
           router.replace('/verify-email' as never);
           return;
         }
@@ -262,6 +267,7 @@ export default function OnboardingScreen() {
       const status = await listingEmailStatus();
       if (cancelled) return;
       if (status.error || !status.verified) {
+        leave.allow();
         router.replace('/verify-email' as never);
         return;
       }
@@ -270,525 +276,531 @@ export default function OnboardingScreen() {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [leave, router]);
 
   if (!emailReady) {
     return (
       <View style={[styles.container, styles.centered]} testID="onboarding-email-check">
         <Text>Loading...</Text>
+        <ListingLeaveDialog visible={leave.visible} onStay={leave.stay} onLeave={leave.leave} />
       </View>
     );
   }
 
   return (
-    <ScrollView
-      ref={fields.scrollRef}
-      style={styles.container}
-      contentContainerStyle={bottomInset}
-      // Off while a finger is on the map pin picker, so the map pans / zooms (not the page).
-      scrollEnabled={pageScroll}
-      // Taps on place-search suggestions work with the keyboard open.
-      keyboardShouldPersistTaps="handled"
-      testID="onboarding-ready"
-    >
-      <View ref={fields.contentRef} collapsable={false}>
-        <View style={styles.progress}>
-          {[1, 2, 3, 4, 5].map((i) => (
-            <View key={i} style={[styles.progressDot, i <= step && styles.progressDotActive]} />
-          ))}
-        </View>
+    <>
+      <ScrollView
+        ref={fields.scrollRef}
+        style={styles.container}
+        contentContainerStyle={bottomInset}
+        // Off while a finger is on the map pin picker, so the map pans / zooms (not the page).
+        scrollEnabled={pageScroll}
+        // Taps on place-search suggestions work with the keyboard open.
+        keyboardShouldPersistTaps="handled"
+        testID="onboarding-ready"
+      >
+        <View ref={fields.contentRef} collapsable={false}>
+          <View style={styles.progress}>
+            {[1, 2, 3, 4, 5].map((i) => (
+              <View key={i} style={[styles.progressDot, i <= step && styles.progressDotActive]} />
+            ))}
+          </View>
 
-        <Text style={styles.stepTitle} testID="onboarding-step">
-          Step {step} of 5
-        </Text>
+          <Text style={styles.stepTitle} testID="onboarding-step">
+            Step {step} of 5
+          </Text>
 
-        {step === 1 && (
-          <View style={styles.stepContent} testID="onboarding-step-1">
-            <Text style={styles.stepHeading}>Basic Information</Text>
+          {step === 1 && (
+            <View style={styles.stepContent} testID="onboarding-step-1">
+              <Text style={styles.stepHeading}>Basic Information</Text>
 
-            <View ref={fields.bindBox('name')} collapsable={false}>
-              <Text style={styles.label}>Listing name *</Text>
-              <TextInput
-                ref={fields.bindInput('name')}
-                style={fields.inputStyle('name', styles.input)}
-                value={locationName}
-                onChangeText={(value) => {
-                  setLocationName(value);
-                  fields.clear('name');
-                }}
-                placeholder="e.g., SM City Baguio Parking"
-                testID="onboarding-name"
-              />
-            </View>
-
-            <Text style={styles.label}>Listing type</Text>
-            <View style={styles.row}>
-              {(['commercial', 'residential'] as ListingType[]).map((type) => (
-                <Button
-                  key={type}
-                  title={type === 'commercial' ? 'Commercial' : 'Residential'}
-                  variant={listingType === type ? 'primary' : 'outline'}
-                  size="small"
-                  onPress={() => setListingType(type)}
+              <View ref={fields.bindBox('name')} collapsable={false}>
+                <Text style={styles.label}>Listing name *</Text>
+                <TextInput
+                  ref={fields.bindInput('name')}
+                  style={fields.inputStyle('name', styles.input)}
+                  value={locationName}
+                  onChangeText={(value) => {
+                    setLocationName(value);
+                    fields.clear('name');
+                  }}
+                  placeholder="e.g., SM City Baguio Parking"
+                  testID="onboarding-name"
                 />
-              ))}
-            </View>
-
-            <EvChargersSwitch
-              value={hasEvChargers}
-              onChange={setHasEvChargers}
-              testID="onboarding-ev"
-            />
-          </View>
-        )}
-
-        {step === 2 && (
-          <View style={styles.stepContent} testID="onboarding-step-2">
-            <Text style={styles.stepHeading}>Drop a pin</Text>
-            <Text style={styles.help}>Tap the map to set the exact entrance.</Text>
-            <MapPinPicker
-              initialCoordinate={pin}
-              onCoordinateSelect={setPin}
-              onMapGestureChange={(active) => setPageScroll(!active)}
-              address={address}
-              onAddressChange={setAddress}
-              addressDerived={addressDerived}
-              onAddressDerivedChange={setAddressDerived}
-              addressTestID="onboarding-address"
-            />
-          </View>
-        )}
-
-        {step === 3 && (
-          <View style={styles.stepContent} testID="onboarding-step-3">
-            <Text style={styles.stepHeading}>{freeParking ? 'Capacity' : 'Capacity and rate'}</Text>
-
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.switchLabel}>Free parking</Text>
-                <Text style={styles.switchHint}>
-                  Drivers are not charged. A rate is not required.
-                </Text>
               </View>
-              <Switch
-                value={freeParking}
-                onValueChange={(on) => {
-                  setFreeParking(on);
-                  if (!on) setTrackCapacity(false);
-                }}
-                accessibilityLabel="Free parking"
-                testID="onboarding-free"
-              />
-            </View>
 
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.switchLabel}>Track capacity</Text>
-                <Text style={styles.switchHint}>
-                  {trackCapacity
-                    ? 'Drivers see how many spots are free.'
-                    : 'Spots are not counted. The number is kept.'}
-                </Text>
-              </View>
-              <Switch
-                value={trackCapacity}
-                onValueChange={setTrackCapacity}
-                accessibilityLabel="Track capacity"
-                testID="onboarding-track"
-              />
-            </View>
-
-            {trackCapacity ? (
-              <>
-                <View ref={fields.bindBox('capacity')} collapsable={false}>
-                  <Text style={styles.label}>Total Capacity *</Text>
-                  <TextInput
-                    ref={fields.bindInput('capacity')}
-                    style={fields.inputStyle('capacity', styles.input)}
-                    value={capacity}
-                    onChangeText={(value) => {
-                      setCapacity(value);
-                      fields.clear('capacity');
-                    }}
-                    placeholder="10"
-                    keyboardType="number-pad"
-                    testID="onboarding-capacity"
+              <Text style={styles.label}>Listing type</Text>
+              <View style={styles.row}>
+                {(['commercial', 'residential'] as ListingType[]).map((type) => (
+                  <Button
+                    key={type}
+                    title={type === 'commercial' ? 'Commercial' : 'Residential'}
+                    variant={listingType === type ? 'primary' : 'outline'}
+                    size="small"
+                    onPress={() => setListingType(type)}
                   />
-                </View>
-              </>
-            ) : null}
+                ))}
+              </View>
 
-            {freeParking ? null : (
-              <>
-                <Text style={styles.label}>Default rate type *</Text>
-                <View style={styles.chips}>
-                  {RATE_TYPES.map((type) => (
-                    <Button
-                      key={type}
-                      title={RATE_TYPE_LABELS[type]}
-                      variant={rateType === type ? 'primary' : 'outline'}
-                      size="small"
-                      onPress={() => setRateType(type)}
-                      testID={`onboarding-rate-type-${type}`}
-                    />
-                  ))}
-                </View>
+              <EvChargersSwitch
+                value={hasEvChargers}
+                onChange={setHasEvChargers}
+                testID="onboarding-ev"
+              />
+            </View>
+          )}
 
-                {rateType === 'hourly' && (
-                  <>
-                    <View ref={fields.bindBox('hourly')} collapsable={false}>
-                      <Text style={styles.label}>Hourly Rate (₱) *</Text>
-                      <TextInput
-                        ref={fields.bindInput('hourly')}
-                        style={fields.inputStyle('hourly', styles.input)}
-                        value={rate}
-                        onChangeText={(value) => {
-                          setRate(value);
-                          fields.clear('hourly');
-                        }}
-                        placeholder="50.00"
-                        keyboardType="decimal-pad"
-                        testID="onboarding-rate"
-                      />
-                    </View>
-                  </>
-                )}
-                {rateType === 'daily' && (
-                  <>
-                    <View ref={fields.bindBox('daily')} collapsable={false}>
-                      <Text style={styles.label}>Daily Rate (₱) *</Text>
-                      <TextInput
-                        ref={fields.bindInput('daily')}
-                        style={fields.inputStyle('daily', styles.input)}
-                        value={dailyRate}
-                        onChangeText={(value) => {
-                          setDailyRate(value);
-                          fields.clear('daily');
-                        }}
-                        placeholder="300.00"
-                        keyboardType="decimal-pad"
-                        testID="onboarding-rate-daily"
-                      />
-                    </View>
-                  </>
-                )}
-                {rateType === 'monthly' && (
-                  <>
-                    <View ref={fields.bindBox('monthly')} collapsable={false}>
-                      <Text style={styles.label}>Monthly Rate (₱) *</Text>
-                      <TextInput
-                        ref={fields.bindInput('monthly')}
-                        style={fields.inputStyle('monthly', styles.input)}
-                        value={monthlyRate}
-                        onChangeText={(value) => {
-                          setMonthlyRate(value);
-                          fields.clear('monthly');
-                        }}
-                        placeholder="3500.00"
-                        keyboardType="decimal-pad"
-                        testID="onboarding-rate-monthly"
-                      />
-                    </View>
-                  </>
-                )}
-                {rateType === 'flat_then_hourly' && (
-                  <>
-                    <View ref={fields.bindBox('firstHours')} collapsable={false}>
-                      <Text style={styles.label}>First N hours *</Text>
-                      <TextInput
-                        ref={fields.bindInput('firstHours')}
-                        style={fields.inputStyle('firstHours', styles.input)}
-                        value={firstHours}
-                        onChangeText={(value) => {
-                          setFirstHours(value);
-                          fields.clear('firstHours');
-                        }}
-                        placeholder="3"
-                        keyboardType="numeric"
-                        testID="onboarding-rate-first-hours"
-                      />
-                    </View>
-                    <View ref={fields.bindBox('firstAmount')} collapsable={false}>
-                      <Text style={styles.label}>Flat amount for the first N hours (₱) *</Text>
-                      <TextInput
-                        ref={fields.bindInput('firstAmount')}
-                        style={fields.inputStyle('firstAmount', styles.input)}
-                        value={firstAmount}
-                        onChangeText={(value) => {
-                          setFirstAmount(value);
-                          fields.clear('firstAmount');
-                        }}
-                        placeholder="100.00"
-                        keyboardType="decimal-pad"
-                        testID="onboarding-rate-first-amount"
-                      />
-                    </View>
-                    <View ref={fields.bindBox('succeeding')} collapsable={false}>
-                      <Text style={styles.label}>Succeeding hourly rate (₱) *</Text>
-                      <TextInput
-                        ref={fields.bindInput('succeeding')}
-                        style={fields.inputStyle('succeeding', styles.input)}
-                        value={succeedingRate}
-                        onChangeText={(value) => {
-                          setSucceedingRate(value);
-                          fields.clear('succeeding');
-                        }}
-                        placeholder="30.00"
-                        keyboardType="decimal-pad"
-                        testID="onboarding-rate-succeeding"
-                      />
-                    </View>
-                  </>
-                )}
+          {step === 2 && (
+            <View style={styles.stepContent} testID="onboarding-step-2">
+              <Text style={styles.stepHeading}>Drop a pin</Text>
+              <Text style={styles.help}>Tap the map to set the exact entrance.</Text>
+              <MapPinPicker
+                initialCoordinate={pin}
+                onCoordinateSelect={setPin}
+                onMapGestureChange={(active) => setPageScroll(!active)}
+                address={address}
+                onAddressChange={setAddress}
+                addressDerived={addressDerived}
+                onAddressDerivedChange={setAddressDerived}
+                addressTestID="onboarding-address"
+              />
+            </View>
+          )}
 
-                <View style={styles.info}>
-                  <Text style={styles.infoText}>
-                    ✓ Default rate type: {RATE_TYPE_LABELS[rateType]}
+          {step === 3 && (
+            <View style={styles.stepContent} testID="onboarding-step-3">
+              <Text style={styles.stepHeading}>
+                {freeParking ? 'Capacity' : 'Capacity and rate'}
+              </Text>
+
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.switchLabel}>Free parking</Text>
+                  <Text style={styles.switchHint}>
+                    Drivers are not charged. A rate is not required.
                   </Text>
-                  <Text style={styles.infoText}>✓ You can add more rates later under Rates</Text>
-                  {rateType === 'hourly' || rateType === 'flat_then_hourly' ? (
-                    <Text style={styles.infoText}>✓ Billing is per started hour</Text>
-                  ) : null}
                 </View>
-              </>
-            )}
-          </View>
-        )}
-
-        {step === 4 && (
-          <View style={styles.stepContent} testID="onboarding-step-4">
-            <Text style={styles.stepHeading}>Rules and photos</Text>
-
-            <Text style={styles.label}>House rules (optional)</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              value={rules}
-              onChangeText={setRules}
-              placeholder="Hours, height limit, overnight policy…"
-              multiline
-              numberOfLines={4}
-              testID="onboarding-rules"
-            />
-
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.switchLabel}>Allow reservation requests</Text>
-                <Text style={styles.switchHint}>
-                  Drivers can ask for a future stay. You approve or reject each request.
-                </Text>
+                <Switch
+                  value={freeParking}
+                  onValueChange={(on) => {
+                    setFreeParking(on);
+                    if (!on) setTrackCapacity(false);
+                  }}
+                  accessibilityLabel="Free parking"
+                  testID="onboarding-free"
+                />
               </View>
-              <Switch
-                value={allowReservations}
-                onValueChange={setAllowReservations}
-                accessibilityLabel="Allow reservation requests"
-                testID="onboarding-reservations"
-              />
-            </View>
-            {allowReservations ? (
-              <View>
-                <Text style={styles.label}>Note for drivers</Text>
-                <Text style={styles.switchHint}>
-                  Shown after a driver sends a request, and added to the chat. For example, how to
-                  pay the reservation fee.
-                </Text>
-                <View ref={fields.bindBox('reservationNote')} collapsable={false}>
-                  <TextInput
-                    ref={fields.bindInput('reservationNote')}
-                    style={fields.inputStyle('reservationNote', styles.input, styles.textArea)}
-                    value={reservationNote}
-                    onChangeText={(value) => {
-                      setReservationNote(value);
-                      fields.clear('reservationNote');
-                    }}
-                    placeholder="Pay the reservation fee by GCash to…"
-                    multiline
-                    testID="onboarding-reservation-note"
-                  />
+
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.switchLabel}>Track capacity</Text>
+                  <Text style={styles.switchHint}>
+                    {trackCapacity
+                      ? 'Drivers see how many spots are free.'
+                      : 'Spots are not counted. The number is kept.'}
+                  </Text>
                 </View>
+                <Switch
+                  value={trackCapacity}
+                  onValueChange={setTrackCapacity}
+                  accessibilityLabel="Track capacity"
+                  testID="onboarding-track"
+                />
               </View>
-            ) : null}
 
-            <Text style={styles.label}>Photos (optional)</Text>
-            <FacilityPhotoField photos={photos} onChange={setPhotos} testID="onboarding-photo" />
-
-            {freeParking ? null : (
-              <View style={styles.info}>
-                <Text style={styles.infoTitle}>Cash only (Phase 1)</Text>
-                <Text style={styles.infoText}>✓ Accept cash at the location</Text>
-                <Text style={styles.infoText}>✓ GCash/Maya come later — no commissions</Text>
-              </View>
-            )}
-          </View>
-        )}
-
-        {step === 5 && (
-          <View style={styles.stepContent} testID="onboarding-step-5">
-            <Text style={styles.stepHeading}>Review & Submit</Text>
-
-            <View style={styles.reviewItem}>
-              <Text style={styles.reviewLabel}>Listing</Text>
-              <Text style={styles.reviewValue}>{locationName}</Text>
-            </View>
-            <View style={styles.reviewItem}>
-              <Text style={styles.reviewLabel}>Address</Text>
-              <Text style={styles.reviewValue} testID="onboarding-review-address">
-                {address.trim() || 'From the pin'}
-              </Text>
-            </View>
-            <View style={styles.reviewItem}>
-              <Text style={styles.reviewLabel}>Type</Text>
-              <Text style={styles.reviewValue}>{listingType}</Text>
-            </View>
-            <View style={styles.reviewItem}>
-              <Text style={styles.reviewLabel}>Pin</Text>
-              <Text style={styles.reviewValue}>
-                {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}
-              </Text>
-            </View>
-            <View style={styles.reviewItem}>
-              <Text style={styles.reviewLabel}>Capacity</Text>
-              <Text style={styles.reviewValue} testID="onboarding-review-capacity">
-                {trackCapacity
-                  ? `${capacity.trim()} spaces`
-                  : `${capacity.trim()} spaces, not counted`}
-              </Text>
-            </View>
-            <View style={styles.reviewItem}>
-              <Text style={styles.reviewLabel}>Price</Text>
-              <Text style={styles.reviewValue} testID="onboarding-review-price">
-                {freeParking ? 'Free' : describeDefaultRate(rateInput)}
-              </Text>
-            </View>
-            <View style={styles.reviewItem}>
-              <Text style={styles.reviewLabel}>EV Charging</Text>
-              <Text style={styles.reviewValue} testID="onboarding-review-ev">
-                {hasEvChargers ? 'Yes' : 'No'}
-              </Text>
-            </View>
-            <View style={styles.reviewItem}>
-              <Text style={styles.reviewLabel}>Rules</Text>
-              <Text style={styles.reviewValue}>{rules.trim() || 'None'}</Text>
-            </View>
-            <View style={styles.reviewItem}>
-              <Text style={styles.reviewLabel}>Reservations</Text>
-              <Text style={styles.reviewValue} testID="onboarding-review-reservations">
-                {allowReservations ? 'Requests allowed' : 'Requests off'}
-              </Text>
-            </View>
-            {allowReservations && reservationNote.trim() ? (
-              <View style={styles.reviewItem}>
-                <Text style={styles.reviewLabel}>Note for drivers</Text>
-                <Text style={styles.reviewValue} testID="onboarding-review-reservation-note">
-                  {reservationNote.trim()}
-                </Text>
-              </View>
-            ) : null}
-            <View style={styles.reviewItem}>
-              <Text style={styles.reviewLabel}>Photos</Text>
-              {photos.length ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  {photos.map((item, index) => (
-                    <Image
-                      key={item.key}
-                      source={{ uri: item.uri }}
-                      style={styles.reviewThumb}
-                      testID={
-                        index === 0
-                          ? 'onboarding-photo-preview'
-                          : `onboarding-photo-preview-${index}`
-                      }
+              {trackCapacity ? (
+                <>
+                  <View ref={fields.bindBox('capacity')} collapsable={false}>
+                    <Text style={styles.label}>Total Capacity *</Text>
+                    <TextInput
+                      ref={fields.bindInput('capacity')}
+                      style={fields.inputStyle('capacity', styles.input)}
+                      value={capacity}
+                      onChangeText={(value) => {
+                        setCapacity(value);
+                        fields.clear('capacity');
+                      }}
+                      placeholder="10"
+                      keyboardType="number-pad"
+                      testID="onboarding-capacity"
                     />
-                  ))}
-                </ScrollView>
-              ) : (
-                <Text style={styles.reviewValue}>None</Text>
+                  </View>
+                </>
+              ) : null}
+
+              {freeParking ? null : (
+                <>
+                  <Text style={styles.label}>Default rate type *</Text>
+                  <View style={styles.chips}>
+                    {RATE_TYPES.map((type) => (
+                      <Button
+                        key={type}
+                        title={RATE_TYPE_LABELS[type]}
+                        variant={rateType === type ? 'primary' : 'outline'}
+                        size="small"
+                        onPress={() => setRateType(type)}
+                        testID={`onboarding-rate-type-${type}`}
+                      />
+                    ))}
+                  </View>
+
+                  {rateType === 'hourly' && (
+                    <>
+                      <View ref={fields.bindBox('hourly')} collapsable={false}>
+                        <Text style={styles.label}>Hourly Rate (₱) *</Text>
+                        <TextInput
+                          ref={fields.bindInput('hourly')}
+                          style={fields.inputStyle('hourly', styles.input)}
+                          value={rate}
+                          onChangeText={(value) => {
+                            setRate(value);
+                            fields.clear('hourly');
+                          }}
+                          placeholder="50.00"
+                          keyboardType="decimal-pad"
+                          testID="onboarding-rate"
+                        />
+                      </View>
+                    </>
+                  )}
+                  {rateType === 'daily' && (
+                    <>
+                      <View ref={fields.bindBox('daily')} collapsable={false}>
+                        <Text style={styles.label}>Daily Rate (₱) *</Text>
+                        <TextInput
+                          ref={fields.bindInput('daily')}
+                          style={fields.inputStyle('daily', styles.input)}
+                          value={dailyRate}
+                          onChangeText={(value) => {
+                            setDailyRate(value);
+                            fields.clear('daily');
+                          }}
+                          placeholder="300.00"
+                          keyboardType="decimal-pad"
+                          testID="onboarding-rate-daily"
+                        />
+                      </View>
+                    </>
+                  )}
+                  {rateType === 'monthly' && (
+                    <>
+                      <View ref={fields.bindBox('monthly')} collapsable={false}>
+                        <Text style={styles.label}>Monthly Rate (₱) *</Text>
+                        <TextInput
+                          ref={fields.bindInput('monthly')}
+                          style={fields.inputStyle('monthly', styles.input)}
+                          value={monthlyRate}
+                          onChangeText={(value) => {
+                            setMonthlyRate(value);
+                            fields.clear('monthly');
+                          }}
+                          placeholder="3500.00"
+                          keyboardType="decimal-pad"
+                          testID="onboarding-rate-monthly"
+                        />
+                      </View>
+                    </>
+                  )}
+                  {rateType === 'flat_then_hourly' && (
+                    <>
+                      <View ref={fields.bindBox('firstHours')} collapsable={false}>
+                        <Text style={styles.label}>First N hours *</Text>
+                        <TextInput
+                          ref={fields.bindInput('firstHours')}
+                          style={fields.inputStyle('firstHours', styles.input)}
+                          value={firstHours}
+                          onChangeText={(value) => {
+                            setFirstHours(value);
+                            fields.clear('firstHours');
+                          }}
+                          placeholder="3"
+                          keyboardType="numeric"
+                          testID="onboarding-rate-first-hours"
+                        />
+                      </View>
+                      <View ref={fields.bindBox('firstAmount')} collapsable={false}>
+                        <Text style={styles.label}>Flat amount for the first N hours (₱) *</Text>
+                        <TextInput
+                          ref={fields.bindInput('firstAmount')}
+                          style={fields.inputStyle('firstAmount', styles.input)}
+                          value={firstAmount}
+                          onChangeText={(value) => {
+                            setFirstAmount(value);
+                            fields.clear('firstAmount');
+                          }}
+                          placeholder="100.00"
+                          keyboardType="decimal-pad"
+                          testID="onboarding-rate-first-amount"
+                        />
+                      </View>
+                      <View ref={fields.bindBox('succeeding')} collapsable={false}>
+                        <Text style={styles.label}>Succeeding hourly rate (₱) *</Text>
+                        <TextInput
+                          ref={fields.bindInput('succeeding')}
+                          style={fields.inputStyle('succeeding', styles.input)}
+                          value={succeedingRate}
+                          onChangeText={(value) => {
+                            setSucceedingRate(value);
+                            fields.clear('succeeding');
+                          }}
+                          placeholder="30.00"
+                          keyboardType="decimal-pad"
+                          testID="onboarding-rate-succeeding"
+                        />
+                      </View>
+                    </>
+                  )}
+
+                  <View style={styles.info}>
+                    <Text style={styles.infoText}>
+                      ✓ Default rate type: {RATE_TYPE_LABELS[rateType]}
+                    </Text>
+                    <Text style={styles.infoText}>✓ You can add more rates later under Rates</Text>
+                    {rateType === 'hourly' || rateType === 'flat_then_hourly' ? (
+                      <Text style={styles.infoText}>✓ Billing is per started hour</Text>
+                    ) : null}
+                  </View>
+                </>
               )}
             </View>
-            {freeParking ? null : (
-              <View style={styles.reviewItem}>
-                <Text style={styles.reviewLabel}>Payment</Text>
-                <Text style={styles.reviewValue}>Cash only</Text>
+          )}
+
+          {step === 4 && (
+            <View style={styles.stepContent} testID="onboarding-step-4">
+              <Text style={styles.stepHeading}>Rules and photos</Text>
+
+              <Text style={styles.label}>House rules (optional)</Text>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                value={rules}
+                onChangeText={setRules}
+                placeholder="Hours, height limit, overnight policy…"
+                multiline
+                numberOfLines={4}
+                testID="onboarding-rules"
+              />
+
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.switchLabel}>Allow reservation requests</Text>
+                  <Text style={styles.switchHint}>
+                    Drivers can ask for a future stay. You approve or reject each request.
+                  </Text>
+                </View>
+                <Switch
+                  value={allowReservations}
+                  onValueChange={setAllowReservations}
+                  accessibilityLabel="Allow reservation requests"
+                  testID="onboarding-reservations"
+                />
               </View>
-            )}
+              {allowReservations ? (
+                <View>
+                  <Text style={styles.label}>Note for drivers</Text>
+                  <Text style={styles.switchHint}>
+                    Shown after a driver sends a request, and added to the chat. For example, how to
+                    pay the reservation fee.
+                  </Text>
+                  <View ref={fields.bindBox('reservationNote')} collapsable={false}>
+                    <TextInput
+                      ref={fields.bindInput('reservationNote')}
+                      style={fields.inputStyle('reservationNote', styles.input, styles.textArea)}
+                      value={reservationNote}
+                      onChangeText={(value) => {
+                        setReservationNote(value);
+                        fields.clear('reservationNote');
+                      }}
+                      placeholder="Pay the reservation fee by GCash to…"
+                      multiline
+                      testID="onboarding-reservation-note"
+                    />
+                  </View>
+                </View>
+              ) : null}
 
-            <View style={styles.info}>
-              <Text style={styles.infoText}>
-                Your listing stays hidden until an admin publishes it. It can go live before it is
-                verified.
-              </Text>
+              <Text style={styles.label}>Photos (optional)</Text>
+              <FacilityPhotoField photos={photos} onChange={setPhotos} testID="onboarding-photo" />
+
+              {freeParking ? null : (
+                <View style={styles.info}>
+                  <Text style={styles.infoTitle}>Cash only (Phase 1)</Text>
+                  <Text style={styles.infoText}>✓ Accept cash at the location</Text>
+                  <Text style={styles.infoText}>✓ GCash/Maya come later — no commissions</Text>
+                </View>
+              )}
             </View>
-          </View>
-        )}
-
-        {error ? (
-          <Text style={styles.error} testID="onboarding-error">
-            {error}
-          </Text>
-        ) : null}
-        {photoError && createdLocationId ? (
-          <View style={styles.photoRetry} testID="onboarding-photo-failed">
-            <Text style={styles.error}>{photoError}</Text>
-            <Button
-              title="Retry photo"
-              variant="outline"
-              onPress={handleFinish}
-              loading={submitting}
-              testID="onboarding-photo-retry"
-            />
-            <Button
-              title="Continue without photo"
-              variant="outline"
-              onPress={() => openListing(createdLocationId)}
-              disabled={submitting}
-              testID="onboarding-skip-photo"
-            />
-          </View>
-        ) : null}
-
-        <View style={styles.navigation}>
-          {step > 1 && !createdLocationId && (
-            <Button title="Back" variant="outline" onPress={handleBack} disabled={submitting} />
           )}
-          {createdLocationId ? (
-            photoError ? null : (
-              <>
-                <Button
-                  title="Retry"
-                  onPress={handleFinish}
-                  loading={submitting}
-                  disabled={submitting}
-                  testID="onboarding-retry"
-                  style={{ flex: 1 }}
-                />
-                <Button
-                  title="Open listing"
-                  variant="outline"
-                  onPress={() => openListing(createdLocationId)}
-                  disabled={submitting}
-                  testID="onboarding-open-listing"
-                />
-              </>
-            )
-          ) : step < 5 ? (
-            <Button
-              title="Next"
-              onPress={handleNext}
-              testID="onboarding-next"
-              style={{ flex: 1, marginLeft: step > 1 ? theme.spacing.md : 0 }}
-            />
-          ) : (
-            <Button
-              title="Submit for Verification"
-              onPress={handleFinish}
-              loading={submitting}
-              disabled={submitting}
-              testID="onboarding-submit"
-              style={{ flex: 1, marginLeft: theme.spacing.md }}
-            />
+
+          {step === 5 && (
+            <View style={styles.stepContent} testID="onboarding-step-5">
+              <Text style={styles.stepHeading}>Review & Submit</Text>
+
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Listing</Text>
+                <Text style={styles.reviewValue}>{locationName}</Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Address</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-address">
+                  {address.trim() || 'From the pin'}
+                </Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Type</Text>
+                <Text style={styles.reviewValue}>{listingType}</Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Pin</Text>
+                <Text style={styles.reviewValue}>
+                  {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}
+                </Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Capacity</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-capacity">
+                  {trackCapacity
+                    ? `${capacity.trim()} spaces`
+                    : `${capacity.trim()} spaces, not counted`}
+                </Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Price</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-price">
+                  {freeParking ? 'Free' : describeDefaultRate(rateInput)}
+                </Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>EV Charging</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-ev">
+                  {hasEvChargers ? 'Yes' : 'No'}
+                </Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Rules</Text>
+                <Text style={styles.reviewValue}>{rules.trim() || 'None'}</Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Reservations</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-reservations">
+                  {allowReservations ? 'Requests allowed' : 'Requests off'}
+                </Text>
+              </View>
+              {allowReservations && reservationNote.trim() ? (
+                <View style={styles.reviewItem}>
+                  <Text style={styles.reviewLabel}>Note for drivers</Text>
+                  <Text style={styles.reviewValue} testID="onboarding-review-reservation-note">
+                    {reservationNote.trim()}
+                  </Text>
+                </View>
+              ) : null}
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Photos</Text>
+                {photos.length ? (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    {photos.map((item, index) => (
+                      <Image
+                        key={item.key}
+                        source={{ uri: item.uri }}
+                        style={styles.reviewThumb}
+                        testID={
+                          index === 0
+                            ? 'onboarding-photo-preview'
+                            : `onboarding-photo-preview-${index}`
+                        }
+                      />
+                    ))}
+                  </ScrollView>
+                ) : (
+                  <Text style={styles.reviewValue}>None</Text>
+                )}
+              </View>
+              {freeParking ? null : (
+                <View style={styles.reviewItem}>
+                  <Text style={styles.reviewLabel}>Payment</Text>
+                  <Text style={styles.reviewValue}>Cash only</Text>
+                </View>
+              )}
+
+              <View style={styles.info}>
+                <Text style={styles.infoText}>
+                  Your listing stays hidden until an admin publishes it. It can go live before it is
+                  verified.
+                </Text>
+              </View>
+            </View>
           )}
+
+          {error ? (
+            <Text style={styles.error} testID="onboarding-error">
+              {error}
+            </Text>
+          ) : null}
+          {photoError && createdLocationId ? (
+            <View style={styles.photoRetry} testID="onboarding-photo-failed">
+              <Text style={styles.error}>{photoError}</Text>
+              <Button
+                title="Retry photo"
+                variant="outline"
+                onPress={handleFinish}
+                loading={submitting}
+                testID="onboarding-photo-retry"
+              />
+              <Button
+                title="Continue without photo"
+                variant="outline"
+                onPress={() => openListing(createdLocationId)}
+                disabled={submitting}
+                testID="onboarding-skip-photo"
+              />
+            </View>
+          ) : null}
+
+          <View style={styles.navigation}>
+            {step > 1 && !createdLocationId && (
+              <Button title="Back" variant="outline" onPress={handleBack} disabled={submitting} />
+            )}
+            {createdLocationId ? (
+              photoError ? null : (
+                <>
+                  <Button
+                    title="Retry"
+                    onPress={handleFinish}
+                    loading={submitting}
+                    disabled={submitting}
+                    testID="onboarding-retry"
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title="Open listing"
+                    variant="outline"
+                    onPress={() => openListing(createdLocationId)}
+                    disabled={submitting}
+                    testID="onboarding-open-listing"
+                  />
+                </>
+              )
+            ) : step < 5 ? (
+              <Button
+                title="Next"
+                onPress={handleNext}
+                testID="onboarding-next"
+                style={{ flex: 1, marginLeft: step > 1 ? theme.spacing.md : 0 }}
+              />
+            ) : (
+              <Button
+                title="Submit for Verification"
+                onPress={handleFinish}
+                loading={submitting}
+                disabled={submitting}
+                testID="onboarding-submit"
+                style={{ flex: 1, marginLeft: theme.spacing.md }}
+              />
+            )}
+          </View>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+      <ListingLeaveDialog visible={leave.visible} onStay={leave.stay} onLeave={leave.leave} />
+    </>
   );
 }
 
