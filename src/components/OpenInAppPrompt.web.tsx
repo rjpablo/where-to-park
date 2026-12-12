@@ -29,8 +29,14 @@ export function OpenInAppPrompt() {
   const [visible, setVisible] = React.useState(false);
 
   React.useEffect(() => {
+    // Hidden while first-launch onboarding shows (docs/plan-onboarding.md).
+    // The page URL is built from the router's pathname: after an in-app navigation
+    // window.location can still hold the previous page when this effect runs, which kept the
+    // bar hidden on Find Parking after onboarding.
+    const pageUrl = `${window.location.origin}${pathname}${window.location.search}`;
     setVisible(
-      openInAppPromptVisible('web', navigator.userAgent, window.location.href, dismissed())
+      pathname !== '/onboarding' &&
+        openInAppPromptVisible('web', navigator.userAgent, pageUrl, dismissed())
     );
   }, [pathname]);
 
