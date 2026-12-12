@@ -68,3 +68,15 @@ export const CLUSTER_LABEL_EXPRESSION = ['to-string', ['get', 'availableSlots']]
 
 /** Current-location puck colours (shared by native and web maps). */
 export const USER_PUCK = { dot: '#2563eb', ring: '#ffffff', halo: '#2563eb' };
+
+/** The pin image for one listing (same rule as PIN_IMAGE_EXPRESSION, for marker-based maps). */
+export function pinImageName(pin: { isFull?: boolean; isStale?: boolean }): PinImageName {
+  if (pin.isFull) return 'pin-full';
+  if (pin.isStale) return 'pin-stale';
+  return 'pin-open';
+}
+
+/** The number inside a listing pin ('' = a plain pin). */
+export function pinLabelText(pin: { pinLabel?: string; availableCount: number }): string {
+  return pin.pinLabel ?? String(pin.availableCount);
+}

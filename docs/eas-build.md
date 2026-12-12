@@ -83,7 +83,27 @@ agent; EAS uses the same signing key, so new builds install over them.
 `app.config.js` reads `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`
 and the optional `EXPO_PUBLIC_MAP_STYLE_URL` into `expo.extra`. `src/lib/supabase.ts`
 reads them from there or from `process.env`. For EAS builds they come from the
-`env` block of the build profile in `eas.json`. No EAS dashboard environment variables are used.
+`env` block of the build profile in `eas.json`.
+
+🟧 **Which Supabase server the app uses is decided only by these two variables** (rj t275u,
+12 Dec 2026). No project URL or key is hardcoded in the app code: without them the client gets a
+dead placeholder (`placeholder.supabase.co`) and logs "Supabase configuration missing". Per profile:
+
+| Where the app runs | `EXPO_PUBLIC_SUPABASE_URL` comes from | Server |
+|---|---|---|
+| EAS `development` profile (dev client) | `eas.json` `build.development.env` (🟧 added 12 Dec 2026; it had none before) | staging |
+| EAS `preview` profile (internal APK) | `eas.json` `build.preview.env` | staging |
+| EAS `production` profile (Play AAB) | `eas.json` `build.production.env` | prod |
+| Dev client JS from `expo start` | the dev machine's shell or `.env` / `.env.local` (Metro serves the config) | whatever you set; use staging |
+| Web deploys | `deploy-web.sh` exports them per target (`prod` / `staging`) | per target |
+
+A dev client loads its JavaScript and config from the Metro server, so for day-to-day work the laptop's
+`.env.local` wins over the values baked into the dev build. To switch a profile's server, change its
+`env` block in `eas.json` and rebuild.
+
+🟧 **EAS environment variables:** one, `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` (visibility sensitive;
+development, preview and production), the Google Maps key for PAD-17
+([google-maps-provider.md](./google-maps-provider.md)). EAS adds it to builds of every profile.
 
 The anon key is public by design (JWT role `anon`) and is compiled into every APK and web
 bundle; row-level security protects the data. Never put the service-role key, a Supabase
@@ -258,6 +278,8 @@ Expo Go is not needed; this is a standalone APK.
 | 1.0.3 | 4 | [0f4441a0-abd3-43c4-b380-1f694510c367](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/0f4441a0-abd3-43c4-b380-1f694510c367) | First EAS build, from commit `0748102`. Signed with `wheretopark-preview`. The universal APK is about 119 MB because it includes all ABIs. |
 | 🟧 1.0.19 | 20 | [ac4bf688-1eb5-442b-89f7-33489efec4b4](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/ac4bf688-1eb5-442b-89f7-33489efec4b4) | Production AAB (points at staging), Nov 22, 2026, from `develop` merge `fd46f2b` (cut `3508a6b`). Share search links, App Links with the Play signing fingerprint, map fix, ads 16.3.4 (built without the Kotlin pin). [AAB](https://expo.dev/artifacts/eas/PcXBfA7jka7-H38PqAP4Jytx1akLFSz934iTrKgDlHc.aab). |
 | 🟧 1.1.2 | 23 | [9591f4ae-182e-48f5-b727-bb2b779772d8](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/9591f4ae-182e-48f5-b727-bb2b779772d8) | Production AAB, Dec 12, 2026, from `c25a7fc` on `cursor/where-to-park-android-50c5`. **First build against prod Supabase** (`pvxtdvyrqviuhhclbije`): the bundle's `supabaseUrl` is prod and has no staging ref (checked in the downloaded AAB). Not submitted to Play yet. [AAB](https://expo.dev/artifacts/eas/0Bqb7rpNmSViuNxC9zhJBiBOtfd1wTKODC_peCQCt2E.aab) |
+| 🟧 1.1.2 (dev client) | 23 | [036effc5-0af0-47d5-8307-3272fd31ee45](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/036effc5-0af0-47d5-8307-3272fd31ee45) | Development build (dev client APK), Dec 12, 2026, from `77382fc` on `feature/google-maps-provider` (PAD-17). First build with react-native-maps and the Google Maps key (EAS env var `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`; checked in the APK manifest). Staging Supabase. No version bump. |
+| 🟧 1.1.3 | 24 | [ffb86ea5-8f12-475b-93c1-9dad28cdf622](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/ffb86ea5-8f12-475b-93c1-9dad28cdf622) | Production AAB, Dec 12, 2026, from `82d1401` on `cursor/where-to-park-android-50c5`. Same code as 1.1.2 (only `app.json` changed). Points at prod Supabase: the AAB has the prod ref and no staging ref, and no Google Maps code (that work was not in this cut; it lived on `feature/google-maps-provider`). Checked: versionName 1.1.3, versionCode 24, 99,013,064 bytes. Not submitted to Play by the bot; rj uploads it. Release notes: `/workspace/release/notes-1.1.3.txt`. [AAB](https://expo.dev/artifacts/eas/ZlaEpKMj3DP5t2KyxzUTHT0M2SJXokPDoHUPxd-SqRo.aab) |
 
 ## Web deploy
 
