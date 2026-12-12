@@ -74,6 +74,15 @@ export function areaAllowsVehicle(
   return !vehicle || !t || t.length === 0 || t.includes(vehicle);
 }
 
+/** What the default area stores. None picked, or every type, means all vehicles. */
+export function vehicleTypesToStore(
+  selected: readonly string[],
+  allCount: number
+): string[] | null {
+  if (selected.length === 0 || selected.length >= allCount) return null;
+  return [...selected];
+}
+
 /** 'All vehicles' or the allowed types, e.g. 'Car, SUV'. */
 export function vehicleTypesLabel(
   types: string[] | null | undefined,

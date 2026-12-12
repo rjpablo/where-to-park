@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TextInput, ScrollView, Image, Switch } from 're
 import { useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { FacilityPhotoField } from '../../src/components/FacilityPhotoField';
+import { VehicleTypeChips } from '../../src/components/VehicleTypeChips';
 import { ListingLeaveDialog } from '../../src/components/ListingLeaveDialog';
 import { EvChargersSwitch } from '../../src/components/EvChargersSwitch';
 import { MapPinPicker } from '../../src/components/map/MapPinPicker';
@@ -14,7 +15,9 @@ import {
 } from '../../src/lib/reservations';
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
+import { vehicleTypesLabel, vehicleTypesToStore } from '../../src/lib/areas';
 import { parseListingCapacity } from '../../src/lib/listingCapacity';
+import { VEHICLE_TYPES, VEHICLE_TYPE_LABELS, type VehicleType } from '../../src/lib/searchFilters';
 import type { ListingPhotoDraft } from '../../src/lib/listingPhotos';
 import { applyListingPhotos } from '../../src/lib/storageUpload';
 import { theme } from '../../src/lib/theme';
@@ -57,6 +60,8 @@ export default function OnboardingScreen() {
   const [address, setAddress] = React.useState('');
   const [addressDerived, setAddressDerived] = React.useState(true);
   const [listingType, setListingType] = React.useState<ListingType>('commercial');
+  const [vehicleTypes, setVehicleTypes] = React.useState<VehicleType[]>([]);
+  const vehicleTypesApplied = React.useRef(false);
   const [pin, setPin] = React.useState<Coordinate>({ latitude: 16.412, longitude: 120.596 });
   const [capacity, setCapacity] = React.useState('10');
   const [trackCapacity, setTrackCapacity] = React.useState(false);
@@ -201,6 +206,38 @@ export default function OnboardingScreen() {
         defaultRateIdRef.current = data.rate_id ?? null;
       }
 
+      if (locationId && !vehicleTypesApplied.current) {
+        const stored = vehicleTypesToStore(vehicleTypes, VEHICLE_TYPES.length);
+        if (stored) {
+          const { data: area, error: areaLoadError } = await supabase
+            .from('areas')
+            .select('id, capacity, monitored')
+            .eq('location_id', locationId)
+            .eq('is_main', true)
+            .maybeSingle();
+          if (areaLoadError || !area) {
+            setError(
+              'Listing created, but the default area vehicle types were not saved. Tap Retry.'
+            );
+            return;
+          }
+          const { data: areaData, error: areaError } = await supabase.rpc('set_area_settings', {
+            p_area_id: area.id,
+            p_capacity: area.capacity,
+            p_vehicle_types: stored,
+            p_monitored: area.monitored,
+          });
+          if (areaError || areaData?.error) {
+            setError(
+              areaError?.message ||
+                'Listing created, but the default area vehicle types were not saved. Tap Retry.'
+            );
+            return;
+          }
+        }
+        vehicleTypesApplied.current = true;
+      }
+
       if (!freeParking && rateType !== 'hourly' && !rateSaved && locationId) {
         const { data: rateData, error: rateError } = await supabase.rpc('upsert_rate', {
           p_location_id: locationId,
@@ -341,6 +378,13 @@ export default function OnboardingScreen() {
                   />
                 ))}
               </View>
+
+              <Text style={styles.label}>Allowed vehicles</Text>
+              <VehicleTypeChips
+                value={vehicleTypes}
+                onChange={setVehicleTypes}
+                testID="onboarding-vehicles"
+              />
 
               <EvChargersSwitch
                 value={hasEvChargers}
@@ -648,6 +692,12 @@ export default function OnboardingScreen() {
               <View style={styles.reviewItem}>
                 <Text style={styles.reviewLabel}>Type</Text>
                 <Text style={styles.reviewValue}>{listingType}</Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Vehicles</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-vehicles">
+                  {vehicleTypesLabel(vehicleTypes, VEHICLE_TYPE_LABELS, VEHICLE_TYPES.length)}
+                </Text>
               </View>
               <View style={styles.reviewItem}>
                 <Text style={styles.reviewLabel}>Pin</Text>

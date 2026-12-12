@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   allowedVehicleTypes,
+  vehicleTypesToStore,
   vehicleForArea,
   areaAllowsVehicle,
   areaErrorMessage,
@@ -121,6 +122,12 @@ test("allowedVehicleTypes: the area's types in form order; none set = all", () =
   assert.deepEqual(allowedVehicleTypes({ vehicle_types: [] }, ALL), [...ALL]);
   assert.deepEqual(allowedVehicleTypes({ vehicle_types: null }, ALL), [...ALL]);
   assert.deepEqual(allowedVehicleTypes(null, ALL), [...ALL]);
+});
+
+test('vehicleTypesToStore: none or every type is all vehicles', () => {
+  assert.equal(vehicleTypesToStore([], 5), null);
+  assert.equal(vehicleTypesToStore(['car', 'suv', 'van', 'motorcycle', 'truck'], 5), null);
+  assert.deepEqual(vehicleTypesToStore(['motorcycle', 'car'], 5), ['motorcycle', 'car']);
 });
 
 test('vehicleForArea: keep, select the only one, or clear', () => {

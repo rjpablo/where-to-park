@@ -316,6 +316,9 @@ Unit: `src/lib/listingLeave.test.ts`
 
 **MANAGE-17.** On List Your Space step 4 and on Edit listing, enter Rules and save. **Expect:** the field is labeled Rules. The review shows that text, or None when it is blank. Reopening Edit shows the same text.
 
+**MANAGE-18.** On List Your Space and on Edit listing, pick Car and Motorcycle, then save. Repeat with every type off. **Expect:** the default area allows only the picked types. With none picked it allows every type. Other areas are unchanged. The review says Car, Motorcycle, or All vehicles.
+Unit: `src/lib/areas.test.ts`
+
 ## Chat and notifications
 
 **CHAT-01.** Open Messages as a driver, then as staff. **Expect:** the driver sees their own conversations. Staff also see driver threads on their listings. A row shows the latest message and an unread mark. Opening a row opens that thread. A `driverId` on the chat route opens that driver's thread.

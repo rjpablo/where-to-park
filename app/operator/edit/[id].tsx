@@ -4,10 +4,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../../src/components/Button';
 import { EvChargersSwitch } from '../../../src/components/EvChargersSwitch';
 import { FacilityPhotoField } from '../../../src/components/FacilityPhotoField';
+import { VehicleTypeChips } from '../../../src/components/VehicleTypeChips';
 import { ListingLeaveDialog } from '../../../src/components/ListingLeaveDialog';
 import { MapPinPicker } from '../../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../../src/lib/geocoding';
-import { areaErrorMessage } from '../../../src/lib/areas';
+import { areaErrorMessage, vehicleTypesToStore } from '../../../src/lib/areas';
+import { VEHICLE_TYPES, isVehicleType, type VehicleType } from '../../../src/lib/searchFilters';
 import {
   normalizeReservationNote,
   reservationErrorMessage,
@@ -53,7 +55,9 @@ export default function EditLocationScreen() {
     id: string;
     capacity: number;
     vehicle_types: string[] | null;
+    monitored: boolean;
   } | null>(null);
+  const [vehicleTypes, setVehicleTypes] = React.useState<VehicleType[]>([]);
   const [capacity, setCapacity] = React.useState('');
   const [pin, setPin] = React.useState<Coordinate>({ latitude: 16.412, longitude: 120.596 });
   // The pin as last saved (null until loaded); 'Restore saved pin' goes back here.
@@ -93,13 +97,23 @@ export default function EditLocationScreen() {
         setCapacity(String(data.capacity));
         const { data: area } = await supabase
           .from('areas')
-          .select('id, capacity, vehicle_types')
+          .select('id, capacity, vehicle_types, monitored')
           .eq('location_id', id)
           .eq('is_main', true)
           .maybeSingle();
         mainArea.current = area
-          ? { id: area.id, capacity: area.capacity, vehicle_types: area.vehicle_types }
+          ? {
+              id: area.id,
+              capacity: area.capacity,
+              vehicle_types: area.vehicle_types,
+              monitored: area.monitored !== false,
+            }
           : null;
+        setVehicleTypes(
+          ((area?.vehicle_types || []) as string[]).filter((type): type is VehicleType =>
+            isVehicleType(type)
+          )
+        );
         const drafts: ListingPhotoDraft[] = [];
         for (const row of orderListingPhotos(
           (data.location_photos || []) as { id: string; storage_path: string; is_cover?: boolean }[]
@@ -230,18 +244,21 @@ export default function EditLocationScreen() {
         }
         evWasOn.current = hasEvChargers;
       }
-      if (freeWasOn.current && !freeParking && mainArea.current) {
+      if (mainArea.current) {
         const area = mainArea.current;
+        const monitored = freeWasOn.current && !freeParking ? false : area.monitored;
+        const stored = vehicleTypesToStore(vehicleTypes, VEHICLE_TYPES.length);
         const { data: areaData, error: areaError } = await supabase.rpc('set_area_settings', {
           p_area_id: area.id,
           p_capacity: area.capacity,
-          p_vehicle_types: area.vehicle_types,
-          p_monitored: false,
+          p_vehicle_types: stored,
+          p_monitored: monitored,
         });
         if (areaError || areaData?.error) {
           setError(areaError?.message || areaErrorMessage(areaData?.error, areaData));
           return;
         }
+        mainArea.current = { ...area, monitored, vehicle_types: stored };
       }
       freeWasOn.current = freeParking;
       setSavedPin(pin);
@@ -294,7 +311,8 @@ export default function EditLocationScreen() {
           {/* rj t139u: spots and vehicle types are set per area (Main and any others). */}
           <Text style={styles.label}>Spots</Text>
           <Text style={styles.areasNote} testID="edit-spots-note">
-            {capacity} counted spots. Total spots, vehicle types and monitoring are set per area.
+            {capacity} counted spots. Total spots and monitoring are set per area. The types below
+            apply to the default area.
           </Text>
           <Button
             title="Manage areas"
@@ -305,6 +323,13 @@ export default function EditLocationScreen() {
             }
             testID="edit-manage-areas"
             style={{ alignSelf: 'flex-start', marginBottom: theme.spacing.md }}
+          />
+
+          <Text style={styles.label}>Allowed vehicles</Text>
+          <VehicleTypeChips
+            value={vehicleTypes}
+            onChange={setVehicleTypes}
+            testID="edit-vehicles"
           />
 
           <Text style={styles.label}>Rules</Text>
