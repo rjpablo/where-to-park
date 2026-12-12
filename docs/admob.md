@@ -40,11 +40,14 @@ for invalid clicks.
   It is a native module, so ads only appear after a **new Android build**.
 - `src/lib/adsInit.native.ts` starts the SDK once (`mobileAds().initialize()`) from
   `app/_layout.tsx`. `src/lib/adsInit.ts` is the web no-op.
-- `src/components/AdBanner.native.tsx`: one reusable anchored adaptive banner
-  (`BannerAdSize.ANCHORED_ADAPTIVE_BANNER`, `requestNonPersonalizedAdsOnly: false`). It
-  takes no space until an ad loads, then pads itself above the Android navigation bar. A
-  failed load collapses it with no gap. `src/components/AdBanner.tsx` is the web stub
-  (renders nothing; the native SDK is never imported on web).
+- `src/components/AdBanner.native.tsx`: one reusable banner
+  (`BannerAdSize.INLINE_ADAPTIVE_BANNER`, `maxHeight` 50, a standard banner height,
+  `requestNonPersonalizedAdsOnly: false`). An anchored adaptive slot is taller than many
+  creatives, which then sit above a blank band. This height cap keeps the box as tall as
+  the ad. It takes no space until an ad loads. The navigation-bar inset is outside the
+  banner box, above the Android navigation bar. A failed load collapses it with no gap.
+  `src/components/AdBanner.tsx` is the web stub (renders nothing; the native SDK is never
+  imported on web).
 - Admins: `shouldShowAds()` in `src/lib/ads.ts` hides the banner when the signed-in
   profile has `is_admin` (the same flag that shows the sidebar's admin items). Guests,
   drivers, operators, managers and staff see ads.

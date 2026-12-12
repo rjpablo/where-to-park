@@ -10,10 +10,12 @@ import type { AdBannerProps } from './AdBanner';
 const UNIT_ID = bannerUnitId(__DEV__, process.env.EXPO_PUBLIC_ADMOB_BANNER_ID);
 
 /**
- * Anchored adaptive AdMob banner for the bottom of a screen. It takes no space until an ad
- * has loaded, then pads itself above the navigation bar (so the screen above it should
- * drop its own bottom inset; see useBannerSlot). Admins never get one. A failed load
- * collapses it for the rest of the screen's life.
+ * A standard-height AdMob banner for the bottom of a screen. It takes no space until an
+ * ad has loaded. The navigation-bar inset sits outside the banner (see useBannerSlot),
+ * so the ad is not left in the top half of a taller box. An anchored adaptive slot is
+ * taller than many creatives, and the creative then sits above a blank band; the height
+ * here is capped at a standard banner. Admins never get one. A failed load collapses it
+ * for the rest of the screen's life.
  */
 export function AdBanner({ onShownChange, testID = 'ad-banner' }: AdBannerProps) {
   const isAdmin = useAuthStore((s) => !!s.user?.is_admin);
@@ -29,14 +31,17 @@ export function AdBanner({ onShownChange, testID = 'ad-banner' }: AdBannerProps)
 
   if (!show || failed) return null;
   return (
-    <View style={[styles.wrap, loaded ? inset : null]} testID={testID}>
-      <BannerAd
-        unitId={UNIT_ID}
-        size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
-        requestOptions={{ requestNonPersonalizedAdsOnly: false }}
-        onAdLoaded={() => setLoaded(true)}
-        onAdFailedToLoad={() => setFailed(true)}
-      />
+    <View style={loaded ? inset : null} testID={testID}>
+      <View style={styles.wrap}>
+        <BannerAd
+          unitId={UNIT_ID}
+          size={BannerAdSize.INLINE_ADAPTIVE_BANNER}
+          maxHeight={50}
+          requestOptions={{ requestNonPersonalizedAdsOnly: false }}
+          onAdLoaded={() => setLoaded(true)}
+          onAdFailedToLoad={() => setFailed(true)}
+        />
+      </View>
     </View>
   );
 }

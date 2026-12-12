@@ -225,7 +225,7 @@ Candidates for a Reports screen for an owner or a manager, covering only that op
 
 | Status | Feature                                                                                                                                                    |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🟢     | AdMob banner at the bottom of Find Parking, Location details, Notifications, driver Sessions, and Availability (both tabs). Android only; never for admins |
+| 🟢     | AdMob banner at the bottom of Find Parking, Location details, Notifications, driver Sessions, and Availability (both tabs). Only as tall as the ad, with the navigation-bar inset outside it. Android only; never for admins |
 | 🔴     | Interstitial ads                                                                                                                                           |
 | 🔴     | EU/UK consent form (Google UMP)                                                                                                                            |
 
