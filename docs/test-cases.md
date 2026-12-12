@@ -1,6 +1,6 @@
 # Test cases
 
-**As of 9 Dec 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
+**As of 13 Dec 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
 
 ```bash
 node --experimental-strip-types --test path/to/file.test.ts
@@ -263,7 +263,7 @@ Unit: `src/lib/availability.test.ts`
 **MANAGE-01.** Open My listings as an owner or staff member. **Expect:** each listing shows free spots or Full, and its verification state. **+ Add a listing** starts onboarding. A rejected listing can be resubmitted.
 Unit: `src/lib/areas.test.ts`
 
-**MANAGE-02.** Complete List Your Space with a name, a pin, rules, a photo, areas, and the reservation-requests switch. Leave the address blank. **Expect:** the address field is on the pin step. The blank address is filled from the pinned place. The listing is submitted hidden, and it stays out of search until an admin publishes it.
+**MANAGE-02.** Complete List Your Space with a name, a pin, rules, photos, areas, and the reservation-requests switch. Leave the address blank. **Expect:** the address field is on the pin step. The blank address is filled from the pinned place. The listing is submitted hidden, and it stays out of search until an admin publishes it.
 Unit: `src/lib/geocoding/address.test.ts`, `src/lib/pinRestore.test.ts`
 
 **MANAGE-02b.** 🟧 Submit List Your Space for a paid listing, then for a free listing; then make the photo upload fail and tap **Continue without photo**, and make a later step fail and tap **Open listing**. **Expect:** each time the new listing's menu opens (its name, Edit, Areas, Rates, Staff, Availability, View location details), not Location details. Back from the menu does not reopen the form.
@@ -304,6 +304,9 @@ Unit: `src/lib/staffInvite.test.ts`
 
 **MANAGE-13.** As an owner or manager, open Reports and then Collections. **Expect:** the listing dropdown starts on All listings. The date-range dropdown under it starts on Today, in Philippine time. Custom opens the system date picker for the start and the end, not a text field. Payments is one total, not split by method. Collected is payments minus refunds. Extra fees are not shown. Waivers and refunds follow the dates. Still to collect is the open balance now, and the note says it does not follow the dates. A payment line shows the time, listing, plate, method, amount, and who recorded it. Staff who are not an owner or manager do not see Reports.
 Unit: `src/lib/collections.test.ts`, `src/lib/sidebar.test.ts`
+
+**MANAGE-14.** On List Your Space and on Edit listing, add more than one photo, and remove one. **Expect:** both screens accept several photos, up to 8. The first photo is marked Cover and is the listing cover. Removing it makes the next photo the cover. A photo that fails to upload leaves the form open.
+Unit: `src/lib/listingPhotos.test.ts`
 
 ## Chat and notifications
 

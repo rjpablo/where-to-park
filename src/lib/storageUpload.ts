@@ -1,5 +1,6 @@
 import { bytesForStorageUpload } from './base64';
 import { getSupabaseUrl, isLocalSupabaseUrl } from './env';
+import { listingCoverId, listingPhotoUploads, type ListingPhotoDraft } from './listingPhotos';
 import { supabase } from './supabase';
 
 export const PHOTO_UPLOAD_ERROR =
@@ -85,7 +86,7 @@ export async function uploadLocationPhoto(args: {
   contentType?: string;
   isCover?: boolean;
   caption?: string | null;
-}): Promise<{ error?: string; storagePath?: string }> {
+}): Promise<{ error?: string; storagePath?: string; photoId?: string }> {
   const filename = sanitizeStorageFilename(args.filename, 'facility.jpg');
   const path = `${args.locationId}/${filename}`;
 
@@ -110,7 +111,7 @@ export async function uploadLocationPhoto(args: {
     p_caption: args.caption ?? null,
   });
   if (error || data?.error) return { error: PHOTO_UPLOAD_ERROR };
-  return { storagePath: data?.storage_path || path };
+  return { storagePath: data?.storage_path || path, photoId: data?.photo_id as string | undefined };
 }
 
 /** Public URL of a review photo (bucket review-photos is public). */
@@ -188,4 +189,54 @@ export async function uploadContactImage(args: {
     false
   );
   return res.error ? { error: res.error.message } : {};
+}
+
+/**
+ * Upload new listing photos (the first in the list is the cover), keep an existing
+ * first photo as the cover, and delete saved photos the form removed.
+ */
+export async function applyListingPhotos(
+  locationId: string,
+  photos: ListingPhotoDraft[],
+  removed: { id: string; path: string }[]
+): Promise<{ error?: string; photos: ListingPhotoDraft[] }> {
+  const next = photos.map((photo) => ({ ...photo }));
+  for (const upload of listingPhotoUploads(next)) {
+    const index = next.findIndex((photo) => photo.filename === upload.filename && photo.base64);
+    const uploaded = await uploadLocationPhoto({
+      locationId,
+      filename: upload.filename,
+      base64: upload.base64,
+      contentType: upload.contentType,
+      isCover: upload.isCover,
+    });
+    if (uploaded.error) return { error: uploaded.error, photos: next };
+    if (index >= 0) {
+      next[index] = {
+        ...next[index],
+        base64: '',
+        savedId: uploaded.photoId || next[index].savedId,
+        savedPath: uploaded.storagePath || next[index].savedPath,
+      };
+    }
+  }
+
+  const coverId = listingCoverId(next);
+  if (coverId) {
+    const { error } = await supabase
+      .from('location_photos')
+      .update({ is_cover: true })
+      .eq('id', coverId);
+    if (error) return { error: PHOTO_UPLOAD_ERROR, photos: next };
+  }
+
+  for (const photo of removed) {
+    const { error } = await supabase.from('location_photos').delete().eq('id', photo.id);
+    if (error) return { error: PHOTO_UPLOAD_ERROR, photos: next };
+    if (photo.path) {
+      await supabase.storage.from('location-photos').remove([photo.path]);
+    }
+  }
+
+  return { photos: next };
 }

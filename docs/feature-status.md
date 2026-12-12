@@ -1,6 +1,6 @@
 # Feature status
 
-**As of 10 Dec 2026.** Planned features, and whether each one is in the app.
+**As of 13 Dec 2026.** Planned features, and whether each one is in the app.
 
 Add a row when a feature is planned. Status:
 
@@ -132,7 +132,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | Status | Feature                                                                                                                                                                                                                                                                      |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🟢     | 🟧 After submitting List Your Space, the app opens the new listing's menu (not Location details); Back does not return to the form                                                                                                                                           |
-| 🟢     | List Your Space: name, pin, optional address filled from the pin, rules, photo, areas, reservation requests, free parking. Track capacity starts off. Off hides the field and keeps the number                                                                               |
+| 🟢     | List Your Space: name, pin, optional address filled from the pin, rules, photos, areas, reservation requests, free parking. Track capacity starts off. Off hides the field and keeps the number                                                                               |
 | 🟢     | Guests see List your parking space. Choosing it asks them to sign in or create an account, then opens listing setup                                                                                                                                                          |
 | 🟢     | Adding a listing requires a verified email. Google counts. An email account opens a link sent to that address. Sign-in does not require it                                                                                                                                   |
 | 🟢     | A new listing stays hidden until an admin publishes it                                                                                                                                                                                                                       |

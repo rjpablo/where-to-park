@@ -17,13 +17,14 @@ import { supabase } from '../../../src/lib/supabase';
 import { firstParam } from '../../../src/lib/params';
 import { showToast } from '../../../src/stores/toastStore';
 import {
-  PHOTO_UPLOAD_ERROR,
-  locationPhotoPublicUrl,
-  uploadLocationPhoto,
-} from '../../../src/lib/storageUpload';
+  listingPhotoUploads,
+  orderListingPhotos,
+  removedListingPhotos,
+  type ListingPhotoDraft,
+} from '../../../src/lib/listingPhotos';
+import { locationPhotoPublicUrl, applyListingPhotos } from '../../../src/lib/storageUpload';
 import { theme } from '../../../src/lib/theme';
 import type { Coordinate } from '../../../src/components/map/types';
-import type { ProcessedImage } from '../../../src/utils/processImage';
 import { useBottomInset } from '../../../src/hooks/useBottomInset';
 
 export default function EditLocationScreen() {
@@ -51,12 +52,12 @@ export default function EditLocationScreen() {
   const [pin, setPin] = React.useState<Coordinate>({ latitude: 16.412, longitude: 120.596 });
   // The pin as last saved (null until loaded); 'Restore saved pin' goes back here.
   const [savedPin, setSavedPin] = React.useState<Coordinate | null>(null);
-  const [photo, setPhoto] = React.useState<ProcessedImage | null>(null);
+  const [photos, setPhotos] = React.useState<ListingPhotoDraft[]>([]);
+  const loadedPhotos = React.useRef<{ id: string; path: string }[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [photoError, setPhotoError] = React.useState<string | null>(null);
-  const [photoDirty, setPhotoDirty] = React.useState(false);
 
   React.useEffect(() => {
     (async () => {
@@ -66,7 +67,7 @@ export default function EditLocationScreen() {
         const { data, error: fetchError } = await supabase
           .from('locations')
           .select(
-            'name, address, rules, capacity, is_free, has_ev_chargers, location_photos(storage_path, is_cover), location_policies(reservations_enabled, reservation_note)'
+            'name, address, rules, capacity, is_free, has_ev_chargers, location_photos(id, storage_path, is_cover), location_policies(reservations_enabled, reservation_note)'
           )
           .eq('id', id)
           .single();
@@ -93,18 +94,28 @@ export default function EditLocationScreen() {
         mainArea.current = area
           ? { id: area.id, capacity: area.capacity, vehicle_types: area.vehicle_types }
           : null;
-        const cover =
-          (data.location_photos || []).find((p: any) => p.is_cover) || data.location_photos?.[0];
-        const coverUrl = locationPhotoPublicUrl(cover?.storage_path);
-        if (coverUrl) {
-          setPhoto({
-            uri: coverUrl,
+        const drafts: ListingPhotoDraft[] = [];
+        for (const row of orderListingPhotos(
+          (data.location_photos || []) as { id: string; storage_path: string; is_cover?: boolean }[]
+        )) {
+          const path = String(row.storage_path).replace(/^location-photos\//, '');
+          const url = locationPhotoPublicUrl(row.storage_path);
+          if (!url) continue;
+          drafts.push({
+            key: row.id,
+            uri: url,
             base64: '',
             contentType: 'image/jpeg',
-            filename: 'facility.jpg',
+            filename: path.split('/').pop() || 'facility.jpg',
+            savedId: row.id,
+            savedPath: path,
           });
-          setPhotoDirty(false);
         }
+        setPhotos(drafts);
+        loadedPhotos.current = drafts.map((row) => ({
+          id: row.savedId as string,
+          path: row.savedPath as string,
+        }));
 
         const { data: geo } = await supabase.rpc('search_nearby', {
           p_lat: 16.412,
@@ -125,21 +136,20 @@ export default function EditLocationScreen() {
     })();
   }, [id]);
 
-  const uploadCover = async () => {
-    if (!id || !photo?.base64 || !photoDirty) return true;
-    const uploaded = await uploadLocationPhoto({
-      locationId: id,
-      filename: 'facility.jpg',
-      base64: photo.base64,
-      contentType: photo.contentType,
-      isCover: true,
-    });
-    if (uploaded.error) {
-      setPhotoError(uploaded.error || PHOTO_UPLOAD_ERROR);
+  const uploadPhotos = async () => {
+    if (!id) return true;
+    const removed = removedListingPhotos(loadedPhotos.current, photos);
+    if (!listingPhotoUploads(photos).length && !removed.length) return true;
+    const applied = await applyListingPhotos(id, photos, removed);
+    setPhotos(applied.photos);
+    if (applied.error) {
+      setPhotoError(applied.error);
       return false;
     }
+    loadedPhotos.current = applied.photos
+      .filter((photo) => photo.savedId && photo.savedPath)
+      .map((photo) => ({ id: photo.savedId as string, path: photo.savedPath as string }));
     setPhotoError(null);
-    setPhotoDirty(false);
     return true;
   };
 
@@ -224,10 +234,8 @@ export default function EditLocationScreen() {
       }
       freeWasOn.current = freeParking;
       setSavedPin(pin);
-      if (photo?.base64 && photoDirty) {
-        const uploaded = await uploadCover();
-        if (!uploaded) return;
-      }
+      const uploaded = await uploadPhotos();
+      if (!uploaded) return;
       leaveAfterSave();
     } catch (err: any) {
       setError(err.message || 'Save failed');
@@ -330,12 +338,11 @@ export default function EditLocationScreen() {
         </View>
       ) : null}
 
-      <Text style={styles.label}>Facility photo</Text>
+      <Text style={styles.label}>Photos</Text>
       <FacilityPhotoField
-        photo={photo}
+        photos={photos}
         onChange={(next) => {
-          setPhoto(next);
-          setPhotoDirty(!!next?.base64);
+          setPhotos(next);
           setPhotoError(null);
         }}
         error={photoError}
@@ -368,7 +375,7 @@ export default function EditLocationScreen() {
             setSaving(true);
             setPhotoError(null);
             try {
-              const uploaded = await uploadCover();
+              const uploaded = await uploadPhotos();
               if (uploaded) leaveAfterSave();
             } finally {
               setSaving(false);

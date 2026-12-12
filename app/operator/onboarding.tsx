@@ -14,7 +14,8 @@ import {
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
 import { parseListingCapacity } from '../../src/lib/listingCapacity';
-import { PHOTO_UPLOAD_ERROR, uploadLocationPhoto } from '../../src/lib/storageUpload';
+import type { ListingPhotoDraft } from '../../src/lib/listingPhotos';
+import { applyListingPhotos } from '../../src/lib/storageUpload';
 import { theme } from '../../src/lib/theme';
 import { showToast } from '../../src/stores/toastStore';
 import {
@@ -26,7 +27,6 @@ import {
   type RateType,
 } from '../../src/lib/rates';
 import type { Coordinate } from '../../src/components/map/types';
-import type { ProcessedImage } from '../../src/utils/processImage';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { listingMenuRoute } from '../../src/lib/listingRoutes';
 import { listingEmailStatus } from '../../src/lib/listingEmailSession';
@@ -64,7 +64,7 @@ export default function OnboardingScreen() {
   const [succeedingRate, setSucceedingRate] = React.useState('');
   const [rateSaved, setRateSaved] = React.useState(false);
   const [rules, setRules] = React.useState('');
-  const [photo, setPhoto] = React.useState<ProcessedImage | null>(null);
+  const [photos, setPhotos] = React.useState<ListingPhotoDraft[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [createdLocationId, setCreatedLocationId] = React.useState<string | null>(null);
@@ -116,17 +116,12 @@ export default function OnboardingScreen() {
     if (step > 1) setStep(step - 1);
   };
 
-  const uploadCover = async (locationId: string) => {
-    if (!photo) return true;
-    const uploaded = await uploadLocationPhoto({
-      locationId,
-      filename: 'facility.jpg',
-      base64: photo.base64,
-      contentType: photo.contentType,
-      isCover: true,
-    });
-    if (uploaded.error) {
-      setPhotoError(uploaded.error || PHOTO_UPLOAD_ERROR);
+  const uploadPhotos = async (locationId: string) => {
+    if (!photos.some((item) => item.base64)) return true;
+    const applied = await applyListingPhotos(locationId, photos, []);
+    setPhotos(applied.photos);
+    if (applied.error) {
+      setPhotoError(applied.error);
       return false;
     }
     setPhotoError(null);
@@ -220,8 +215,8 @@ export default function OnboardingScreen() {
         await initialize();
       }
 
-      if (photo && locationId) {
-        const uploaded = await uploadCover(locationId);
+      if (locationId && photos.some((item) => item.base64)) {
+        const uploaded = await uploadPhotos(locationId);
         if (!uploaded) {
           // Listing exists; let the operator retry the photo or continue without it.
           showToast(`Submitted ${locationName.trim()} for verification`, 'success');
@@ -503,7 +498,7 @@ export default function OnboardingScreen() {
 
       {step === 4 && (
         <View style={styles.stepContent} testID="onboarding-step-4">
-          <Text style={styles.stepHeading}>Rules and photo</Text>
+          <Text style={styles.stepHeading}>Rules and photos</Text>
 
           <Text style={styles.label}>House rules (optional)</Text>
           <TextInput
@@ -548,8 +543,8 @@ export default function OnboardingScreen() {
             </View>
           ) : null}
 
-          <Text style={styles.label}>Facility photo (optional)</Text>
-          <FacilityPhotoField photo={photo} onChange={setPhoto} testID="onboarding-photo" />
+          <Text style={styles.label}>Photos (optional)</Text>
+          <FacilityPhotoField photos={photos} onChange={setPhotos} testID="onboarding-photo" />
 
           {freeParking ? null : (
             <View style={styles.info}>
@@ -624,13 +619,20 @@ export default function OnboardingScreen() {
             </View>
           ) : null}
           <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Photo</Text>
-            {photo?.uri ? (
-              <Image
-                source={{ uri: photo.uri }}
-                style={styles.reviewPhoto}
-                testID="onboarding-photo-preview"
-              />
+            <Text style={styles.reviewLabel}>Photos</Text>
+            {photos.length ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                {photos.map((item, index) => (
+                  <Image
+                    key={item.key}
+                    source={{ uri: item.uri }}
+                    style={styles.reviewThumb}
+                    testID={
+                      index === 0 ? 'onboarding-photo-preview' : `onboarding-photo-preview-${index}`
+                    }
+                  />
+                ))}
+              </ScrollView>
             ) : (
               <Text style={styles.reviewValue}>None</Text>
             )}
@@ -792,11 +794,12 @@ const styles = StyleSheet.create({
     color: theme.colors.text.secondary,
     marginBottom: theme.spacing.md,
   },
-  reviewPhoto: {
-    width: '100%',
-    height: 160,
+  reviewThumb: {
+    width: 120,
+    height: 90,
     borderRadius: theme.borderRadius.md,
     backgroundColor: theme.colors.surfaceDark,
+    marginRight: theme.spacing.sm,
   },
   photoRetry: {
     paddingHorizontal: theme.spacing.lg,
