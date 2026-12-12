@@ -1,17 +1,18 @@
-# 🟧 Plan: first-launch onboarding screens (PAD-20, not built)
+# 🟧 Plan: first-launch onboarding with two paths (PAD-20, not built)
 
-Plan only (rj t286u, 13 Dec 2026). Nothing here is built. It is based on the app on
-`cursor/where-to-park-android-50c5` (`8fd1097`), the code behind 1.1.3 (24) on Google Play.
+Plan only (rj t286u, 13 Dec 2026). **Revised for rj t287u:** "What about having two paths? Begin by
+asking whether the user is looking for parking or owns a parking space." Nothing here is built. It is
+based on the app on `cursor/where-to-park-android-50c5` (`bcc5b7a`), the code behind 1.1.3 (24) on
+Google Play plus the web `app-ads.txt`.
 
-Items marked **Suggestion (optional)** go beyond "show the main features on first open".
+Items marked **Suggestion (optional)** go beyond the ask.
 
 ## 1. Goals
 
-- On the first open on a device, show in a few screens what Where To Park does for drivers and for
-  parking space owners, in plain, friendly words.
-- Get out of the way fast: **Skip** on every screen, and at most 4 screens.
-- Explain why the app asks for location before Android's own permission dialog appears, so more
-  people allow it.
+- On the first open on a device, ask what brings the person here, then show the main features for
+  that choice: drivers looking for parking, or owners with a parking space.
+- Keep it short: the choice screen plus 3 screens per path. **Skip** on every screen.
+- Explain why the app asks for location before Android's own dialog appears.
 - Keep guest use as it is today: searching, the map, listing details, rates and Navigate work
   without an account.
 
@@ -21,131 +22,171 @@ Items marked **Suggestion (optional)** go beyond "show the main features on firs
 |---|---|
 | Start | `app/index.tsx` redirects to `/search` (Find Parking). Shared search links keep their parameters. |
 | Startup order | `app/_layout.tsx` waits for the saved session (`initialized`), then shows the Stack. On the website, the **Open in app** bar sits above every screen. |
-| Guests | Can use the map and results sheet, place search, filters (vehicle, rate type, Free parking, ⚡ EV Charging, Show Full), sort, listing details (photos, rates, reviews), ETAs, Navigate, and shortcuts on the device. |
+| Guests | Map and results sheet, place search, filters (vehicle, rate type, Free parking, ⚡ EV Charging, Show Full), sort, listing details (photos, rates, reviews), ETAs, Navigate, shortcuts on the device. |
 | Signed-in drivers | Saved vehicles, reviews, reports, listing chat, reservation requests (where the owner allows them; `/reserve/...` sends guests to Sign in and back), Sessions, Notifications. |
-| Owners / staff | **List your parking space** in the sidebar (a guest is asked to sign in first), listings, areas, rates, availability, staff, walk-in check-in, sessions, payments and fees. |
-| Location permission | `src/hooks/useUserLocation.ts` asks **once, as soon as Find Parking opens**, if the answer is still undecided. After a denial it asks again only when ◎ is tapped. The pin picker on List Your Space / Edit listing uses the same hook. |
-| Notifications | `registerPushToken()` asks **only after sign-in**, never for guests, and never again after "Don't allow". |
-| Stored flags | AsyncStorage (on web it uses `localStorage`), e.g. the shortcuts merge prompt and the password-reset cooldown. The Open in app bar uses `sessionStorage`. |
-| Toasts | One app-wide toast at the top (`showToast`). |
-| Ads | AdMob banner on Android at the bottom of Find Parking, Listing details, Notifications, Sessions and Availability. |
-| Analytics | None in the app (no analytics SDK in `package.json`). |
+| Listing a space | Sidebar **List your parking space**: a guest goes to Sign in / create account with the prompt "Sign in or create an account to list your parking space" (`listSpaceSignInRoute()`), then to `/operator/onboarding`. A signed-in user whose email is not verified is sent to `/verify-email` first (`listSpaceRoute(verified)`); the listing form also checks again on submit. A new listing "stays hidden until an admin publishes it". |
+| Owner tools | Listings with pin, photos, rules and EV chargers; areas with their own spot counts; rates (hourly, daily, first hours then hourly, monthly, free parking, overnight); availability; staff invites; staff walk-in check-in and check-out, sessions, cash payments, extra fees. |
+| Location permission | `src/hooks/useUserLocation.ts` asks **once, as soon as Find Parking opens**, if undecided. After a denial it asks again only when ◎ is tapped. The pin picker on List Your Space / Edit listing uses the same hook, so opening listing setup also asks. |
+| Notifications | `registerPushToken()` asks **only after sign-in**, never for guests. |
+| Stored flags | AsyncStorage (on web it uses `localStorage`). |
+| Analytics | None in the app. |
 
 ## 3. When it shows
 
-- **First launch per device.** A flag `wtp-onboarding-seen` = `1` is written to AsyncStorage when the
-  user finishes or skips. It is read once at startup, next to the session restore, so the first
-  screen does not flash.
-- **Reinstall / cleared data:** the flag is gone, so onboarding shows again. That is expected.
-- **Existing users updating to the version that adds onboarding:** they have no flag, so they would
-  see it once. **Suggestion (optional):** treat a device that already has app data (saved shortcuts,
-  saved accounts, a signed-in session) as "seen" and skip onboarding for it.
-- **Android and web:** show on both, with the same screens. On web, the first visit to the site counts
-  as the first open. The website's **Open in app** bar is hidden while onboarding is showing, so the
-  two don't stack.
-- **Opened from a shared link or deep link** (a listing, a shared search, a notification):
-  **Suggestion (optional):** skip onboarding for that launch and show it on the next normal open, so a
-  shared listing opens straight away. Default in this plan: onboarding shows first, then the app
-  continues to the linked page.
-- **Skip:** a **Skip** text button at the top right of every screen. It marks onboarding as seen and
-  goes to Find Parking. The Android Back button on the first screen does the same; on later screens it
-  goes back one screen.
-- **See it again later:** **Suggestion (optional):** a "How Where To Park works" item in the sidebar
-  (for guests too) that opens the same screens without changing the flag.
+- **First launch per device.** `wtp-onboarding-seen` = `1` in AsyncStorage when the user finishes or
+  skips. It is read once at startup, next to the session restore, so nothing flashes.
+- **Reinstall / cleared data:** the flag is gone, so onboarding shows again.
+- **Existing users updating:** **Suggestion (optional):** treat a device that already has app data
+  (saved shortcuts, saved accounts, a signed-in session) as "seen".
+- **Android and web:** both, same screens. On web the first visit counts. The **Open in app** bar is
+  hidden while onboarding shows.
+- **Opened from a shared link or notification:** **Suggestion (optional):** open the link straight
+  away and show onboarding on the next normal open.
+- **Skip:** top right on every screen, including the choice screen. Marks onboarding as seen and
+  opens Find Parking.
+- **Back:** a back arrow at the top left of the first screen of either path returns to the choice
+  screen. Android Back does the same. Inside a path, Back goes to the previous screen of that path.
+  On the choice screen, Back leaves onboarding like Skip.
+- **See it again later:** **Suggestion (optional):** a "How Where To Park works" sidebar item that
+  opens the choice screen again.
 
-## 4. Proposed screens (4)
+## 4. Screens
 
-Swipe left/right or tap **Next**. Dots show progress. The last screen has the finish buttons.
+### Screen 1: choice (everyone)
+
+- Title: **Welcome to Where To Park**
+- Body: **What brings you here?**
+- Two big choice cards:
+  - **I'm looking for parking** (car icon) → driver path
+  - **I have a parking space** (pin / home icon) → owner path
+- **Skip** at the top right. Visual: the app logo / pin artwork (`assets/brand/`).
+
+### Driver path (3 screens)
 
 | # | Title | Body (one line) | Visual idea |
 |---|---|---|---|
-| 1 | **Find parking near you** | See parking lots and driveways around you, with how many spots are open right now. | App logo / pin artwork (`assets/brand/`) over a simple map drawing with green pins showing free spots. |
-| 2 | **Check spots, rates and EV charging** | Tap a pin for photos, rates in pesos and reviews, and filter for free parking or EV chargers. | Mock result card with a green "3 spots" badge, "₱50 / hour" and the ⚡ EV badge. |
-| 3 | **Reserve ahead and get directions** | Where the owner allows it, request a spot for later, then navigate with Google Maps or Waze. | Mock listing details with a "Reserve a spot" button and a "Navigate" button. |
-| 4 | **Have a space to rent out?** | List your parking space, set your rates, and let staff check vehicles in and out. | Mock "My listings" card, then the location explanation and buttons (below). |
+| D1 | **Find parking near you** | See parking lots and driveways around you, with how many spots are open right now. | Simple map drawing with green pins showing free spots. |
+| D2 | **Check spots, rates and EV charging** | Tap a pin for photos, rates in pesos and reviews, and filter for free parking or EV chargers. | Mock result card with a green "3 spots" badge, "₱50 / hour" and the ⚡ EV badge. |
+| D3 | **Reserve ahead and get directions** | Where the owner allows it, request a spot for later, then navigate with Google Maps or Waze. | Mock listing details with "Reserve a spot" and "Navigate". |
 
-Screen 4 ends with the location priming text and the buttons:
+D3 ends with the location priming and buttons:
 
 - Text: **Allow location to find parking near you.** "We use your location to show parking around you
   and how far away it is. You can also search for a place instead."
-- Primary button: **Allow location and start**. Shows Android's location dialog if it hasn't been
-  answered yet, then opens Find Parking.
-- Secondary text button: **Not now**. Opens Find Parking without asking.
-- Small link: **Sign in**. Opens the Sign in screen, then Find Parking. Guests can always sign in
-  later from the sidebar.
+- Primary: **Allow location and start**. Shows Android's location dialog if undecided, then opens
+  Find Parking as a guest.
+- Secondary: **Not now**. Opens Find Parking without asking.
+- Small link: **Sign in**. Opens Sign in, then Find Parking.
+
+### Owner path (3 screens)
+
+| # | Title | Body (one line) | Visual idea |
+|---|---|---|---|
+| O1 | **List your parking space** | Add a commercial lot or a spare driveway, with a map pin, photos and rules. | Mock "List Your Space" form with the pin on a small map. |
+| O2 | **Set rates, areas and availability** | Set hourly, daily or monthly rates, split your listing into areas, and keep open spots up to date. | Mock Rates screen with an hourly and a monthly rate, and an availability count. |
+| O3 | **Check vehicles in and out** | Invite staff to check vehicles in, track sessions and record payments. | Mock staff Session card with "Check In" and a balance. |
+
+O3 ends with buttons (no location priming on this path, see section 5):
+
+- Primary: **List my space**. Goes where the sidebar's **List your parking space** goes today:
+  - guest → Sign in / create account ("Sign in or create an account to list your parking space"),
+    then `/operator/onboarding`;
+  - signed in but email not verified → `/verify-email`, then listing setup;
+  - signed in and verified → `/operator/onboarding`.
+- Secondary: **Explore first**. Opens Find Parking as a guest, so owners can see how drivers see
+  listings.
+- Small note under the buttons: "You'll need an account with a verified email to list a space."
+
+### Progress dots
+
+Each path shows its own dots (3). The choice screen has none.
 
 ## 5. Permissions and sign-in
 
-- **Location:** today the OS dialog appears as soon as Find Parking opens, with no explanation. With
-  onboarding, the first-launch request moves to screen 4's **Allow location and start** button, and
-  Find Parking does not ask by itself on that first launch. If the user taps **Skip** or **Not now**,
-  Find Parking asks as it does today. After onboarding, nothing about location changes.
-  - If permission was already answered (allowed or denied), screen 4 leaves out the location text and
-    shows **Get started** instead.
-  - On web the browser asks when the page requests location; the same buttons work.
-- **Notifications:** unchanged. Still asked only after sign-in, so onboarding does not ask.
-  **Suggestion (optional):** a short explanation before that first notification prompt after sign-in.
-- **Guest vs sign-in:** onboarding ends as a guest on Find Parking by default. Sign-in is offered as a
-  small link, not required, because search works without an account.
+- **Location, driver path:** the first-launch request moves from Find Parking to D3's **Allow
+  location and start**. Find Parking does not ask by itself during onboarding. After **Skip**, **Not
+  now**, or finishing, later behaviour is unchanged. If permission was already answered, D3 shows
+  **Get started** instead.
+- **Location, owner path:** no location prompt in onboarding. If the owner taps **List my space**, the
+  listing setup's pin picker asks when it opens, as today. If the owner taps **Explore first**, Find
+  Parking asks as today.
+- **Web:** the browser asks when the page requests location; the same buttons work.
+- **Notifications:** unchanged, only after sign-in. **Suggestion (optional):** a short explanation
+  before that first prompt.
+- **Accounts:** the driver path ends as a guest with a Sign in link. The owner path offers sign-in /
+  sign-up through **List my space**, because listing needs an account and a verified email.
 
-## 6. Design and navigation
+## 6. Remembering the choice
 
-- **Look:** white background, `theme.colors.primary` (#2563eb) for buttons and active dots, text
-  colours from `theme.colors.text`, spacing from `theme.spacing`. Titles use `typography.h2`, body
-  uses `typography.body`. Buttons use the existing `Button` component (`primary` / `outline`).
-- **Visuals:** drawn mock cards built from the app's own styles (result card, badges), not
-  screenshots, so they stay sharp and follow later design changes. The app logo from `assets/brand/`.
-- **Layout:** full screen, no header. Illustration on top, title and body below, dots, then
-  **Next** / **Get started**. Honours the top and bottom safe areas (`useBottomInset`). Works on small
-  phones and in landscape by scrolling if needed.
-- **Pager:** a horizontal `FlatList` with `pagingEnabled`, like `ImageCarousel`. No new dependency.
-- **Accessibility:** each screen announces "Screen 2 of 4"; dots are hidden from screen readers;
-  buttons have labels and at least 48 dp touch targets; text follows the system font size; swipe is
-  not the only way to move (Next / Back).
-- **Ads:** no banner on the onboarding screens.
+- Save the choice as `wtp-onboarding-path` = `driver` | `owner` in AsyncStorage when a path is
+  finished. Skip on the choice screen saves nothing. Going back and picking the other path replaces it.
+- It is not needed for onboarding itself. **Suggestion (optional)** later uses:
+  - owners: show **List your parking space** more prominently, e.g. a card on Find Parking or at the
+    top of the sidebar, until they have a listing;
+  - after an owner signs up from **List my space**, nothing else changes; the account type stays as
+    the app sets it today.
 
-### Where it hooks in
+## 7. Design and navigation
 
-- Route `app/onboarding.tsx` (header hidden), added to the Stack in `app/_layout.tsx`.
-- `app/index.tsx`: if onboarding has not been seen, redirect to `/onboarding` (keeping any shared
-  search parameters to pass on afterwards); otherwise `/search` as today.
-- `src/lib/onboarding.ts`: read / write the flag, and the pure rule "show or not" (unit tested).
-- `src/screens/OnboardingScreen.tsx` and `src/components/onboarding/*`: the pager and slides.
-- `src/hooks/useUserLocation.ts`: on the first launch, don't auto-ask while onboarding is showing
-  (e.g. a small shared "location asked by onboarding" state), so the OS dialog waits for screen 4.
+- **Look:** white background, `theme.colors.primary` (#2563eb) for buttons, active dots and the
+  choice cards' borders; text from `theme.colors.text`; `Button` (`primary` / `outline`). Choice
+  cards: large touch targets (at least 72 dp tall), icon, bold label, optional one-line hint.
+- **Visuals:** mock cards drawn with the app's styles, not screenshots.
+- **Layout:** full screen, no header; back arrow and Skip in a top row; safe areas respected
+  (`useBottomInset`); scrolls on small screens.
+- **Pager:** one horizontal `FlatList` with `pagingEnabled` per path (like `ImageCarousel`), or one
+  list whose slides depend on the chosen path. No new dependency. Swiping back past the first screen
+  of a path returns to the choice screen.
+- **Accessibility:** cards are buttons with labels; each screen announces e.g. "Screen 2 of 3";
+  Next / Back buttons as well as swipe; 48 dp targets; system font size.
+- **Ads:** no banner during onboarding.
 
-## 7. Analytics
+### Files likely touched
 
-The app has no analytics today, so none is planned. **Suggestion (optional):** if analytics is added
-later, record onboarding started, skipped (and on which screen), finished, and whether location was
-allowed from screen 4.
+- `app/onboarding.tsx` (new, header hidden), added to the Stack in `app/_layout.tsx`.
+- `app/index.tsx`: redirect to `/onboarding` when not seen, keeping shared search parameters.
+- `src/lib/onboarding.ts` (new): flags, the show/skip rule, the path lists (unit tested).
+- `src/screens/OnboardingScreen.tsx`, `src/components/onboarding/*` (new): choice screen, paths.
+- `src/hooks/useUserLocation.ts`: don't auto-ask while onboarding is showing.
+- `src/lib/sidebar.ts`: reuse `listSpaceSignInRoute()` / `LIST_SPACE_PATH`; `src/lib/listingEmail.ts`
+  `listSpaceRoute(verified)` for signed-in users.
 
-## 8. Effort, tests, rollout
+## 8. Analytics
 
-- **Effort:** about 1–1.5 days for the basic version (4 screens, flag, Skip, location priming), plus
-  about half a day for the optional items if rj wants them.
-- **Unit tests** (`npm run test:unit`): the show/skip rule (first launch, flag set, existing-user data
-  if chosen), Skip / finish write the flag, and the screen list content.
+None in the app. **Suggestion (optional):** if added later, record the chosen path, skips per screen,
+finishes, location allowed from D3, and "List my space" taps.
+
+## 9. Effort, tests, rollout
+
+- **Effort:** about 2 days for the two-path version (choice screen, two paths, flags, location
+  priming, owner routing), plus about half a day for the optional items.
+- **Unit tests** (`npm run test:unit`): show/skip rule; path selection and back to choice; flags
+  written on finish / skip; the owner destination for guest, unverified and verified users (reusing
+  the existing route helpers).
 - **Typecheck and lint.**
-- **Staging check on a development build** (no screenshots): fresh install shows onboarding; swipe,
-  Next, Back and Skip; **Allow location and start** shows the OS dialog once; **Not now** and Skip
-  leave Find Parking to ask as today; reopening does not show onboarding; reinstall shows it again;
-  a shared listing link; web first visit, with the Open in app bar hidden during onboarding; signed-in
-  user after update.
-- **Rollout:** one commit on the working branch, tested against staging. It ships with the next
-  version rj asks to cut. No build or version bump for the plan.
+- **Staging check on a development build** (no screenshots): fresh install shows the choice; each
+  path forwards, back within a path, back arrow to the choice, switching paths; Skip on each screen;
+  D3 **Allow location and start** shows the dialog once, **Not now** doesn't; owner **List my space**
+  as guest → sign-in prompt → after sign-in and verification → listing setup; **Explore first** →
+  Find Parking; reopening doesn't show onboarding; reinstall does; web first visit; shared link.
+- **Rollout:** one commit on the working branch, tested against staging; ships with the next version
+  rj asks to cut. No build or version bump for the plan.
 
-## 9. Open questions for rj
+## 10. Open questions for rj
 
-1. **How many screens?** Recommend **4** (above). 3 is possible by merging screens 2 and 3.
-2. **Show on the website too?** Recommend **yes**, same screens, first visit per browser.
-3. **Existing users after the update:** show onboarding once, or skip it for devices that already
-   used the app? Recommend **skip it for existing users** (optional item).
-4. **Shared links / notifications on first open:** show onboarding first, or open the link straight
-   away? Recommend **open the link straight away** and show onboarding on the next normal open
-   (optional item).
-5. **Location priming:** move the first location request to the last onboarding screen? Recommend
-   **yes**, with **Not now** as the alternative.
-6. **Sign-in at the end:** offer a small **Sign in** link, or end straight on Find Parking as a guest?
-   Recommend the **small Sign in link**, guest by default.
-7. **See it again later** from the sidebar? Recommend **yes**, as an optional item.
+1. **Screens per path:** 3 each, after the choice screen? Recommend **3 + 3**.
+2. **Owner path ending:** **List my space** (sign-in / sign-up, then email verification, then listing
+   setup) plus **Explore first** (Find Parking)? Recommend **yes**.
+3. **Location prompt on the owner path:** ask in onboarding, or leave it to listing setup / Find
+   Parking as today? Recommend **leave it to today**, no prompt in the owner path.
+4. **Remember the choice?** Recommend **save it**, and only use it later as an optional suggestion
+   (e.g. a more prominent **List your parking space** for owners).
+5. **Show on the website too?** Recommend **yes**, first visit per browser.
+6. **Existing users after the update:** skip onboarding for devices that already used the app?
+   Recommend **yes** (optional item).
+7. **Shared links / notifications on first open:** open the link straight away and show onboarding
+   next time? Recommend **yes** (optional item).
+8. **Driver path location priming:** move the first location request to D3? Recommend **yes**, with
+   **Not now**.
+9. **Driver path sign-in:** end as a guest with a small **Sign in** link? Recommend **yes**.
+10. **See it again later** from the sidebar? Recommend **yes** (optional item).
