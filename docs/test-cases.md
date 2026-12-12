@@ -314,6 +314,8 @@ Unit: `src/lib/listingForm.test.ts`, `src/lib/rates.test.ts`
 **MANAGE-16.** On List Your Space and on Edit listing, press the header back button or the system back button, then press it again from a later step. **Expect:** a dialog asks "Leave this form?" and says what was entered will not be saved. Stay keeps the form. Leave closes it. The step Back button moves to the previous step without asking. After a successful submit, the form closes without asking.
 Unit: `src/lib/listingLeave.test.ts`
 
+**MANAGE-17.** On List Your Space step 4 and on Edit listing, enter Rules and save. **Expect:** the field is labeled Rules. The review shows that text, or None when it is blank. Reopening Edit shows the same text.
+
 ## Chat and notifications
 
 **CHAT-01.** Open Messages as a driver, then as staff. **Expect:** the driver sees their own conversations. Staff also see driver threads on their listings. A row shows the latest message and an unread mark. Opening a row opens that thread. A `driverId` on the chat route opens that driver's thread.

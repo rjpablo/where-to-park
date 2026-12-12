@@ -569,7 +569,7 @@ export default function OnboardingScreen() {
             <View style={styles.stepContent} testID="onboarding-step-4">
               <Text style={styles.stepHeading}>Rules and photos</Text>
 
-              <Text style={styles.label}>House rules (optional)</Text>
+              <Text style={styles.label}>Rules</Text>
               <TextInput
                 style={[styles.input, styles.textArea]}
                 value={rules}
