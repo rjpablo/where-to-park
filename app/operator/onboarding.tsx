@@ -664,14 +664,6 @@ export default function OnboardingScreen() {
 
               <Text style={styles.label}>Photos (optional)</Text>
               <FacilityPhotoField photos={photos} onChange={setPhotos} testID="onboarding-photo" />
-
-              {freeParking ? null : (
-                <View style={styles.info}>
-                  <Text style={styles.infoTitle}>Cash only (Phase 1)</Text>
-                  <Text style={styles.infoText}>✓ Accept cash at the location</Text>
-                  <Text style={styles.infoText}>✓ GCash/Maya come later — no commissions</Text>
-                </View>
-              )}
             </View>
           )}
 
