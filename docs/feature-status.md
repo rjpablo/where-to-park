@@ -119,10 +119,11 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | 🟢     | Every listing has a Main area. It cannot be renamed or deleted. Adding an area starts from + New area, and the name form opens in a sheet |
 | 🟢     | An area can monitor a spot count and can limit vehicle types. No types selected means every type                                          |
-| 🟢     | Free spots are total minus started open sessions, minus Reserved, minus Unavailable, and never below zero                                 |
+| 🟢     | Free spots are total minus started open sessions, minus Reserved, minus Unavailable, 🟧 plus the manual Free Spots −/+ adjustment, and never below zero (may be above the total)                                 |
 | 🟢     | The Full switch makes drivers see zero spots. A listing is full only when every relevant area is full                                     |
 | 🟢     | A future reservation does not take a spot until it starts                                                                                 |
 | 🟢     | Availability is per area, with Sessions and Reservations tabs and a plate filter on each                                                  |
+| 🟢     | 🟧 Availability 'Free Spots' (was 'Available Spaces') shows the number only, with − and + buttons that save straight away; − stops at 0, + may go above the total |
 | 🟢     | Available slots editor sets Reserved and Unavailable for the area. They are not named bays                                                |
 | 🔴     | Named spots (slots mode): each bay available, occupied, Reserved, or Unavailable, with size limits                                        |
 | 🔴     | Search that hides a listing when the vehicle is taller or wider than the spot                                                             |
