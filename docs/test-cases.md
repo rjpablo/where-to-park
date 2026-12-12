@@ -126,7 +126,7 @@ Unit: `src/lib/sitemap.test.ts`
 
 ## Listing details
 
-**LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. Overview shows the name, a Verified or Unverified badge, the address, who listed it, how many people are viewing, free spots, and when availability was last updated.
+**LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. The header shows the name, a Verified or Unverified badge, the hours when they are set, who listed it, how many people are viewing, free spots, and when availability was last updated. Overview shows the address.
 Unit: `src/lib/detailTabs.test.ts`, `src/lib/viewerPresence.test.ts`
 
 **LISTING-02b.** 🟧 Open a listing with EV chargers, then one without. **Expect:** the first shows an outlined green ⚡ EV chargers badge next to the name; the second shows none.
@@ -139,16 +139,20 @@ Unit: `src/lib/rates.test.ts` (`cardRateText`)
 **LISTING-04.** Open the same listing as an owner or manager. **Expect:** Allow overnight is shown. Turning it on requires a start time, an end time, and a price greater than 0. The times must differ. A window that crosses midnight is accepted.
 Unit: `src/lib/overnight.test.ts`
 
-**LISTING-05.** Open a listing that allows reservation requests, then one that does not. **Expect:** the first shows Reserve a spot. The second says reservations are not allowed.
+**LISTING-05.** Open a listing that allows reservation requests, then one that does not. **Expect:** the first shows Reserve a spot as an outline button under Navigate. The second says reservations are not allowed.
 Unit: `src/lib/reservations.test.ts`
 
-**LISTING-06.** Tap Navigate. **Expect:** the chosen maps app opens for that pin.
+**LISTING-06.** Tap Navigate in the header. **Expect:** the button has a navigate icon and sits with Open Chat. The chosen maps app opens for that pin.
 Unit: `src/lib/navigation.test.ts`
 
-**LISTING-07.** As a guest, look for Report listing and Open Chat. **Expect:** Report listing is absent until sign-in. Open Chat is at the bottom and opens that listing's thread, asking for sign-in when needed.
+**LISTING-07.** As a guest, look for Report listing and Open Chat. **Expect:** Report listing is absent until sign-in. A signed-in driver sees it at the bottom of the tabs, and the form opens in a sheet. The listing's owner, managers, and staff do not see it. Staff assigned only to other listings still do. Open Chat is in the header with Navigate and opens that listing's thread, asking for sign-in when needed.
+Unit: `src/lib/listingReport.test.ts`
 
-**LISTING-08.** Open the photo strip, then the Photos tab. **Expect:** the strip opens a full-screen viewer. Photos are the operator's gallery plus review photos. Review photos are tagged "From a review". The Photos tab is a grid of the same collection.
+**LISTING-08.** Open the photo strip, then the Photos tab. **Expect:** the strip opens a full-screen viewer. Photos are the operator's gallery plus review photos. Review photos are tagged "From a review". For a guest, the Photos tab is a grid of the same collection.
 Unit: `src/lib/photoCollection.test.ts`, `src/lib/carousel.test.ts`, `src/lib/reviewPhotos.test.ts`
+
+**LISTING-11.** On the Photos tab as an owner or manager, add a photo, drag it to a new place, then delete one. **Expect:** listing photos stay in the grid. They can be added (up to 8; the first is the cover) and dragged into a new order. Delete is an overlay button and asks before removing the photo. Review photos cannot be dragged or deleted here. A guest does not see these controls.
+Unit: `src/lib/photoCollection.test.ts`
 
 **LISTING-09.** As a signed-in driver, write a review with stars, text, and photos, then report someone else's review. **Expect:** the review is saved. A review can be reported. The photo cap is 5.
 Unit: `src/lib/listingReview.test.ts`, `src/lib/reviewPhotos.test.ts`, `src/lib/rating.test.ts`

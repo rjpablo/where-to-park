@@ -51,12 +51,12 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | Status | Feature                                                                                                           |
 | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | 🟢     | Overview, Reviews, and Photos                                                                                     |
-| 🟢     | Verified or Unverified badge, address, who listed it, viewers, free spots, and when availability was last updated |
-| 🟢     | Photo strip and full-screen viewer. Review photos are tagged "From a review"                                      |
+| 🟢     | Verified or Unverified badge, hours, who listed it, viewers, free spots, and when availability was last updated. Address is on Overview |
+| 🟢     | Photo strip and full-screen viewer. Review photos are tagged "From a review". Owners and managers add listing photos, drag them into order, and delete one from an overlay button after confirming |
 | 🟢     | Free parking shows Free parking instead of rates and hides overnight                                              |
-| 🟢     | Reserve a spot only when the listing allows requests                                                              |
-| 🟢     | Navigate opens the chosen maps app at the pin                                                                     |
-| 🟢     | Report listing after sign-in. Open Chat at the bottom                                                             |
+| 🟢     | Reserve a spot, an outline button under Navigate, only when the listing allows requests                         |
+| 🟢     | Navigate, with an icon, and Open Chat sit in the header. Navigate opens the chosen maps app at the pin            |
+| 🟢     | Report listing at the bottom of the tabs for a signed-in driver. Hidden from the listing's owner, managers, and staff. The form opens in a sheet |
 | 🟢     | Signed-in drivers write a review with stars, text, and up to 5 photos, and can report a review                    |
 | 🟢     | Add shortcut, reorder, and delete. Guest shortcuts can merge into the account on sign-in                          |
 | 🟢     | Owners and managers edit Allow overnight (start, end, price; the window may cross midnight)                       |
