@@ -19,15 +19,19 @@ import { SessionSummary, sessionCardStyles } from '../../src/components/SessionS
 import { fetchActiveSessions } from '../../src/lib/activeSessions';
 import { filterByPlate, isReservation } from '../../src/lib/walkIn';
 import { FilterDropdown } from '../../src/components/FilterDropdown';
+import { canDecreaseFreeSpots, freeSpotsShown, stepFreeSpots } from '../../src/lib/freeSpots';
 import {
   AREA_SELECT,
   areaErrorMessage,
-  areaStatusText,
   defaultAreaId,
   listingAvailability,
   sortAreas,
   type Area,
 } from '../../src/lib/areas';
+
+// The pencil to the Available slots editor (Reserved/Unavailable) is hidden for now
+// (rj, Dec 13 2026: "We'll not use that for now"). Set to true to show it again.
+const SHOW_SLOTS_EDITOR_BUTTON = false;
 
 export default function AvailabilityScreen() {
   // Edge-to-edge: the content ends just above the navigation bar (one inset), or just above
@@ -54,6 +58,8 @@ export default function AvailabilityScreen() {
   const [areas, setAreas] = useState<Area[]>([]);
   const [areaId, setAreaId] = useState<string | null>(areaParam ?? null);
   const [savingFull, setSavingFull] = useState(false);
+  // Free Spots -/+ (rj, Dec 13 2026): saved straight away, one change at a time per area.
+  const [savingSpots, setSavingSpots] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -156,6 +162,33 @@ export default function AvailabilityScreen() {
     }
   };
 
+  const stepSpots = async (delta: -1 | 1) => {
+    const target = areas.find((x) => x.id === areaId);
+    if (!target || savingSpots) return;
+    const current = freeSpotsShown(target.area_counted);
+    const next = stepFreeSpots(current, delta);
+    if (next === current) return;
+    setNotice(null);
+    setSavingSpots(true);
+    const prev = areas;
+    setAreas(areas.map((x) => (x.id === target.id ? { ...x, area_counted: next } : x)));
+    try {
+      const { data, error: rpcError } = await supabase.rpc('adjust_area_free_spots', {
+        p_area_id: target.id,
+        p_delta: delta,
+      });
+      if (rpcError || data?.error) {
+        setAreas(prev);
+        setNotice(rpcError?.message || areaErrorMessage(data?.error));
+        return;
+      }
+      await loadLocationData();
+      await loadSessions();
+    } finally {
+      setSavingSpots(false);
+    }
+  };
+
   if (loading && !location) {
     return (
       <View style={[styles.container, styles.centered]} testID="availability-loading">
@@ -234,27 +267,54 @@ export default function AvailabilityScreen() {
           ) : null}
           {monitored ? (
             <>
-              <Text style={styles.countLabel}>Available Spaces</Text>
+              <Text style={styles.countLabel}>Free Spots</Text>
               <View style={styles.countRow}>
-                <Text style={styles.countNumber} testID="availability-status">
-                  {area ? areaStatusText(area) : '-'}
+                {/* -/+ change the free count straight away; "-" stops at 0, "+" may go
+                    above the area's total spots. The "/ total" is no longer shown. */}
+                <TouchableOpacity
+                  style={[
+                    styles.spotStep,
+                    (!area || !canDecreaseFreeSpots(area.area_counted)) && styles.spotStepDisabled,
+                  ]}
+                  onPress={() => stepSpots(-1)}
+                  disabled={!area || savingSpots || !canDecreaseFreeSpots(area.area_counted)}
+                  accessibilityRole="button"
+                  accessibilityLabel="One fewer free spot"
+                  testID="free-spots-minus"
+                >
+                  <Text style={styles.spotStepText}>−</Text>
+                </TouchableOpacity>
+                <Text style={[styles.countNumber, styles.spotCount]} testID="availability-status">
+                  {area ? freeSpotsShown(area.area_counted) : '-'}
                 </Text>
                 <TouchableOpacity
-                  style={styles.pencil}
-                  onPress={() =>
-                    area &&
-                    router.push({
-                      pathname: '/operator/slots-editor',
-                      params: { locationId: location.id, areaId: area.id },
-                    })
-                  }
+                  style={styles.spotStep}
+                  onPress={() => stepSpots(1)}
+                  disabled={!area || savingSpots}
                   accessibilityRole="button"
-                  accessibilityLabel="Edit reserved and unavailable spaces"
-                  hitSlop={8}
-                  testID="slots-edit"
+                  accessibilityLabel="One more free spot"
+                  testID="free-spots-plus"
                 >
-                  <Text style={styles.pencilText}>✎</Text>
+                  <Text style={styles.spotStepText}>+</Text>
                 </TouchableOpacity>
+                {SHOW_SLOTS_EDITOR_BUTTON ? (
+                  <TouchableOpacity
+                    style={styles.pencil}
+                    onPress={() =>
+                      area &&
+                      router.push({
+                        pathname: '/operator/slots-editor',
+                        params: { locationId: location.id, areaId: area.id },
+                      })
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit reserved and unavailable spaces"
+                    hitSlop={8}
+                    testID="slots-edit"
+                  >
+                    <Text style={styles.pencilText}>✎</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
               {full ? (
                 <Text style={styles.fullNote} testID="availability-full-note">
@@ -303,6 +363,11 @@ export default function AvailabilityScreen() {
                 disabled={savingFull || !area}
                 trackColor={{ true: theme.colors.danger, false: theme.colors.border }}
                 accessibilityLabel="Mark this area as full"
+                // The round thumb keeps its default (off) colour when Full is on (rj, Dec 13
+                // 2026). Web turns it green (#009688) through activeThumbColor; Android/iOS
+                // use thumbColor for the on state too.
+                thumbColor={full ? '#fafafa' : undefined}
+                {...({ activeThumbColor: '#fafafa' } as object)}
                 testID="full-switch"
               />
             </View>
@@ -492,6 +557,18 @@ const styles = StyleSheet.create({
   },
   fullLabel: { ...theme.typography.body, fontWeight: '700' },
   countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
+  spotStep: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: theme.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...theme.shadows.md,
+  },
+  spotStepDisabled: { opacity: 0.35 },
+  spotStepText: { color: '#fff', fontSize: 30, lineHeight: 34, fontWeight: '700' },
+  spotCount: { minWidth: 64, textAlign: 'center' },
   pencil: {
     width: 36,
     height: 36,
