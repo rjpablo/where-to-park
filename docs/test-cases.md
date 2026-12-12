@@ -319,6 +319,9 @@ Unit: `src/lib/listingLeave.test.ts`
 **MANAGE-18.** On List Your Space and on Edit listing, pick Car and Motorcycle, then save. Repeat with every type off. **Expect:** the default area allows only the picked types. With none picked it allows every type. Other areas are unchanged. The review says Car, Motorcycle, or All vehicles.
 Unit: `src/lib/areas.test.ts`
 
+**MANAGE-19.** On List Your Space and on Edit listing, leave Open all day off and try to continue without times, then pick an opening and closing time with the system time picker. Turn Open all day on and save. **Expect:** the time fields are shown first. Missing times are outlined. The review and Listing details show the times, or Open all day. Reopening Edit shows the saved choice.
+Unit: `src/lib/listingHours.test.ts`
+
 ## Chat and notifications
 
 **CHAT-01.** Open Messages as a driver, then as staff. **Expect:** the driver sees their own conversations. Staff also see driver threads on their listings. A row shows the latest message and an unread mark. Opening a row opens that thread. A `driverId` on the chat route opens that driver's thread.

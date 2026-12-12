@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TextInput, ScrollView, Image, Switch } from 're
 import { useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { FacilityPhotoField } from '../../src/components/FacilityPhotoField';
+import { ListingHoursFields } from '../../src/components/ListingHoursFields';
 import { VehicleTypeChips } from '../../src/components/VehicleTypeChips';
 import { ListingLeaveDialog } from '../../src/components/ListingLeaveDialog';
 import { EvChargersSwitch } from '../../src/components/EvChargersSwitch';
@@ -16,6 +17,7 @@ import {
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
 import { vehicleTypesLabel, vehicleTypesToStore } from '../../src/lib/areas';
+import { describeListingHours, listingHoursIssue } from '../../src/lib/listingHours';
 import { parseListingCapacity, reviewCapacityLabel } from '../../src/lib/listingCapacity';
 import { VEHICLE_TYPES, VEHICLE_TYPE_LABELS, type VehicleType } from '../../src/lib/searchFilters';
 import type { ListingPhotoDraft } from '../../src/lib/listingPhotos';
@@ -62,6 +64,10 @@ export default function OnboardingScreen() {
   const [listingType, setListingType] = React.useState<ListingType>('commercial');
   const [vehicleTypes, setVehicleTypes] = React.useState<VehicleType[]>([]);
   const vehicleTypesApplied = React.useRef(false);
+  const [openAllDay, setOpenAllDay] = React.useState(false);
+  const [opens, setOpens] = React.useState('');
+  const [closes, setCloses] = React.useState('');
+  const hoursApplied = React.useRef(false);
   const [pin, setPin] = React.useState<Coordinate>({ latitude: 16.412, longitude: 120.596 });
   const [capacity, setCapacity] = React.useState('10');
   const [trackCapacity, setTrackCapacity] = React.useState(false);
@@ -113,9 +119,13 @@ export default function OnboardingScreen() {
     setError(null);
     const parsed = parseListingCapacity(capacity);
     const rateField = invalidDefaultRateField(rateInput);
+    const hoursIssue = listingHoursIssue(openAllDay, opens, closes);
     const issues = listingIssues(
       step === 1
-        ? [nameListingIssue(locationName)]
+        ? [
+            nameListingIssue(locationName),
+            messageListingIssue(hoursIssue?.field ?? 'opens', hoursIssue?.message ?? null),
+          ]
         : step === 3
           ? [
               messageListingIssue('capacity', 'error' in parsed ? parsed.error : null),
@@ -157,7 +167,9 @@ export default function OnboardingScreen() {
 
   const handleFinish = async () => {
     const parsedCapacity = parseListingCapacity(capacity);
+    const hoursIssue = listingHoursIssue(openAllDay, opens, closes);
     const issues = listingIssues([
+      messageListingIssue(hoursIssue?.field ?? 'opens', hoursIssue?.message ?? null),
       messageListingIssue('reservationNote', reservationNoteError(reservationNote)),
       messageListingIssue('capacity', 'error' in parsedCapacity ? parsedCapacity.error : null),
     ]);
@@ -236,6 +248,20 @@ export default function OnboardingScreen() {
           }
         }
         vehicleTypesApplied.current = true;
+      }
+
+      if (locationId && !hoursApplied.current) {
+        const { data: hoursData, error: hoursError } = await supabase.rpc('set_listing_hours', {
+          p_location_id: locationId,
+          p_open_all_day: openAllDay,
+          p_opens: openAllDay ? null : opens,
+          p_closes: openAllDay ? null : closes,
+        });
+        if (hoursError || hoursData?.error) {
+          setError('Listing created, but the business hours were not saved. Tap Retry.');
+          return;
+        }
+        hoursApplied.current = true;
       }
 
       if (!freeParking && rateType !== 'hourly' && !rateSaved && locationId) {
@@ -384,6 +410,39 @@ export default function OnboardingScreen() {
                 value={vehicleTypes}
                 onChange={setVehicleTypes}
                 testID="onboarding-vehicles"
+              />
+
+              <Text style={styles.label}>Business hours</Text>
+              <ListingHoursFields
+                allDay={openAllDay}
+                opens={opens}
+                closes={closes}
+                onAllDay={(value) => {
+                  setOpenAllDay(value);
+                  fields.clear('opens');
+                  fields.clear('closes');
+                }}
+                onOpens={(value) => {
+                  setOpens(value);
+                  fields.clear('opens');
+                }}
+                onCloses={(value) => {
+                  setCloses(value);
+                  fields.clear('closes');
+                }}
+                opensBox={fields.bindBox('opens')}
+                closesBox={fields.bindBox('closes')}
+                opensStyle={
+                  fields.invalid.includes('opens')
+                    ? { borderColor: theme.colors.danger, borderWidth: 2, borderRadius: 8 }
+                    : undefined
+                }
+                closesStyle={
+                  fields.invalid.includes('closes')
+                    ? { borderColor: theme.colors.danger, borderWidth: 2, borderRadius: 8 }
+                    : undefined
+                }
+                testID="onboarding-hours"
               />
 
               <EvChargersSwitch
@@ -684,6 +743,12 @@ export default function OnboardingScreen() {
               <View style={styles.reviewItem}>
                 <Text style={styles.reviewLabel}>Type</Text>
                 <Text style={styles.reviewValue}>{listingType}</Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Hours</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-hours">
+                  {describeListingHours(openAllDay, opens, closes)}
+                </Text>
               </View>
               <View style={styles.reviewItem}>
                 <Text style={styles.reviewLabel}>Vehicles</Text>

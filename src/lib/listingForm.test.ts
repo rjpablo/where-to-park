@@ -23,6 +23,8 @@ test('listingIssues keeps only the fields that failed, in order', () => {
     ['name', 'hourly']
   );
   assert.equal(stepForListingField(issues[0].field), 1);
+  assert.equal(stepForListingField('opens'), 1);
+  assert.equal(stepForListingField('closes'), 1);
   assert.equal(stepForListingField('capacity'), 3);
   assert.equal(stepForListingField('reservationNote'), 4);
 });

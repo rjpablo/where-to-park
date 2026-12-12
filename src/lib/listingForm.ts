@@ -8,7 +8,9 @@ export type ListingFieldId =
   | 'firstHours'
   | 'firstAmount'
   | 'succeeding'
-  | 'reservationNote';
+  | 'reservationNote'
+  | 'opens'
+  | 'closes';
 
 export type ListingIssue = { field: ListingFieldId; message: string };
 
@@ -31,7 +33,7 @@ export function listingIssues(candidates: (ListingIssue | null)[]): ListingIssue
 
 /** List Your Space step that shows this field. Rate and capacity share step 3. */
 export function stepForListingField(field: ListingFieldId): number {
-  if (field === 'name') return 1;
+  if (field === 'name' || field === 'opens' || field === 'closes') return 1;
   if (field === 'reservationNote') return 4;
   return 3;
 }

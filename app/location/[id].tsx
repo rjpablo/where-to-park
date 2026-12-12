@@ -37,6 +37,7 @@ import {
   sortReviewPhotos,
 } from '../../src/lib/reviewPhotos';
 import { pickProcessedImage, processWebFile } from '../../src/utils/processImage';
+import { describeListingHours } from '../../src/lib/listingHours';
 import { theme } from '../../src/lib/theme';
 import { showToast } from '../../src/stores/toastStore';
 import { Ionicons } from '@expo/vector-icons';
@@ -746,6 +747,23 @@ export default function LocationDetailScreen() {
                   onSaved={loadLocation}
                 />
               )}
+
+              {describeListingHours(
+                location.open_all_day,
+                location.opens_at,
+                location.closes_at
+              ) ? (
+                <View style={styles.section} testID="location-hours">
+                  <Text style={styles.sectionTitle}>Hours</Text>
+                  <Text style={styles.policyText}>
+                    {describeListingHours(
+                      location.open_all_day,
+                      location.opens_at,
+                      location.closes_at
+                    )}
+                  </Text>
+                </View>
+              ) : null}
 
               {/* Rules & Policies */}
               {location.location_policies?.length > 0 && (

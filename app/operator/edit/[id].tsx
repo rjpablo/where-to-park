@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../../src/components/Button';
 import { EvChargersSwitch } from '../../../src/components/EvChargersSwitch';
 import { FacilityPhotoField } from '../../../src/components/FacilityPhotoField';
+import { ListingHoursFields } from '../../../src/components/ListingHoursFields';
 import { VehicleTypeChips } from '../../../src/components/VehicleTypeChips';
 import { ListingLeaveDialog } from '../../../src/components/ListingLeaveDialog';
 import { MapPinPicker } from '../../../src/components/map/MapPinPicker';
@@ -32,6 +33,7 @@ import { useBottomInset } from '../../../src/hooks/useBottomInset';
 import { useConfirmLeave } from '../../../src/hooks/useConfirmLeave';
 import { useInvalidFields } from '../../../src/hooks/useInvalidFields';
 import { listingIssues, messageListingIssue, nameListingIssue } from '../../../src/lib/listingForm';
+import { listingClock, listingHoursIssue } from '../../../src/lib/listingHours';
 
 export default function EditLocationScreen() {
   // Edge-to-edge: the content ends just above the navigation bar (one inset).
@@ -58,6 +60,9 @@ export default function EditLocationScreen() {
     monitored: boolean;
   } | null>(null);
   const [vehicleTypes, setVehicleTypes] = React.useState<VehicleType[]>([]);
+  const [openAllDay, setOpenAllDay] = React.useState(false);
+  const [opens, setOpens] = React.useState('');
+  const [closes, setCloses] = React.useState('');
   const [capacity, setCapacity] = React.useState('');
   const [pin, setPin] = React.useState<Coordinate>({ latitude: 16.412, longitude: 120.596 });
   // The pin as last saved (null until loaded); 'Restore saved pin' goes back here.
@@ -77,7 +82,7 @@ export default function EditLocationScreen() {
         const { data, error: fetchError } = await supabase
           .from('locations')
           .select(
-            'name, address, rules, capacity, is_free, has_ev_chargers, location_photos(id, storage_path, is_cover), location_policies(reservations_enabled, reservation_note)'
+            'name, address, rules, capacity, is_free, has_ev_chargers, open_all_day, opens_at, closes_at, location_photos(id, storage_path, is_cover), location_policies(reservations_enabled, reservation_note)'
           )
           .eq('id', id)
           .single();
@@ -90,6 +95,9 @@ export default function EditLocationScreen() {
           : data.location_policies;
         setAllowReservations(policy?.reservations_enabled === true);
         setReservationNote(policy?.reservation_note || '');
+        setOpenAllDay(data.open_all_day === true);
+        setOpens(listingClock(data.opens_at));
+        setCloses(listingClock(data.closes_at));
         setFreeParking(data.is_free === true);
         freeWasOn.current = data.is_free === true;
         setHasEvChargers(data.has_ev_chargers === true);
@@ -187,8 +195,10 @@ export default function EditLocationScreen() {
     setSaving(true);
     setError(null);
     setPhotoError(null);
+    const hoursIssue = listingHoursIssue(openAllDay, opens, closes);
     const issues = listingIssues([
       nameListingIssue(name),
+      messageListingIssue(hoursIssue?.field ?? 'opens', hoursIssue?.message ?? null),
       messageListingIssue('reservationNote', reservationNoteError(reservationNote)),
     ]);
     if (issues.length) {
@@ -211,6 +221,16 @@ export default function EditLocationScreen() {
         p_rules: rules,
       });
       if (rpcError) throw rpcError;
+      const { data: hoursData, error: hoursError } = await supabase.rpc('set_listing_hours', {
+        p_location_id: id,
+        p_open_all_day: openAllDay,
+        p_opens: openAllDay ? null : opens,
+        p_closes: openAllDay ? null : closes,
+      });
+      if (hoursError || hoursData?.error) {
+        setError(hoursError?.message || 'Could not save business hours.');
+        return;
+      }
       if (data?.error) {
         setError(String(data.error));
         return;
@@ -330,6 +350,39 @@ export default function EditLocationScreen() {
             value={vehicleTypes}
             onChange={setVehicleTypes}
             testID="edit-vehicles"
+          />
+
+          <Text style={styles.label}>Business hours</Text>
+          <ListingHoursFields
+            allDay={openAllDay}
+            opens={opens}
+            closes={closes}
+            onAllDay={(value) => {
+              setOpenAllDay(value);
+              fields.clear('opens');
+              fields.clear('closes');
+            }}
+            onOpens={(value) => {
+              setOpens(value);
+              fields.clear('opens');
+            }}
+            onCloses={(value) => {
+              setCloses(value);
+              fields.clear('closes');
+            }}
+            opensBox={fields.bindBox('opens')}
+            closesBox={fields.bindBox('closes')}
+            opensStyle={
+              fields.invalid.includes('opens')
+                ? { borderColor: theme.colors.danger, borderWidth: 2, borderRadius: 8 }
+                : undefined
+            }
+            closesStyle={
+              fields.invalid.includes('closes')
+                ? { borderColor: theme.colors.danger, borderWidth: 2, borderRadius: 8 }
+                : undefined
+            }
+            testID="edit-hours"
           />
 
           <Text style={styles.label}>Rules</Text>
