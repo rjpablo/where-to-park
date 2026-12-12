@@ -69,7 +69,7 @@ async function townCentre(label, near) {
 }
 
 /** The search page's default distance (km) for a link without `r`. */
-const SEARCH_KM = 3;
+const SEARCH_KM = 1.5;
 
 async function listingAreas() {
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -90,7 +90,7 @@ async function listingAreas() {
   for (const area of areas) {
     await sleep(300);
     const centre = await townCentre(area.label, area).catch(() => null);
-    // Use the town centre only when the page opened there (3 km default search
+    // Use the town centre only when the page opened there (1.5 km default search
     // distance) still shows every listing of the area; otherwise keep their centre.
     const mine = points.filter((p) => normalLabel(p.city ?? '') === normalLabel(area.label));
     if (centre && mine.every((p) => distanceKm(centre, p) <= SEARCH_KM)) Object.assign(area, centre);

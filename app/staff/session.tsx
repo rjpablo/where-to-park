@@ -17,6 +17,7 @@ import { AREA_SELECT, areaAllowsVehicle, sortAreas, type Area } from '../../src/
 import { reservationErrorMessage, plannedPriceDetail } from '../../src/lib/reservations';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import {
@@ -36,6 +37,7 @@ import {
   setRateLabel,
 } from '../../src/lib/walkIn';
 import { VEHICLE_TYPE_LABELS, type VehicleType } from '../../src/lib/searchFilters';
+import { Ionicons } from '@expo/vector-icons';
 import { formatLocalDateTime, formatPeso } from '../../src/utils/formatters';
 
 // One session (opened from Active Sessions or the Availability Sessions tab): see the amount
@@ -47,22 +49,13 @@ export default function SessionScreen() {
   const params = useLocalSearchParams<{
     id?: string | string[];
     from?: string | string[];
-    notice?: string | string[];
   }>();
   const id = firstParam(params.id);
   // Opened from the Availability Sessions tab: end / cancel return there instead.
   const from = firstParam(params.from);
   const [d, setD] = React.useState<any>(null);
   const [error, setError] = React.useState<string | null>(null);
-  // 'Session saved' / 'Payment … recorded' handed back by the Edit / Pay screens.
-  const returnedNotice = firstParam(params.notice) || null;
-  const [localNotice, setLocalNotice] = React.useState<string | null>(null);
-  const notice = localNotice ?? returnedNotice;
   const router = useRouter();
-  const setNotice = (text: string | null) => {
-    setLocalNotice(text);
-    if (returnedNotice) router.setParams({ notice: undefined });
-  };
   const [showPayments, setShowPayments] = React.useState(false);
   const [confirmFee, setConfirmFee] = React.useState<string | null>(null);
   const [feeError, setFeeError] = React.useState<string | null>(null);
@@ -105,9 +98,9 @@ export default function SessionScreen() {
 
   useFocusEffect(
     React.useCallback(() => {
-      // Back from Edit details / Apply payment / Add fee: show their notice, drop a stale
-      // 'settle first' and any open fee confirmation.
-      setLocalNotice(null);
+      // Back from Edit details / Apply payment / Add fee: drop a stale 'settle first'
+      // and any open fee confirmation. Success messages are toasts (shown by those
+      // screens or by the actions below) and stay visible over this page.
       setEndError(null);
       setConfirmFee(null);
       setFeeError(null);
@@ -132,7 +125,7 @@ export default function SessionScreen() {
       }
       setConfirmFee(null);
       setEndError(null);
-      setNotice(`Removed ${data.description} ${formatPeso(data.amount)}`);
+      showToast(`Removed ${data.description} ${formatPeso(data.amount)}`, 'success');
       await load();
     } finally {
       setRemoving(false);
@@ -156,7 +149,7 @@ export default function SessionScreen() {
         setPayError(e?.message || walkInErrorMessage(data?.error, data?.refundable));
         return;
       }
-      setNotice(`Refund of ${formatPeso(Number(payAmount))} recorded`);
+      showToast(`Refund of ${formatPeso(Number(payAmount))} recorded`, 'success');
       setPayAmount('');
       setPayNote('');
       await load();
@@ -194,10 +187,10 @@ export default function SessionScreen() {
         await load();
         return;
       }
+      showToast(`Reservation cancelled: ${d.session.plate}`, 'success');
       router.dismissTo(
         sessionReturnRoute(from, {
           locationId: d.session.location_id,
-          cancelled: d.session.plate,
         })
       );
     } finally {
@@ -215,7 +208,7 @@ export default function SessionScreen() {
         await load();
         return;
       }
-      setNotice('Reservation approved');
+      showToast('Reservation approved', 'success');
       await load();
     } finally {
       setApproving(false);
@@ -233,7 +226,7 @@ export default function SessionScreen() {
         await load();
         return;
       }
-      setNotice('Reservation rejected');
+      showToast('Reservation rejected', 'success');
       await load();
     } finally {
       setRejecting(false);
@@ -251,7 +244,7 @@ export default function SessionScreen() {
       setAreaError(reservationErrorMessage(data?.error || e?.message));
       return;
     }
-    setNotice('Area updated');
+    showToast('Area updated', 'success');
     await load();
   };
 
@@ -273,9 +266,8 @@ export default function SessionScreen() {
       // Staff are pushed by the server (notifications trigger -> send-push), not from here.
       // Back to the Active Sessions screen already in the stack (or open it), not a
       // second copy on top.
-      router.dismissTo(
-        sessionReturnRoute(from, { locationId: d.session.location_id, ended: d.session.plate })
-      );
+      showToast(`Session ended: ${d.session.plate}`, 'success');
+      router.dismissTo(sessionReturnRoute(from, { locationId: d.session.location_id }));
     } finally {
       setEnding(false);
     }
@@ -326,9 +318,23 @@ export default function SessionScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="session-ready">
       <View style={styles.header}>
-        <Text style={styles.plate} testID="session-plate">
-          {s.plate}
-        </Text>
+        <View style={styles.headerRow}>
+          <Text style={[styles.plate, { flex: 1 }]} testID="session-plate">
+            {s.plate}
+          </Text>
+          {canEditSessionDetails(s) ? (
+            <TouchableOpacity
+              onPress={openEdit}
+              accessibilityRole="button"
+              accessibilityLabel="Edit details"
+              hitSlop={8}
+              style={styles.headerEdit}
+              testID="session-edit"
+            >
+              <Ionicons name="pencil" size={22} color="#fff" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
         <Text style={styles.headerMeta}>
           {VEHICLE_TYPE_LABELS[s.vehicle_type as VehicleType] || s.vehicle_type} · {s.location_name}
           {s.area_name ? ` (${s.area_name})` : ''} ·{' '}
@@ -521,27 +527,8 @@ export default function SessionScreen() {
         </Text>
       </View>
 
-      {canEditSessionDetails(s) ? (
-        <View style={styles.actions} testID="session-actions">
-          <Button
-            title="Edit details"
-            variant="outline"
-            onPress={openEdit}
-            testID="session-edit"
-            style={styles.action}
-          />
-        </View>
-      ) : null}
       {open && reservation && !pendingApproval ? (
         <View style={{ marginHorizontal: theme.spacing.md }}>{moneyButtons}</View>
-      ) : null}
-      {notice ? (
-        <Text
-          style={[styles.notice, { marginHorizontal: theme.spacing.md }]}
-          testID="session-notice"
-        >
-          {notice}
-        </Text>
       ) : null}
       {ended && Number(d.refundable) > 0 ? (
         <View style={styles.section} testID="session-payments">
@@ -789,20 +776,18 @@ export default function SessionScreen() {
           {error}
         </Text>
       ) : null}
-      <Button
-        title="Open Chat"
-        icon="chatbubble-outline"
-        variant="outline"
-        onPress={() =>
-          router.push(
-            (s.driver_id
-              ? `/chat/${s.location_id}?driverId=${s.driver_id}`
-              : `/chat/${s.location_id}`) as never
-          )
-        }
-        testID="session-chat"
-        style={styles.chat}
-      />
+      {/* PAD-11: walk-ins have no driver account, so Open Chat is only for sessions
+          booked by a driver (driver_id is set on reservations, never on walk-ins). */}
+      {s.driver_id ? (
+        <Button
+          title="Open Chat"
+          icon="chatbubble-outline"
+          variant="outline"
+          onPress={() => router.push(`/chat/${s.location_id}?driverId=${s.driver_id}` as never)}
+          testID="session-chat"
+          style={styles.chat}
+        />
+      ) : null}
     </ScrollView>
   );
 }
@@ -830,12 +815,6 @@ const styles = StyleSheet.create({
   chat: {
     marginHorizontal: theme.spacing.md,
     marginBottom: theme.spacing.lg,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: theme.spacing.sm,
-    marginHorizontal: theme.spacing.md,
-    marginTop: theme.spacing.xs,
   },
   action: { flex: 1 },
   moneyRow: {
@@ -884,6 +863,14 @@ const styles = StyleSheet.create({
   },
   centered: { alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg },
   header: { padding: theme.spacing.lg, backgroundColor: theme.colors.primary },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  headerEdit: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   plate: { ...theme.typography.h2, color: '#fff' },
   headerMeta: { ...theme.typography.body, color: '#fff', opacity: 0.9 },
   section: {
@@ -941,6 +928,5 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.sm,
     marginVertical: theme.spacing.xs,
   },
-  notice: { ...theme.typography.body, color: theme.colors.success, marginTop: theme.spacing.sm },
   error: { ...theme.typography.body, color: theme.colors.danger, margin: theme.spacing.md },
 });

@@ -6,6 +6,7 @@ import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { parseSearchCapKm, searchCapKm } from '../../src/lib/distance';
 import { supabase } from '../../src/lib/supabase';
 import { theme } from '../../src/lib/theme';
+import { showToast } from '../../src/stores/toastStore';
 import { useAuthStore } from '../../src/stores/authStore';
 
 /**
@@ -20,12 +21,10 @@ export default function AdminSettingsScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   const load = React.useCallback(async () => {
     setLoading(true);
     setError(null);
-    setSaved(false);
     const { data, error: rpcError } = await supabase.rpc('get_search_radius_cap');
     if (rpcError || data == null) {
       setError(rpcError?.message || 'Could not load settings');
@@ -44,13 +43,11 @@ export default function AdminSettingsScreen() {
   const save = async () => {
     const parsed = parseSearchCapKm(km);
     if ('error' in parsed) {
-      setSaved(false);
       setError(parsed.error);
       return;
     }
     setSaving(true);
     setError(null);
-    setSaved(false);
     const { data, error: rpcError } = await supabase.rpc('admin_set_search_radius_cap', {
       p_km: parsed.km,
     });
@@ -58,7 +55,7 @@ export default function AdminSettingsScreen() {
       setError(rpcError?.message || String(data?.error));
     } else {
       setKm(String(parsed.km));
-      setSaved(true);
+      showToast('Saved', 'success');
     }
     setSaving(false);
   };
@@ -82,13 +79,11 @@ export default function AdminSettingsScreen() {
         is told the search was limited to this distance.
       </Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {saved ? <Text style={styles.saved}>Saved</Text> : null}
       <Text style={styles.label}>Search radius limit (km)</Text>
       <TextInput
         value={km}
         onChangeText={(value) => {
           setKm(value);
-          setSaved(false);
         }}
         keyboardType="number-pad"
         editable={!loading && !saving}
@@ -133,11 +128,6 @@ const styles = StyleSheet.create({
   error: {
     ...theme.typography.bodySmall,
     color: theme.colors.danger,
-    marginBottom: theme.spacing.sm,
-  },
-  saved: {
-    ...theme.typography.bodySmall,
-    color: theme.colors.primary,
     marginBottom: theme.spacing.sm,
   },
 });

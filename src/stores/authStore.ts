@@ -14,6 +14,7 @@ import {
 } from '../lib/accountVault';
 import { finishOAuthRedirect, startGoogleOAuth } from '../lib/googleAuth';
 import type { OAuthIntent } from '../lib/oauthCallback';
+import { exchangeRecoveryLink, passwordResetRedirect } from '../lib/passwordRecovery';
 import { useSidebarStore } from './sidebarStore';
 import { useShortcutsStore } from './shortcutsStore';
 import { registerPushToken, unregisterPushToken } from '../lib/push';
@@ -41,6 +42,12 @@ interface AuthState {
   signInWithGoogle: (
     intent?: OAuthIntent
   ) => Promise<{ status: 'redirected' | 'cancelled' | 'done'; isNew?: boolean }>;
+  /** Forgot password (PAD-8): email a reset link. Resolves the same whether or not the email exists. */
+  requestPasswordReset: (email: string) => Promise<void>;
+  /** Open a reset link (/reset-password): the recovery session becomes the current account. */
+  beginPasswordRecovery: (url: string) => Promise<{ email: string | null } | null>;
+  /** Save the new password for the signed-in (recovery) session. */
+  setNewPassword: (password: string) => Promise<void>;
   /** Finish a Google redirect (/oauth-callback): exchange, save the account, load the profile. */
   completeOAuth: (url: string) => Promise<{ isNew: boolean } | null>;
   /** Sign out of the CURRENT account: revokes its session and removes it from the device. */
@@ -311,6 +318,27 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (res.kind === 'cancelled') return { status: 'cancelled' };
     const done = await get().completeOAuth(res.url);
     return { status: 'done', isNew: done?.isNew };
+  },
+
+  requestPasswordReset: async (email) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: passwordResetRedirect(),
+    });
+    if (error) throw error;
+  },
+
+  beginPasswordRecovery: async (url) => {
+    // Another account signed in on this device stays saved for switching back.
+    await saveCurrentSession().catch(() => {});
+    const session = await exchangeRecoveryLink(url);
+    if (!session?.user) return null;
+    await adoptSession(session);
+    return { email: session.user.email ?? null };
+  },
+
+  setNewPassword: async (password) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
   },
 
   completeOAuth: async (url) => {

@@ -11,6 +11,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { freeSpaces, heldPreview } from '../../src/lib/availability';
@@ -81,9 +82,10 @@ export default function SlotsEditorScreen() {
         setError(e?.message || areaErrorMessage(data?.error));
         return;
       }
+      showToast('Held spaces saved', 'success');
       router.dismissTo({
         pathname: '/operator/availability',
-        params: { locationId: locationId!, areaId: loc.id, slots: 'saved' },
+        params: { locationId: locationId!, areaId: loc.id },
       });
     } finally {
       setSaving(false);

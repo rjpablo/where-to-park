@@ -123,7 +123,7 @@ test('a share link carries the centre, name, radius, filters and sort', () => {
   const url = buildSearchShareUrl(ORIGIN, makati);
   assert.equal(
     url,
-    'https://where-to-park.expo.app/search?lat=14.55473&lng=121.02445&place=Makati%20City&r=2.5&v=suv&rate=hourly&free=1&full=0&sort=price'
+    'https://where-to-park.expo.app/search?lat=14.55473&lng=121.02445&place=Makati%20City&r=2.5&v=suv&rate=hourly&free=1&ev=0&full=0&sort=price'
   );
   const parsed = new URL(url);
   assert.equal(parsed.pathname, '/search');
@@ -134,9 +134,22 @@ test('a share link carries the centre, name, radius, filters and sort', () => {
     vehicleType: 'suv',
     rateType: 'hourly',
     freeOnly: true,
+    evOnly: false,
     showFull: false,
     sortBy: 'price',
   });
+});
+
+test('EV chargers (PAD-9) round-trip in a share link; old links without ev leave it alone', () => {
+  const url = buildSearchShareUrl(ORIGIN, { ...makati, evOnly: true });
+  assert.match(url, /&ev=1&/);
+  const q = Object.fromEntries(new URL(url).searchParams);
+  assert.equal(parseSearchLinkFilters(q).evOnly, true);
+  assert.equal(parseSearchLinkFilters({ ev: '0' }).evOnly, false);
+  assert.equal(parseSearchLinkFilters({ ev: 'maybe' }).evOnly, undefined);
+  assert.equal(parseSearchLinkFilters({ free: '1' }).evOnly, undefined);
+  assert.notEqual(searchLinkFiltersKey({ evOnly: true }), searchLinkFiltersKey({ evOnly: false }));
+  assert.equal(forwardSearchParams({ lat: '14.5', lng: '121', ev: '1' })?.ev, '1');
 });
 
 test('a share link round-trips "All" filters and encodes names', () => {

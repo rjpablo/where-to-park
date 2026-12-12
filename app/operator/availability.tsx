@@ -36,19 +36,9 @@ export default function AvailabilityScreen() {
   const router = useRouter();
   const sp = useLocalSearchParams<{
     locationId?: string | string[];
-    checkedIn?: string | string[];
-    reserved?: string | string[];
-    ended?: string | string[];
-    cancelled?: string | string[];
-    slots?: string | string[];
     areaId?: string | string[];
   }>();
   const locationId = firstParam(sp.locationId);
-  const checkedIn = firstParam(sp.checkedIn);
-  const reservedSaved = firstParam(sp.reserved) === '1';
-  const endedPlate = firstParam(sp.ended);
-  const cancelledPlate = firstParam(sp.cancelled);
-  const slotsSaved = firstParam(sp.slots) === 'saved';
   const areaParam = firstParam(sp.areaId);
   // Sessions and reservations are separate lists. Each keeps its own plate filter.
   const [sessions, setSessions] = useState<any[]>([]);
@@ -325,26 +315,6 @@ export default function AvailabilityScreen() {
         </View>
 
         <View style={styles.section} testID="sessions-tab">
-          {slotsSaved ? (
-            <Text style={styles.successText} testID="availability-slots-saved">
-              Held spaces saved
-            </Text>
-          ) : null}
-          {checkedIn ? (
-            <Text style={styles.successText} testID="availability-checked-in">
-              {reservedSaved ? 'Reservation saved for' : 'Checked in'} {checkedIn}
-            </Text>
-          ) : null}
-          {endedPlate ? (
-            <Text style={styles.successText} testID="availability-session-ended">
-              Session ended: {endedPlate}
-            </Text>
-          ) : null}
-          {cancelledPlate ? (
-            <Text style={styles.successText} testID="availability-reservation-cancelled">
-              Reservation cancelled: {cancelledPlate}
-            </Text>
-          ) : null}
           <View style={styles.listTabs} testID="availability-list-tabs">
             <TouchableOpacity
               style={[styles.listTab, !showingReservations && styles.listTabOn]}
@@ -705,11 +675,6 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
     backgroundColor: theme.colors.background,
     ...theme.typography.body,
-  },
-  successText: {
-    ...theme.typography.body,
-    color: theme.colors.success,
-    marginBottom: theme.spacing.sm,
   },
   activityItem: {
     flexDirection: 'row',

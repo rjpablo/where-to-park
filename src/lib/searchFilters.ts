@@ -8,6 +8,8 @@ export type SearchFilters = {
   showFull: boolean;
   /** Only free parking listings. */
   freeOnly: boolean;
+  /** PAD-9: only listings with EV chargers. */
+  evOnly: boolean;
   /** Only show results within this distance of the search origin. */
   distanceKm: number;
 };
@@ -19,6 +21,7 @@ export function searchFilterParams(filters: SearchFilters) {
     p_rate_type: filters.rateType,
     p_hide_full: !filters.showFull,
     p_free_only: filters.freeOnly,
+    p_ev_only: filters.evOnly,
   };
 }
 
@@ -56,6 +59,49 @@ export function defaultVehicleFilter(
 
 export function optionLabel<T extends string>(options: DropdownOption<T>[], value: T | null) {
   return options.find((o) => o.value === value)?.label ?? options[0]?.label ?? 'All';
+}
+
+/** Ignore a smaller move so a tiny bounce does not flip the filter row. */
+export const FILTER_SCROLL_TOP = 4;
+export const FILTER_SCROLL_DELTA = 8;
+
+/**
+ * Scrolling down the results collapses the filters. Scrolling up, or sitting at
+ * the top of the list, restores the editable filters.
+ */
+export function compactFiltersOnScroll(
+  compact: boolean,
+  offsetY: number,
+  previousOffsetY: number
+): boolean {
+  if (offsetY <= FILTER_SCROLL_TOP) return false;
+  const delta = offsetY - previousOffsetY;
+  if (delta >= FILTER_SCROLL_DELTA) return true;
+  if (delta <= -FILTER_SCROLL_DELTA) return false;
+  return compact;
+}
+
+/** Sort by and the distance note describe the rows, so an empty list hides both. */
+export function showSortAndDistanceNote(resultCount: number): boolean {
+  return resultCount > 0;
+}
+
+/** Read-only summary of the collapsed filters and sort. The screen lets it wrap. */
+export function readonlyFilterSummary(input: {
+  vehicle: string;
+  rate: string;
+  freeOnly: boolean;
+  evOnly: boolean;
+  showFull: boolean;
+  distance: string;
+  sort: string;
+}): string {
+  const parts = [input.vehicle, input.rate];
+  if (input.freeOnly) parts.push('Free parking');
+  if (input.evOnly) parts.push('EV chargers');
+  if (input.showFull) parts.push('Show Full');
+  parts.push(input.distance, `Sort by: ${input.sort}`);
+  return parts.join(' · ');
 }
 
 export const SORT_OPTIONS = ['distance', 'price', 'rating', 'eta', 'availability'] as const;

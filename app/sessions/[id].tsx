@@ -149,24 +149,6 @@ export default function DriverSessionScreen() {
           {error}
         </Text>
       ) : null}
-      {kind === 'waiting' ? (
-        <Button
-          title="Edit reservation"
-          variant="outline"
-          onPress={() => router.push(`/reserve/${row.location_id}?session=${row.id}` as never)}
-          testID="driver-session-edit"
-          style={{ marginTop: theme.spacing.lg }}
-        />
-      ) : null}
-      {kind === 'waiting' || kind === 'approved' ? (
-        <Button
-          title="Cancel reservation"
-          variant="danger"
-          onPress={() => setCancelOpen(true)}
-          style={{ marginTop: theme.spacing.md }}
-          testID="driver-session-cancel"
-        />
-      ) : null}
       <Button
         title="Open Chat"
         icon="chatbubble-outline"
@@ -203,6 +185,24 @@ export default function DriverSessionScreen() {
           </View>
         </View>
       </Modal>
+      {kind === 'waiting' ? (
+        <Button
+          title="Edit reservation"
+          variant="outline"
+          onPress={() => router.push(`/reserve/${row.location_id}?session=${row.id}` as never)}
+          testID="driver-session-edit"
+          style={{ marginTop: theme.spacing.md }}
+        />
+      ) : null}
+      {kind === 'waiting' || kind === 'approved' ? (
+        <Button
+          title="Cancel reservation"
+          variant="danger"
+          onPress={() => setCancelOpen(true)}
+          style={{ marginTop: theme.spacing.md }}
+          testID="driver-session-cancel"
+        />
+      ) : null}
     </ScrollView>
   );
 }
@@ -225,12 +225,11 @@ const styles = StyleSheet.create({
   plate: { ...theme.typography.h2, color: theme.colors.text.primary },
   line: { ...theme.typography.body, color: theme.colors.text.primary, marginTop: theme.spacing.xs },
   error: { ...theme.typography.bodySmall, color: theme.colors.danger, marginTop: theme.spacing.md },
-  chat: { marginTop: theme.spacing.lg, marginBottom: theme.spacing.md },
+  chat: { marginTop: theme.spacing.lg },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    padding: theme.spacing.lg,
+    justifyContent: 'center'
   },
   dialog: {
     backgroundColor: theme.colors.background,

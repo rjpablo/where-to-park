@@ -38,6 +38,9 @@ Search for parking locations within radius.
   p_hide_full: boolean;       // Hide Full locations (default false)
   p_sort_by: 'distance' | 'price' | 'availability' | 'rating' | 'eta'; // Sort order (default 'distance')
   p_limit: number;            // Max results (default 50)
+  p_rate_type?: RateType;     // Only listings with this rate type
+  p_free_only?: boolean;      // Only free listings (0088, default false)
+  p_ev_only?: boolean;        // 🟧 Only listings with EV chargers (0101, default false)
 }
 ```
 
@@ -64,6 +67,9 @@ Array<{
   avg_rating: number | null;
   review_count: number;
   has_monthly: boolean;
+  starting_rate_info: object | null; // 0061
+  is_free: boolean;          // 0088
+  has_ev_chargers: boolean;  // 🟧 0101 (PAD-9)
 }>;
 ```
 
@@ -74,6 +80,12 @@ Array<{
 - Returns only `published = true` locations, including Unverified listings (clients show an Unverified badge from `verification_status`)
 - Unpublished listings are hidden from guests
 - `starting_rate` is the hourly rate for `p_vehicle_type` (or first hourly rate if null)
+
+---
+
+#### 🟧 `set_listing_ev_chargers` (0101, PAD-9)
+
+`{ p_location_id: UUID, p_enabled: boolean }` → `{ success: true, has_ev_chargers }` or `{ error: 'not_authenticated' | 'not_found' | 'Permission denied' }`. Owners and managers of the listing's operator (`is_operator_admin`). `create_location` also takes `p_has_ev_chargers` (default false). `locations.has_ev_chargers` is readable wherever the listing is.
 
 ---
 

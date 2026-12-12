@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   mapHeightAboveSheet,
   maximizedHeight,
+  MORE_DETAILS_LABEL,
   nextSheetMode,
+  sheetShowsMoreDetails,
   normalHeight,
   peekHeight,
   sheetCoverOnMap,
@@ -48,4 +50,8 @@ test('sheet modes: index mapping and handle-tap cycle', () => {
   assert.equal(nextSheetMode('minimized'), 'normal');
   assert.equal(nextSheetMode('normal'), 'maximized');
   assert.equal(nextSheetMode('maximized'), 'minimized');
+  assert.equal(MORE_DETAILS_LABEL, 'more details');
+  assert.equal(sheetShowsMoreDetails('minimized'), true);
+  assert.equal(sheetShowsMoreDetails('normal'), false);
+  assert.equal(sheetShowsMoreDetails('maximized'), false);
 });

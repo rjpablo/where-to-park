@@ -11,6 +11,7 @@ import { Toast } from '../src/components/Toast';
 import { ShortcutsMergePrompt } from '../src/components/ShortcutsMergePrompt';
 import { PushNotificationsBridge } from '../src/components/PushNotificationsBridge';
 import { FallbackBackButton } from '../src/components/FallbackBackButton';
+import { OpenInAppPrompt } from '../src/components/OpenInAppPrompt';
 import { backFallback, type RouteParams } from '../src/lib/backFallback';
 import { theme } from '../src/lib/theme';
 
@@ -43,17 +44,21 @@ export default function RootLayout() {
   // Restore the saved session before any screen decides the user is signed out.
   if (!initialized) {
     return (
-      <View
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-        testID="auth-restoring"
-      >
-        <ActivityIndicator size="large" color="#2563eb" />
+      <View style={{ flex: 1 }}>
+        <OpenInAppPrompt />
+        <View
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+          testID="auth-restoring"
+        >
+          <ActivityIndicator size="large" color="#2563eb" />
+        </View>
       </View>
     );
   }
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <OpenInAppPrompt />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={avoidKeyboard}>
         <Stack
           screenOptions={({ navigation, route }) => {
@@ -82,6 +87,8 @@ export default function RootLayout() {
             name="oauth-callback"
             options={{ title: 'Signing in', headerBackVisible: false }}
           />
+          <Stack.Screen name="reset-password" options={{ title: 'Reset password' }} />
+          <Stack.Screen name="verify-email" options={{ title: 'Verify email' }} />
           <Stack.Screen name="profile" options={{ title: 'Profile' }} />
           <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
           <Stack.Screen name="shortcuts" options={{ title: 'Shortcuts' }} />
@@ -128,6 +135,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin/push" options={{ title: 'Push notifications' }} />
           <Stack.Screen name="admin/settings" options={{ title: 'System Settings' }} />
           <Stack.Screen name="contact" options={{ title: 'Contact Us' }} />
+          <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="accounts" options={{ title: 'Accounts' }} />
           <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
         </Stack>

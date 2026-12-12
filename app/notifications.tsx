@@ -6,6 +6,7 @@ import { supabase } from '../src/lib/supabase';
 import { useAuthStore } from '../src/stores/authStore';
 import { formatLocalDateTime, formatRelativeTime } from '../src/utils/formatters';
 import { theme } from '../src/lib/theme';
+import { showToast } from '../src/stores/toastStore';
 import { refreshSidebarCounts } from '../src/stores/sidebarStore';
 import { useBannerSlot } from '../src/hooks/useBannerSlot';
 import { AdBanner } from '../src/components/AdBanner';
@@ -149,10 +150,11 @@ export default function NotificationsScreen() {
                                   : 'Could not answer the invite. Try again.'
                               );
                             } else {
-                              setInviteNotice(
+                              showToast(
                                 a === 'accept'
                                   ? 'You joined the team. Find it under My listings.'
-                                  : 'Invite declined.'
+                                  : 'Invite declined.',
+                                'success'
                               );
                               if (a === 'accept') await initialize();
                             }
@@ -210,7 +212,7 @@ const styles = StyleSheet.create({
   inviteActions: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.sm },
   inviteNotice: {
     ...theme.typography.body,
-    color: theme.colors.success,
+    color: theme.colors.danger,
     marginBottom: theme.spacing.sm,
   },
   meta: { ...theme.typography.caption, color: theme.colors.text.tertiary, marginVertical: 6 },

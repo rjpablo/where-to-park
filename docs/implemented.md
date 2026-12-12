@@ -1,6 +1,6 @@
 # Implemented features and screens
 
-**As of 22 Nov 2026.** This is an inventory of what the app contains today. The plan, and what is still open, is in [feature-status.md](feature-status.md). Checks for that behavior are in [test-cases.md](test-cases.md). The design history, including changes that were later revised, lives in [spec.md](spec.md). API shapes are in [api.md](api.md). Push setup is in [push-notifications.md](push-notifications.md). Google sign-in setup is in [google-sign-in.md](google-sign-in.md). Cloud builds are in [eas-build.md](eas-build.md).
+**As of 9 Dec 2026.** This is an inventory of what the app contains today. The plan, and what is still open, is in [feature-status.md](feature-status.md). Checks for that behavior are in [test-cases.md](test-cases.md). The design history, including changes that were later revised, lives in [spec.md](spec.md). API shapes are in [api.md](api.md). Push setup is in [push-notifications.md](push-notifications.md). Google sign-in setup is in [google-sign-in.md](google-sign-in.md). Auth mail setup is in [email-delivery.md](email-delivery.md). Cloud builds are in [eas-build.md](eas-build.md).
 
 Where To Park is an Expo SDK 54 app (Android first, web for preview). Routes live in `app/`. The backend is Supabase: Postgres, Auth, Realtime, Storage, and RPCs. Money is Philippine pesos. Listing times and rate days use Asia/Manila. The product language is English.
 
@@ -8,7 +8,8 @@ A feature that depends on a database function only works after that migration ha
 
 ## Features
 
-- **Search:** map, place search, current location, vehicle filter, rate-type filter, distance, hide full, free parking, sort, drive-time ETA
+- 🟧 **First-launch onboarding:** choice screen, then 3 driver or 3 owner screens, once per device (Android and web)
+- **Search:** map, place search, current location, vehicle filter, rate-type filter, distance, hide full, free parking, 🟧 EV chargers, sort, drive-time ETA
 - **Listing page:** photos, reviews, navigate, report, open chat, shortcuts
 - **Reservations:** request a spot, price before submit, edit while waiting, approve, reject, cancel, driver sessions
 - **Pricing:** hourly, daily, flat then hourly, monthly, default rate, days and dates, overnight, free parking, price breakdown
@@ -29,71 +30,73 @@ A feature that depends on a database function only works after that migration ha
 | Driver           | Any signed-in account                                   | Everything a guest can do, plus saved vehicles, shortcuts, reviews, reports, chat, and reservation requests where the listing allows them              |
 | Staff            | Invited by an owner or manager and assigned to listings | Availability, walk-in check-in, sessions, payments, fees, refunds, and chat for those listings. Cannot change rates, areas, staff, or listing settings |
 | Owner or manager | Creates a listing, or is invited as a manager           | Everything staff can do, plus listing details, photos, areas, rates, fee presets, overnight, reservation requests, and staff invites                   |
-| Admin            | `profiles.is_admin`                                     | Publish, verify, or reject listings, moderate reports, read and delete contact messages, turn push types on or off, set the search radius limit       |
+| Admin            | `profiles.is_admin`                                     | Publish, verify, or reject listings, moderate reports, read and delete contact messages, turn push types on or off, set the search radius limit        |
 
 Operator membership roles are `owner`, `manager`, and `staff`. Admin is a profile flag, not a membership.
 
-The sidebar (☰ on Find Parking) changes with the account. Guests see Sign in and Contact Us. Signed-in people also see My profile, Messages, Notifications, Sessions, and Saved vehicles. People with a listing or a staff membership see My listings; everyone else sees List your parking space. An owner or a manager also sees Reports. Admins also see Verify listings, Moderation queue, Contact messages, Push notifications, and System settings. Counts and the red attention dot come from `get_sidebar_counts`.
+The sidebar (☰ on Find Parking) changes with the account. Guests see Sign in, List your parking space, and Contact Us. Choosing List your parking space as a guest opens sign-in, which also offers creating an account, and continues to listing setup after sign-in. Signed-in people also see My profile, Messages, Notifications, Sessions, and Saved vehicles. People with a listing or a staff membership see My listings; everyone else sees List your parking space. An owner or a manager also sees Reports. Admins also see Verify listings, Moderation queue, Contact messages, Push notifications, and System settings. Counts and the red attention dot come from `get_sidebar_counts`.
 
 ## Screen index
 
-| Screen                 | Route                    | Header                 |
-| ---------------------- | ------------------------ | ---------------------- |
-| Find Parking           | `/search` (also `/`)     | Find Parking           |
-| Sign in                | `/auth`                  | Sign in                |
-| Google return          | `/oauth-callback`        | Signing in             |
-| Accounts               | `/accounts`              | Accounts               |
-| Profile                | `/profile`               | Profile                |
-| Notifications          | `/notifications`         | Notifications          |
-| Shortcuts              | `/shortcuts`             | Shortcuts              |
-| Saved vehicles         | `/vehicles`              | Vehicles               |
-| Privacy Policy         | `/privacy`               | Privacy Policy         |
-| Contact Us             | `/contact`               | Contact Us             |
-| Listing details        | `/location/[id]`         | Listing details        |
-| Reserve a spot         | `/reserve/[locationId]`  | Reserve a spot         |
-| Sessions               | `/sessions`              | Sessions               |
-| Session (driver)       | `/sessions/[id]`         | Session                |
-| Messages (one thread)  | `/chat/[locationId]`     | Messages               |
-| My listings            | `/operator/listings`     | My listings            |
-| Listing                | `/operator/hub/[id]`     | Listing                |
-| List Your Space        | `/operator/onboarding`   | List Your Space        |
-| Edit listing           | `/operator/edit/[id]`    | Edit listing           |
-| Areas                  | `/operator/areas`        | Areas                  |
-| Area                   | `/operator/area-edit`    | Area                   |
-| Rates                  | `/operator/rates`        | Rates                  |
-| New rate / Edit rate   | `/operator/rate-edit`    | Rate                   |
-| Fee Presets            | `/operator/fees`         | Fee Presets            |
-| Staff                  | `/operator/staff`        | Staff                  |
-| Reports                | `/operator/reports`      | Reports                |
-| Collections            | `/operator/reports/collections` | Collections     |
-| Messages (inbox)       | `/operator/inbox`        | Messages               |
-| Availability           | `/operator/availability` | Availability           |
-| Available slots editor | `/operator/slots-editor` | Available slots editor |
-| Check In               | `/staff/checkin`         | Check In               |
-| Session (staff)        | `/staff/session`         | Session                |
-| Edit details           | `/staff/session-edit`    | Edit details           |
-| Apply payment          | `/staff/session-pay`     | Apply payment          |
-| Add fee                | `/staff/session-fee`     | Add fee                |
-| Verification Queue     | `/admin/verify`          | Verification Queue     |
-| Moderation             | `/admin/reports`         | Moderation             |
-| Contact messages       | `/admin/contact`         | Contact messages       |
-| Contact message        | `/admin/contact-item`    | Contact message        |
-| Push notifications     | `/admin/push`            | Push notifications     |
-| System Settings        | `/admin/settings`        | System Settings        |
+| Screen                 | Route                           | Header                 |
+| ---------------------- | ------------------------------- | ---------------------- |
+| Find Parking           | `/search` (also `/`)            | Find Parking           |
+| 🟧 Onboarding          | `/onboarding`                   | none                   |
+| Sign in                | `/auth`                         | Sign in                |
+| Google return          | `/oauth-callback`               | Signing in             |
+| 🟧 Reset password      | `/reset-password`               | Reset password         |
+| Accounts               | `/accounts`                     | Accounts               |
+| Profile                | `/profile`                      | Profile                |
+| Notifications          | `/notifications`                | Notifications          |
+| Shortcuts              | `/shortcuts`                    | Shortcuts              |
+| Saved vehicles         | `/vehicles`                     | Vehicles               |
+| Privacy Policy         | `/privacy`                      | Privacy Policy         |
+| Contact Us             | `/contact`                      | Contact Us             |
+| Listing details        | `/location/[id]`                | Listing details        |
+| Reserve a spot         | `/reserve/[locationId]`         | Reserve a spot         |
+| Sessions               | `/sessions`                     | Sessions               |
+| Session (driver)       | `/sessions/[id]`                | Session                |
+| Messages (one thread)  | `/chat/[locationId]`            | Messages               |
+| My listings            | `/operator/listings`            | My listings            |
+| Listing                | `/operator/hub/[id]`            | Listing                |
+| List Your Space        | `/operator/onboarding`          | List Your Space        |
+| Edit listing           | `/operator/edit/[id]`           | Edit listing           |
+| Areas                  | `/operator/areas`               | Areas                  |
+| Area                   | `/operator/area-edit`           | Area                   |
+| Rates                  | `/operator/rates`               | Rates                  |
+| New rate / Edit rate   | `/operator/rate-edit`           | Rate                   |
+| Fee Presets            | `/operator/fees`                | Fee Presets            |
+| Staff                  | `/operator/staff`               | Staff                  |
+| Reports                | `/operator/reports`             | Reports                |
+| Collections            | `/operator/reports/collections` | Collections            |
+| Messages (inbox)       | `/operator/inbox`               | Messages               |
+| Availability           | `/operator/availability`        | Availability           |
+| Available slots editor | `/operator/slots-editor`        | Available slots editor |
+| Check In               | `/staff/checkin`                | Check In               |
+| Session (staff)        | `/staff/session`                | Session                |
+| Edit details           | `/staff/session-edit`           | Edit details           |
+| Apply payment          | `/staff/session-pay`            | Apply payment          |
+| Add fee                | `/staff/session-fee`            | Add fee                |
+| Verification Queue     | `/admin/verify`                 | Verification Queue     |
+| Moderation             | `/admin/reports`                | Moderation             |
+| Contact messages       | `/admin/contact`                | Contact messages       |
+| Contact message        | `/admin/contact-item`           | Contact message        |
+| Push notifications     | `/admin/push`                   | Push notifications     |
+| System Settings        | `/admin/settings`               | System Settings        |
 
 Opening a screen from a link with no back history still shows Back. It goes to that screen's parent (`src/lib/backFallback.ts`) instead of leaving the app.
 
 ## Links from the web
 
-The public site is the first host in `web-host.json` (today `where-to-park.expo.app`). Its pages (home, search, a listing, and the other screens) are Android App Links. Tapping one with an app build that includes that host opens that page in the app. Typing the address in Chrome can offer Open in the app. With no app installed, the page stays in the browser. The site serves `/.well-known/assetlinks.json` for `com.thebadcompany.wheretopark`, listing the EAS keystore certificate and 🟧 Google Play's app-signing certificate, so EAS APKs and Play installs both verify. Google sign-in that returns to `/oauth-callback` on the website stays in the browser. iOS claims the same hosts. The Apple association file is not published: it needs the Apple Team ID, and iOS is not released. `wheretopark://` links still open the app. Replacing the address is in [eas-build.md](eas-build.md). The current website already serves the association file. An already-installed app opens https links only after a build that includes the host list.
+The public site is the first host in `web-host.json` (today `where-to-park.expo.app`). Its pages (home, search, a listing, and the other screens) are Android App Links. Tapping one with an app build that includes that host opens that page in the app. Typing the address in Chrome can offer Open in the app. With no app installed, the page stays in the browser. On an Android phone or tablet, when the page stays in the browser, the site shows its own Open in the app prompt (`src/components/OpenInAppPrompt.web.tsx`; the app build renders nothing there). It is not shown on iPhone, iPad, or a desktop browser, and not on `/oauth-callback`. Dismissing it hides it for the rest of that browser tab. Open sends that page to the installed app (`wheretopark://` via a Chrome intent). If the app is not installed, the same choice opens the Play Store listing for `com.thebadcompany.wheretopark`. The site serves `/.well-known/assetlinks.json` for `com.thebadcompany.wheretopark`, listing the EAS keystore certificate and 🟧 Google Play's app-signing certificate, so EAS APKs and Play installs both verify. Google sign-in that returns to `/oauth-callback` on the website stays in the browser. iOS claims the same hosts. The Apple association file is not published: it needs the Apple Team ID, and iOS is not released. `wheretopark://` links still open the app. Replacing the address is in [eas-build.md](eas-build.md). The current website already serves the association file. An already-installed app opens https links only after a build that includes the host list.
 
 ## Finding parking
 
-**Find Parking** (`/search`) is the home screen. The first search uses the device's current location. If that location is not available, no search runs and no other place is used. A shared link with coordinates still opens that place. A map shows listing pins. The map ends just under the minimized results sheet, so the centre cursor sits in the map that stays visible. A bottom sheet lists the same results in three heights: Minimized, Normal, and Maximized. A new search opens Normal. Place search uses Photon. The ◎ button uses the device location and does not search by itself. Tapping a result opens Listing details.
+**Find Parking** (`/search`) is the home screen. The first search uses the device's current location. If that location is not available, no search runs and no other place is used. A shared link with coordinates still opens that place. A map shows listing pins. The map ends just under the minimized results sheet, so the centre cursor sits in the map that stays visible. A bottom sheet lists the same results in three heights: Minimized, Normal, and Maximized. Dragging the handle moves the sheet even after the results list has been scrolled. Minimized replaces the drag bar with a double up arrow and the text "more details". Every parking search minimizes the results sheet, including the device location and Search this area. A filter or sort change leaves the sheet where it is. Place search uses Photon. Choosing a suggestion closes the keyboard, minimizes the results sheet, moves the map to that place, and searches for parking there. The ◎ button uses the device location and does not search by itself. Tapping a result opens Listing details.
 
 🟧 **Bug fix: map missing.** Before the device location arrives, or when it is denied or off, Find Parking shows a map of the Philippines instead of an empty area. Nothing is searched until there is a location, a place, or Search this area.
 
-🟧 **Share a search.** The results sheet has a Share button. It shares `https://where-to-park.expo.app/search?lat=…&lng=…&place=…&r=…&v=…&rate=…&free=…&full=…&sort=…`: the system share sheet on Android, the browser share sheet or a copied link on the web. Opening it runs the same search with the same distance, filters and sort, on the website or in the installed Android app. Bad values are ignored and bad coordinates open Find Parking as usual. The web page title and description name the place ('Parking near Makati City | Where To Park'), with canonical, Open Graph and Twitter tags set in the browser and site-wide defaults in the served HTML. See [deep-links.md](deep-links.md).
+🟧 **Share a search.** The results sheet has a Share button. It shares `https://where-to-park.expo.app/search?lat=…&lng=…&place=…&r=…&v=…&rate=…&free=…&ev=…&full=…&sort=…`: the system share sheet on Android, the browser share sheet or a copied link on the web. Opening it runs the same search with the same distance, filters and sort, on the website or in the installed Android app. Bad values are ignored and bad coordinates open Find Parking as usual. The web page title and description name the place ('Parking near Makati City | Where To Park'), with canonical, Open Graph and Twitter tags set in the browser and site-wide defaults in the served HTML. See [deep-links.md](deep-links.md).
 
 🟧 **Crawling and link previews (web).** `/robots.txt` keeps private screens out and points to `/sitemap.xml`. Each web deploy writes the sitemap: the home page, 44 reviewed popular places across the Philippines, and the cities with published listings (Binalonan today), each as the search page's canonical link. Shared links preview with one branded 1200×630 image that promotes the app: Google Play badge and a QR code to the Play listing. The Google Search Console verification tag (from `web-host.json`, set Nov 22) is in the served HTML. See [seo.md](seo.md).
 
@@ -101,13 +104,13 @@ After a new area search, the map zooms out around the search centre when a resul
 
 On Android, with no screen to go back to, the hardware back button minimizes a maximized sheet. When the sheet is already minimized, the first press shows "Press back again to close the app" and a second press within 2 seconds closes the app. A sheet at Normal uses that same prompt. If there is a screen to go back to, back navigates as usual.
 
-Filters: vehicle (All, or the signed-in user's default vehicle to start), rate type, **Free parking**, and Show Full last, plus a distance slider. The slider follows the visible map, from 0.5 km up to the search limit. That limit is 50 km until an admin changes it. When the map covers a wider area, a short toast on the map says the search was limited, and can be closed. The map zooms in so its farthest corner is that limit. Full listings are hidden until that filter is turned on. Free parking, when on, shows only listings marked free. Sort: distance, price, rating, eta, open spots. Drive-time ETAs use OpenRouteService, with a straight-line fallback. Pins and the list show how many spots are free. A free listing's price reads Free. A listing is full when every relevant area is full.
+Filters: vehicle (All, or the signed-in user's default vehicle to start), rate type, **Free parking**, 🟧 **⚡ EV chargers** (only listings with EV chargers; result cards show a green ⚡ EV badge), and Show Full last, plus a distance slider. Scrolling down the results replaces those controls and Sort by with a read-only summary of the current values that wraps instead of being cut off, and hides the note about distance and travel time. Scrolling up, or returning to the top of the list, restores them. The slider follows the visible map, from 0.5 km up to the search limit. That limit is 50 km until an admin changes it. The first search and a chosen place start at 1.5 km, or less when the visible map is smaller. Search this area uses the farthest visible corner, up to that limit. When the map covers a wider area than the limit, a toast at the top says the search was limited (🟧 the same top toast as the rest of the app; it fades on its own). The map zooms in so its farthest corner is that limit. Full listings are hidden until that filter is turned on. Free parking, when on, shows only listings marked free. Sort: distance, price, rating, eta, open spots. Drive-time ETAs use OpenRouteService, with a straight-line fallback. When a search finds nothing, the list says to update the filters or update the search area, and Sort by and the note about distance and travel time are hidden. The filters and the distance slider stay. Pins and the list show how many spots are free. A result row shows the name, free spots, distance, price, rating, and Navigate, and does not show the listing address. A free listing's price reads Free. A listing is full when every relevant area is full.
 
 ## Listing details
 
 **Listing details** (`/location/[id]`) is the public page for one listing. Tabs are Overview, Reviews, and Photos.
 
-Overview shows the name, a Verified or Unverified badge, the address, who listed it, how many people are viewing, free spots, and when availability was last updated. A photo strip opens a full-screen viewer. Photos are the operator's gallery plus photos attached to reviews. Review photos are tagged "From a review". A free listing shows Free parking instead of rates, and the overnight setting is hidden.
+Overview shows the name, a Verified or Unverified badge, the address, who listed it, how many people are viewing, free spots, and when availability was last updated. A photo strip opens a full-screen viewer. Photos are the operator's gallery plus photos attached to reviews. Review photos are tagged "From a review". A free listing shows Free parking instead of rates, and the overnight setting is hidden. 🟧 A listing with EV chargers shows an outlined green ⚡ EV chargers badge next to its name.
 
 When the listing allows reservation requests, **Reserve a spot** is shown. Otherwise the page says reservations are not allowed. **Navigate** opens the chosen maps app. **Report listing** is available after sign-in. Rates, rules, and contact follow. **Open Chat** is at the bottom and opens that listing's thread.
 
@@ -117,7 +120,7 @@ Reviews can be written by a signed-in driver, with a star rating, text, and phot
 
 ## Reservations and driver sessions
 
-A reservation is a parking session whose start is still in the future. The listing must have **Allow reservation requests** on (set during listing creation and on Edit listing). The driver picks a saved vehicle or types one, a plate, a start, and an end. The price breakdown is shown before the request is sent. The stay is assigned to the Main area when that area accepts the vehicle, otherwise the next area that does.
+A reservation is a parking session whose start is still in the future. The listing must have **Allow reservation requests** on (set during listing creation and on Edit listing). While that is on, the operator can write a note for drivers, such as how to pay the reservation fee. The driver picks a saved vehicle or types one, a plate, a start, and an end. The price breakdown is shown before the request is sent. After a new request is sent, that note is shown in an alert, and the same text is posted in the chat between the listing and the driver. The stay is assigned to the Main area when that area accepts the vehicle, otherwise the next area that does.
 
 **Sessions** (`/sessions`) lists the signed-in driver's sessions in sections: Waiting for approval, Approved reservations, Active, Previous, Rejected, Cancelled.
 
@@ -148,13 +151,13 @@ A rate can be limited to days of the week (Asia/Manila, based on the day the sta
 
 **Check In** (`/staff/checkin`) starts a walk-in: area, vehicle, plate, start (now by default), optional end, and a rate (Automatic or a chosen rate). The planned price is shown before save. One plate can have only one open session at a listing. If the area is full, or switched to Full, staff can still create the session after a confirmation. Saving returns to Availability.
 
-**Session** (`/staff/session`) is the staff view of one session or reservation. It shows the plate, vehicle, listing, area, status, and a collapsible price calculation. Open sessions can have their details edited, a fee added, a payment applied, and the session ended. Ending with a balance still due can record that payment or, when allowed, waive the balance with a reason. A finished session that was overpaid, or a cancelled reservation that already had a payment, can record a refund. **Open Chat** is at the bottom. If the session has a driver, it opens that driver's thread. Otherwise it opens the listing chat.
+**Session** (`/staff/session`) is the staff view of one session or reservation. It shows the plate, vehicle, listing, area, status, and a collapsible price calculation. 🟧 Success messages use the shared in-app toast: it appears at the top, just below the header, with a red-orange, yellow, or green background (error, info, and success) for about 3 seconds. Error text is white. Info and success text is dark. It does not push the layout. On this page that includes 'Session saved', 'Payment of ₱X recorded', 'Refund of ₱X recorded', 'Added <fee> ₱X', 'Removed <fee> ₱X', 'Area updated', 'Reservation approved', and 'Reservation rejected'. The same toast is used app-wide for other success confirmations (Availability, Areas, fees, rates, staff, profile, accounts, moderation, settings, listing details, and similar). Errors stay on the page. Open walk-ins can have their details edited from a 🟧 pencil icon in the blue header (same as the old Edit details button: only while the walk-in is open; a reservation is not edited here), a fee added, a payment applied, and the session ended. Ending with a balance still due can record that payment or, when allowed, waive the balance with a reason. A finished session that was overpaid, or a cancelled reservation that already had a payment, can record a refund. 🟧 **Open Chat** is at the bottom only for sessions booked by a driver (a reservation, including after it has started). It opens that driver's thread. Walk-ins have no button: the driver has no account in the chat.
 
 **Edit details** (`/staff/session-edit`) changes vehicle, plate, times, rate, and note for an open walk-in. A reservation cannot be edited here.
 
 **Apply payment** (`/staff/session-pay`) records cash or another method against the balance, with an optional note. It is hidden for a reservation that is still waiting for approval.
 
-**Add fee** (`/staff/session-fee`) applies a saved fee preset, or a custom name and amount when the listing has no presets yet. A custom fee is stored as an additional charge with no preset. Waiting reservations cannot take a fee. An additional fee can be removed from the session screen while the session is open.
+**Add fee** (`/staff/session-fee`) lists saved fee presets. 🟧 Tapping one applies it immediately and returns to the Session page (🟧 with an 'Added <fee> ₱X' toast). **+** on the right of the **Saved fee** label opens **Add custom fee** in a bottom sheet (name and amount). A custom fee is stored as an additional charge with no preset; it is not saved as a preset. If there are no saved fees, the screen says to tap + to add a fee. Waiting reservations cannot take a fee. An additional fee can be removed from the session screen while the session is open.
 
 ## Availability
 
@@ -168,25 +171,25 @@ Every listing has a **Main** area. It cannot be renamed or deleted. An area can 
 
 ## Listing management
 
-**My listings** (`/operator/listings`) lists the listings this account can work on, with free spots or Full, and verification state. **+ Add a listing** starts onboarding. A rejected listing can be resubmitted.
+**My listings** (`/operator/listings`) lists the listings this account can work on, with free spots or Full, and verification state. **+ Add a listing** starts onboarding once the email is verified. A rejected listing can be resubmitted.
 
-**List Your Space** (`/operator/onboarding`) collects the name, map pin, rules, a photo, areas, and whether reservation requests are allowed, then submits the listing for verification. The address is optional and sits on the pin step. A blank address is taken from the pinned place. **Free parking** is on the capacity step. When it is on, the rate fields and the cash-payment note are hidden and a rate is not required. **Track capacity** starts off, and turning free parking off turns it off again. While it is off, the capacity field is hidden and spots are not counted. The capacity number is kept either way, and it has to be a whole number of at least 1. A new listing stays hidden until an admin publishes it. Place search and ◎ sit on the pin map. Dragging the map pans the map rather than the form.
+**List Your Space** (`/operator/onboarding`) collects the name, map pin, rules, a photo, areas, and whether reservation requests are allowed. Choosing it, or **+ Add a listing**, requires a verified email first. A Google sign-in counts. An email and password account opens **Verify email** (`/verify-email`) and is sent a link; opening that link on the same device continues to listing setup. An account with no email is asked to sign in with email or Google. Sign-in itself does not require the link. The sender is one database row, currently Gmail over SMTP. That row is on, and the Send Email hook is connected on staging, so the message comes from that address. The Auth email rate limit still caps how many go out. While requests are on, a note for drivers can be entered. The listing is then submitted for verification. The address is optional and sits on the pin step. A blank address is taken from the pinned place. 🟧 **EV Charging** is a switch on step 1, off by default, and the review shows it. **Free parking** is on the capacity step. When it is on, the rate fields and the cash-payment note are hidden and a rate is not required. **Track capacity** starts off, and turning free parking off turns it off again. While it is off, the capacity field is hidden and spots are not counted. The capacity number is kept either way, and it has to be a whole number of at least 1. A new listing stays hidden until an admin publishes it. 🟧 After the submit, the app opens the new listing's menu (the listing page with Edit, Areas, Rates and the rest), not Location details, and Back does not return to the form. Place search and ◎ sit on the pin map. Dragging the map pans the map rather than the form.
 
 **Listing** (`/operator/hub/[id]`) is the operator home for one listing. Owners and managers see Availability, Edit details and photos, Areas, Rates, Fee presets, and Staff. A free listing hides Fee presets. Rates stays available. Staff see Availability and Messages. Everyone who can open the hub can view the public page. Owners and managers can delete the listing by sliding to confirm. Delete is refused while sessions are still open, and the dialog offers a way back to Availability.
 
-**Edit listing** (`/operator/edit/[id]`) changes the name, pin, optional address, rules, photos, the free-parking switch, and the reservation-requests switch. The address field is on the pin picker. A blank address is taken from the pinned place. Spot capacity is not edited here. **Manage areas** opens Areas. Turning free parking off stops counting spots and keeps the capacity number. Track capacity is set on Rates and on Edit rate.
+**Edit listing** (`/operator/edit/[id]`) changes the name, pin, optional address, rules, photos, the free-parking switch, 🟧 the EV Charging switch, and the reservation-requests switch. While requests are on, the note for drivers can be edited. Those two settings are saved with the form and load again when the listing is still hidden. A successful save closes the form and returns to the listing menu. If the photo upload fails, the form stays open so it can be retried. The address field is on the pin picker. A blank address is taken from the pinned place. Spot capacity is not edited here. **Manage areas** opens Areas. Turning free parking off stops counting spots and keeps the capacity number. 🟧 Track capacity is set per area on Areas (no longer on Rates or Edit rate).
 
-**Areas** (`/operator/areas`) lists areas and adds one. Delete asks first. Main has no delete.
+**Areas** (`/operator/areas`) lists areas. **+ New area** opens the name form in a sheet. Saving opens that area. Delete asks first. Main has no delete.
 
 **Area** (`/operator/area-edit`) sets the name (read-only for Main), whether spots are monitored, the total when they are, and the vehicle types. No types selected means every type.
 
-**Rates** (`/operator/rates`) has the Track capacity switch, a price preview for a sample stay, then the rate list. Track capacity is also on Edit rate. Off hides the field and stops counting spots. The capacity number is kept. On counts spots and requires 1 or more. Free parking is not on this screen. Each row can be edited, activated, deactivated, archived, restored, or set as the default. The preview uses the same price function as a real stay, including a flat-rate split and an overnight line when the sample hours fall in the window.
+**Rates** (`/operator/rates`) has 🟧 no Track capacity switch (it is on Areas), a **Price preview** button, then 🟧 the default rate and one section per area (PAD-6; area headings only with 2+ areas), each with **Add rate to <area>**. The preview opens in a bottom sheet with an area choice, the area's vehicle types, date, time and hours, and quotes with that area's rates. Rates of a deleted area never show. 🟧 Deleting an area is a soft delete (0097): the area disappears everywhere, its rates go with it, past sessions keep it, and its name can be reused. Set as default is gone (only the default is listing-wide). 🟧 New/Edit rate has no Vehicle field: a rate takes its area's vehicle types (the default: all vehicles), and each row shows them. 🟧 Track capacity is no longer on New/Edit rate (it is the Main area's setting, not a rate's). Free parking is not on this screen. Each row can be edited, activated, deactivated, archived or restored. The preview uses the same price function as a real stay, including a flat-rate split and an overnight line when the sample hours fall in the window.
 
 **New rate / Edit rate** (`/operator/rate-edit`) is the rate form: type, amounts, optional vehicle, days of the week, and effective dates. Saving returns to the list.
 
-**Fee Presets** (`/operator/fees`) are named extra charges (for example a lost ticket) that staff can apply to a session.
+**Fee Presets** (`/operator/fees`) are named extra charges (for example a lost ticket) that staff can apply to a session. **+ New preset** opens the name and amount in a sheet. Edit on a row opens that same sheet.
 
-**Staff** (`/operator/staff`) invites by email or phone. The screen never says whether that account already exists. An existing account is not added immediately. They get a notification with Accept and Decline, and appear in Members only after Accept. Resend waits three minutes. An invite can assign the person to specific listings.
+**Staff** (`/operator/staff`) lists members. **+ Invite staff** opens the email or phone form in a sheet. The screen never says whether that account already exists. An existing account is not added immediately. They get a notification with Accept and Decline, and appear in Members only after Accept. Resend waits three minutes. An invite can assign the person to specific listings.
 
 **Reports** (`/operator/reports`) is for an owner or a manager. Staff do not see it. When the account runs more than one operator, the screen asks which one. The only report is Collections.
 
@@ -204,11 +207,15 @@ Push is Android, through Expo and FCM. The app registers this device's token aft
 
 **Sign in** (`/auth`) is email and password, create account or sign in, and Google. Phone OTP is in the screen and turned off unless `PHONE_SIGN_IN_ENABLED` is on. After Google, a new account finishes a display name. A `next` parameter returns the person to the page they were trying to open.
 
+🟧 **Forgot password?** (under Sign in) emails a reset link and always answers 'If an account uses <email>, we've sent it a link …', so it never shows whether an account exists. Another request on this device waits 3 minutes, and a second recovery mail to the same address waits 3 minutes as well. A failed send does not start that wait. The link opens **Reset password** (`/reset-password`; `wheretopark://reset-password` in the app, the website's `/reset-password` on the web) on the device that asked for it, where the person picks a new password (8+ characters, typed twice) and is signed in. An expired link offers Request a new link. A Google-only account gets a password added this way. The sender is one database row, currently Gmail over SMTP. That row is on, and the Send Email hook is connected on staging, so the message comes from that address. The Auth email rate limit still caps how many go out.
+
+🟧 **First-launch onboarding** (`/onboarding`, no header) is shown by the start route (`/`) on the first normal open on a device, Android and web. It asks 'What brings you here?' (**I'm looking for parking** / **I have a parking space**), then shows 3 screens for that path with progress dots, **Next**, swipe, **Skip** (top right, every screen) and a back arrow (Android Back too) that steps back, and from the first screen of a path returns to the choice. The driver path ends with the location priming: **Allow location and start** (system dialog, then Find Parking), **Not now** and a **Sign in** link; if location was already answered the button is **Get started**. The owner path ends with **List my space** (a guest goes to Sign in, then listing setup, as the sidebar's List your parking space does) and **Explore first**, plus a note that a verified email is needed; it asks nothing about location. Finishing or Skip stores `wtp-onboarding-seen`; finishing a path stores `wtp-onboarding-path`. A signed-in user, or a device with saved accounts or shortcuts, never sees it, and an open from a shared search link goes straight to Find Parking (onboarding shows next time). The web Open in the app bar is hidden on it and there are no ads.
+
 **Accounts** (`/accounts`) keeps accounts saved on this device. Switch, add, sign out one account, or continue as a guest.
 
 **Profile** (`/profile`) sets the display name and photo, shows the phone when there is one, and can link Google. The photo is used in chat and reviews.
 
-**Saved vehicles** (`/vehicles`) stores a vehicle type, plate, and optional nickname. One vehicle is the default. Search starts on that type, and Reserve a spot can pick it.
+**Saved vehicles** (`/vehicles`) lists saved vehicles. **+ New vehicle** opens the form in a sheet: nickname, plate, and type. One vehicle is the default. Search starts on that type, and Reserve a spot can pick it. Delete asks first, then a toast says Vehicle deleted. The vehicle leaves the list, search, and new reservations, and the row stays so an earlier reservation keeps its link. Deleting the default clears it.
 
 **Shortcuts** (`/shortcuts`) are the signed-in user's saved listings. On Listing details, **Add shortcut** saves the listing. The shortcuts screen reorders them by holding a row and dragging, and delete asks first. Signing in can merge shortcuts that were saved on the device before the account existed.
 

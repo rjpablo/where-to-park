@@ -19,6 +19,8 @@ export type SearchLinkQuery = SearchLinkInput & {
   v?: Param;
   rate?: Param;
   free?: Param;
+  /** PAD-9: EV chargers only ('1'/'0'). */
+  ev?: Param;
   full?: Param;
   sort?: Param;
 };
@@ -88,7 +90,7 @@ const LINK_MIN_KM = 0.5;
 const LINK_MAX_KM = 50;
 
 /** Filter params, in the order they are written. `all` means no vehicle or rate filter. */
-export const FILTER_PARAM_KEYS = ['r', 'v', 'rate', 'free', 'full', 'sort'] as const;
+export const FILTER_PARAM_KEYS = ['r', 'v', 'rate', 'free', 'ev', 'full', 'sort'] as const;
 
 /** The search a link asks for. A field is missing when the link does not set it (or sets it badly). */
 export type SearchLinkFilters = {
@@ -96,6 +98,7 @@ export type SearchLinkFilters = {
   vehicleType?: string | null;
   rateType?: string | null;
   freeOnly?: boolean;
+  evOnly?: boolean;
   showFull?: boolean;
   sortBy?: LinkSort;
 };
@@ -125,6 +128,8 @@ export function parseSearchLinkFilters(input: SearchLinkQuery): SearchLinkFilter
   else if (oneOf(LINK_RATE_TYPES, rate)) out.rateType = rate;
   const free = flag(firstParam(input.free));
   if (free !== undefined) out.freeOnly = free;
+  const ev = flag(firstParam(input.ev));
+  if (ev !== undefined) out.evOnly = ev;
   const full = flag(firstParam(input.full));
   if (full !== undefined) out.showFull = full;
   const sort = oneOf(LINK_SORTS, firstParam(input.sort));
@@ -140,6 +145,7 @@ export function searchLinkFiltersKey(filters: SearchLinkFilters): string {
     filters.rateType === undefined ? '' : (filters.rateType ?? 'all'),
     filters.freeOnly ?? '',
     filters.showFull ?? '',
+    filters.evOnly ?? '',
     filters.sortBy ?? '',
   ]);
 }
@@ -150,6 +156,8 @@ export type ShareableSearch = SearchCenter & {
   vehicleType: string | null;
   rateType: string | null;
   freeOnly: boolean;
+  /** PAD-9; missing (old callers) = off. */
+  evOnly?: boolean;
   showFull: boolean;
   sortBy: string;
 };
@@ -161,6 +169,7 @@ export function shareSearchParams(search: ShareableSearch): Record<string, strin
   params.v = oneOf(LINK_VEHICLE_TYPES, search.vehicleType ?? undefined) ?? 'all';
   params.rate = oneOf(LINK_RATE_TYPES, search.rateType ?? undefined) ?? 'all';
   params.free = search.freeOnly ? '1' : '0';
+  params.ev = search.evOnly ? '1' : '0';
   params.full = search.showFull ? '1' : '0';
   params.sort = oneOf(LINK_SORTS, search.sortBy) ?? 'distance';
   return params;

@@ -2,13 +2,20 @@ import React from 'react';
 import { View, Text, StyleSheet, TextInput, ScrollView, Switch } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../../src/components/Button';
+import { EvChargersSwitch } from '../../../src/components/EvChargersSwitch';
 import { FacilityPhotoField } from '../../../src/components/FacilityPhotoField';
 import { MapPinPicker } from '../../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../../src/lib/geocoding';
 import { areaErrorMessage } from '../../../src/lib/areas';
-import { reservationErrorMessage } from '../../../src/lib/reservations';
+import {
+  normalizeReservationNote,
+  reservationErrorMessage,
+  reservationNoteError,
+} from '../../../src/lib/reservations';
+import { listingMenuRoute } from '../../../src/lib/listingRoutes';
 import { supabase } from '../../../src/lib/supabase';
 import { firstParam } from '../../../src/lib/params';
+import { showToast } from '../../../src/stores/toastStore';
 import {
   PHOTO_UPLOAD_ERROR,
   locationPhotoPublicUrl,
@@ -30,7 +37,10 @@ export default function EditLocationScreen() {
   const [addressDerived, setAddressDerived] = React.useState(false);
   const [rules, setRules] = React.useState('');
   const [allowReservations, setAllowReservations] = React.useState(false);
+  const [reservationNote, setReservationNote] = React.useState('');
   const [freeParking, setFreeParking] = React.useState(false);
+  const [hasEvChargers, setHasEvChargers] = React.useState(false);
+  const evWasOn = React.useRef(false);
   const freeWasOn = React.useRef(false);
   const mainArea = React.useRef<{
     id: string;
@@ -45,7 +55,6 @@ export default function EditLocationScreen() {
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [success, setSuccess] = React.useState<string | null>(null);
   const [photoError, setPhotoError] = React.useState<string | null>(null);
   const [photoDirty, setPhotoDirty] = React.useState(false);
 
@@ -57,7 +66,7 @@ export default function EditLocationScreen() {
         const { data, error: fetchError } = await supabase
           .from('locations')
           .select(
-            'name, address, rules, capacity, is_free, location_photos(storage_path, is_cover), location_policies(reservations_enabled)'
+            'name, address, rules, capacity, is_free, has_ev_chargers, location_photos(storage_path, is_cover), location_policies(reservations_enabled, reservation_note)'
           )
           .eq('id', id)
           .single();
@@ -69,8 +78,11 @@ export default function EditLocationScreen() {
           ? data.location_policies[0]
           : data.location_policies;
         setAllowReservations(policy?.reservations_enabled === true);
+        setReservationNote(policy?.reservation_note || '');
         setFreeParking(data.is_free === true);
         freeWasOn.current = data.is_free === true;
+        setHasEvChargers(data.has_ev_chargers === true);
+        evWasOn.current = data.has_ev_chargers === true;
         setCapacity(String(data.capacity));
         const { data: area } = await supabase
           .from('areas')
@@ -131,11 +143,25 @@ export default function EditLocationScreen() {
     return true;
   };
 
+  const leaveAfterSave = () => {
+    showToast('Listing updated', 'success');
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    if (id) router.replace(listingMenuRoute(id));
+  };
+
   const handleSave = async () => {
     setSaving(true);
     setError(null);
-    setSuccess(null);
     setPhotoError(null);
+    const noteError = reservationNoteError(reservationNote);
+    if (noteError) {
+      setError(noteError);
+      setSaving(false);
+      return;
+    }
     try {
       const listingAddress = await resolveListingAddress(address, pin, (coordinate) =>
         getGeocoder().reverseAddress(coordinate)
@@ -157,6 +183,7 @@ export default function EditLocationScreen() {
       const { data: flagData, error: flagError } = await supabase.rpc('set_reservation_requests', {
         p_location_id: id,
         p_enabled: allowReservations,
+        p_note: normalizeReservationNote(reservationNote) ?? '',
       });
       if (flagError || flagData?.error) {
         setError(flagError?.message || reservationErrorMessage(flagData?.error));
@@ -169,6 +196,18 @@ export default function EditLocationScreen() {
       if (freeError || freeData?.error) {
         setError(freeError?.message || 'Could not save free parking.');
         return;
+      }
+      // PAD-9: saved only when it changed.
+      if (hasEvChargers !== evWasOn.current) {
+        const { data: evData, error: evError } = await supabase.rpc('set_listing_ev_chargers', {
+          p_location_id: id,
+          p_enabled: hasEvChargers,
+        });
+        if (evError || evData?.error) {
+          setError(evError?.message || 'Could not save EV chargers.');
+          return;
+        }
+        evWasOn.current = hasEvChargers;
       }
       if (freeWasOn.current && !freeParking && mainArea.current) {
         const area = mainArea.current;
@@ -184,12 +223,12 @@ export default function EditLocationScreen() {
         }
       }
       freeWasOn.current = freeParking;
-      setSuccess('Listing updated');
       setSavedPin(pin);
       if (photo?.base64 && photoDirty) {
         const uploaded = await uploadCover();
         if (!uploaded) return;
       }
+      leaveAfterSave();
     } catch (err: any) {
       setError(err.message || 'Save failed');
     } finally {
@@ -257,6 +296,8 @@ export default function EditLocationScreen() {
         />
       </View>
 
+      <EvChargersSwitch value={hasEvChargers} onChange={setHasEvChargers} testID="edit-ev" />
+
       <View style={styles.switchRow}>
         <View style={{ flex: 1 }}>
           <Text style={styles.switchLabel}>Allow reservation requests</Text>
@@ -271,6 +312,23 @@ export default function EditLocationScreen() {
           testID="edit-reservations"
         />
       </View>
+      {allowReservations ? (
+        <View>
+          <Text style={styles.label}>Note for drivers</Text>
+          <Text style={styles.switchHint}>
+            Shown after a driver sends a request, and added to the chat. For example, how to pay the
+            reservation fee.
+          </Text>
+          <TextInput
+            style={[styles.input, styles.textArea]}
+            value={reservationNote}
+            onChangeText={setReservationNote}
+            placeholder="Pay the reservation fee by GCash to…"
+            multiline
+            testID="edit-reservation-note"
+          />
+        </View>
+      ) : null}
 
       <Text style={styles.label}>Facility photo</Text>
       <FacilityPhotoField
@@ -302,11 +360,6 @@ export default function EditLocationScreen() {
           {error}
         </Text>
       ) : null}
-      {success ? (
-        <Text style={styles.success} testID="edit-success">
-          {success}
-        </Text>
-      ) : null}
       {photoError ? (
         <Button
           title="Retry photo"
@@ -316,7 +369,7 @@ export default function EditLocationScreen() {
             setPhotoError(null);
             try {
               const uploaded = await uploadCover();
-              if (uploaded) setSuccess('Listing updated');
+              if (uploaded) leaveAfterSave();
             } finally {
               setSaving(false);
             }
@@ -382,11 +435,5 @@ const styles = StyleSheet.create({
     ...theme.typography.body,
     color: theme.colors.danger,
     marginVertical: theme.spacing.md,
-  },
-  success: {
-    ...theme.typography.body,
-    color: theme.colors.success,
-    marginVertical: theme.spacing.md,
-    fontWeight: '600',
   },
 });

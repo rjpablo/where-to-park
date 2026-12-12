@@ -3,14 +3,20 @@ import { View, Text, StyleSheet, TextInput, ScrollView, Image, Switch } from 're
 import { useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { FacilityPhotoField } from '../../src/components/FacilityPhotoField';
+import { EvChargersSwitch } from '../../src/components/EvChargersSwitch';
 import { MapPinPicker } from '../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../src/lib/geocoding';
-import { reservationErrorMessage } from '../../src/lib/reservations';
+import {
+  normalizeReservationNote,
+  reservationErrorMessage,
+  reservationNoteError,
+} from '../../src/lib/reservations';
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
 import { parseListingCapacity } from '../../src/lib/listingCapacity';
 import { PHOTO_UPLOAD_ERROR, uploadLocationPhoto } from '../../src/lib/storageUpload';
 import { theme } from '../../src/lib/theme';
+import { showToast } from '../../src/stores/toastStore';
 import {
   RATE_TYPES,
   RATE_TYPE_LABELS,
@@ -22,6 +28,8 @@ import {
 import type { Coordinate } from '../../src/components/map/types';
 import type { ProcessedImage } from '../../src/utils/processImage';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
+import { listingMenuRoute } from '../../src/lib/listingRoutes';
+import { listingEmailStatus } from '../../src/lib/listingEmailSession';
 
 type ListingType = 'commercial' | 'residential';
 
@@ -43,7 +51,10 @@ export default function OnboardingScreen() {
   const [capacity, setCapacity] = React.useState('10');
   const [trackCapacity, setTrackCapacity] = React.useState(false);
   const [freeParking, setFreeParking] = React.useState(false);
+  // PAD-9: unchecked by default.
+  const [hasEvChargers, setHasEvChargers] = React.useState(false);
   const [allowReservations, setAllowReservations] = React.useState(false);
+  const [reservationNote, setReservationNote] = React.useState('');
   const [rateType, setRateType] = React.useState<RateType>('hourly');
   const [rate, setRate] = React.useState('50.00');
   const [dailyRate, setDailyRate] = React.useState('');
@@ -56,7 +67,6 @@ export default function OnboardingScreen() {
   const [photo, setPhoto] = React.useState<ProcessedImage | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [success, setSuccess] = React.useState<string | null>(null);
   const [createdLocationId, setCreatedLocationId] = React.useState<string | null>(null);
   const defaultRateIdRef = React.useRef<string | null>(null);
   const [photoError, setPhotoError] = React.useState<string | null>(null);
@@ -91,6 +101,13 @@ export default function OnboardingScreen() {
         }
       }
     }
+    if (step === 4) {
+      const noteError = reservationNoteError(reservationNote);
+      if (noteError) {
+        setError(noteError);
+        return;
+      }
+    }
     if (step < 5) setStep(step + 1);
   };
 
@@ -117,11 +134,17 @@ export default function OnboardingScreen() {
   };
 
   const openListing = (locationId: string) => {
-    // Replace the form in history so Back cannot return to a submitted form.
-    router.replace(`/location/${locationId}`);
+    // Open the listing menu (rj PAD-5), replacing the form in history so Back
+    // cannot return to a submitted form.
+    router.replace(listingMenuRoute(locationId));
   };
 
   const handleFinish = async () => {
+    const noteError = reservationNoteError(reservationNote);
+    if (noteError) {
+      setError(noteError);
+      return;
+    }
     const parsedCapacity = parseListingCapacity(capacity);
     if ('error' in parsedCapacity) {
       setError(parsedCapacity.error);
@@ -131,7 +154,6 @@ export default function OnboardingScreen() {
     submitLock.current = true;
     setSubmitting(true);
     setError(null);
-    setSuccess(null);
     setPhotoError(null);
     let navigated = false;
     try {
@@ -151,11 +173,16 @@ export default function OnboardingScreen() {
           // A free listing skips that rate.
           p_hourly_amount: freeParking || rateType !== 'hourly' ? 0 : Number(rate),
           p_is_free: freeParking,
+          p_has_ev_chargers: hasEvChargers,
           p_monitored: trackCapacity,
           p_listing_type: listingType,
           p_rules: rules.trim() || null,
         });
         if (rpcError) throw rpcError;
+        if (data?.error === 'email_not_verified' || data?.error === 'email_required') {
+          router.replace('/verify-email' as never);
+          return;
+        }
         if (data?.error) {
           setError(String(data.error));
           return;
@@ -197,7 +224,7 @@ export default function OnboardingScreen() {
         const uploaded = await uploadCover(locationId);
         if (!uploaded) {
           // Listing exists; let the operator retry the photo or continue without it.
-          setSuccess(`Submitted ${locationName.trim()} for verification`);
+          showToast(`Submitted ${locationName.trim()} for verification`, 'success');
           return;
         }
       }
@@ -205,6 +232,7 @@ export default function OnboardingScreen() {
       const { data: flagData, error: flagError } = await supabase.rpc('set_reservation_requests', {
         p_location_id: locationId,
         p_enabled: allowReservations,
+        p_note: normalizeReservationNote(reservationNote) ?? '',
       });
       if (flagError || flagData?.error) {
         setError(flagError?.message || reservationErrorMessage(flagData?.error));
@@ -222,6 +250,31 @@ export default function OnboardingScreen() {
       }
     }
   };
+
+  const [emailReady, setEmailReady] = React.useState(false);
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const status = await listingEmailStatus();
+      if (cancelled) return;
+      if (status.error || !status.verified) {
+        router.replace('/verify-email' as never);
+        return;
+      }
+      setEmailReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
+  if (!emailReady) {
+    return (
+      <View style={[styles.container, styles.centered]} testID="onboarding-email-check">
+        <Text>Loading...</Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView
@@ -268,6 +321,12 @@ export default function OnboardingScreen() {
               />
             ))}
           </View>
+
+          <EvChargersSwitch
+            value={hasEvChargers}
+            onChange={setHasEvChargers}
+            testID="onboarding-ev"
+          />
         </View>
       )}
 
@@ -471,6 +530,23 @@ export default function OnboardingScreen() {
               testID="onboarding-reservations"
             />
           </View>
+          {allowReservations ? (
+            <View>
+              <Text style={styles.label}>Note for drivers</Text>
+              <Text style={styles.switchHint}>
+                Shown after a driver sends a request, and added to the chat. For example, how to pay
+                the reservation fee.
+              </Text>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                value={reservationNote}
+                onChangeText={setReservationNote}
+                placeholder="Pay the reservation fee by GCash to…"
+                multiline
+                testID="onboarding-reservation-note"
+              />
+            </View>
+          ) : null}
 
           <Text style={styles.label}>Facility photo (optional)</Text>
           <FacilityPhotoField photo={photo} onChange={setPhoto} testID="onboarding-photo" />
@@ -524,6 +600,12 @@ export default function OnboardingScreen() {
             </Text>
           </View>
           <View style={styles.reviewItem}>
+            <Text style={styles.reviewLabel}>EV Charging</Text>
+            <Text style={styles.reviewValue} testID="onboarding-review-ev">
+              {hasEvChargers ? 'Yes' : 'No'}
+            </Text>
+          </View>
+          <View style={styles.reviewItem}>
             <Text style={styles.reviewLabel}>Rules</Text>
             <Text style={styles.reviewValue}>{rules.trim() || 'None'}</Text>
           </View>
@@ -533,6 +615,14 @@ export default function OnboardingScreen() {
               {allowReservations ? 'Requests allowed' : 'Requests off'}
             </Text>
           </View>
+          {allowReservations && reservationNote.trim() ? (
+            <View style={styles.reviewItem}>
+              <Text style={styles.reviewLabel}>Note for drivers</Text>
+              <Text style={styles.reviewValue} testID="onboarding-review-reservation-note">
+                {reservationNote.trim()}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.reviewItem}>
             <Text style={styles.reviewLabel}>Photo</Text>
             {photo?.uri ? (
@@ -564,11 +654,6 @@ export default function OnboardingScreen() {
       {error ? (
         <Text style={styles.error} testID="onboarding-error">
           {error}
-        </Text>
-      ) : null}
-      {success ? (
-        <Text style={styles.success} testID="onboarding-success">
-          {success}
         </Text>
       ) : null}
       {photoError && createdLocationId ? (
@@ -641,6 +726,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
+  },
+  centered: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   progress: {
     flexDirection: 'row',
@@ -765,11 +854,5 @@ const styles = StyleSheet.create({
     ...theme.typography.body,
     color: theme.colors.danger,
     paddingHorizontal: theme.spacing.lg,
-  },
-  success: {
-    ...theme.typography.body,
-    color: theme.colors.success,
-    paddingHorizontal: theme.spacing.lg,
-    fontWeight: '600',
   },
 });

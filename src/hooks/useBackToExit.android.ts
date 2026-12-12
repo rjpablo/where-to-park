@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { BackHandler, ToastAndroid } from 'react-native';
+import { BackHandler } from 'react-native';
+import { showToast } from '../stores/toastStore';
 import { router, useGlobalSearchParams, useSegments } from 'expo-router';
 import { createBackToExit } from '../lib/backToExit';
 import { backFallback, type RouteParams } from '../lib/backFallback';
@@ -45,7 +46,7 @@ export function useBackToExit() {
         BackHandler.exitApp();
         return true;
       }
-      ToastAndroid.show('Press back again to close the app', ToastAndroid.SHORT);
+      showToast('Press back again to close the app', 'info');
       return true;
     });
     return () => sub.remove();

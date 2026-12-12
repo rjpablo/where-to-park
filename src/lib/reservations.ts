@@ -27,6 +27,30 @@ export function reservationsAllowed(policies: unknown): boolean {
   return onePolicy(policies)?.reservations_enabled === true;
 }
 
+/** Operator note shown to a driver after they request a spot. */
+export const RESERVATION_NOTE_MAX = 500;
+
+/** Blank becomes null. The text is otherwise unchanged, including when it is too long. */
+export function normalizeReservationNote(raw: string | null | undefined): string | null {
+  const text = raw?.trim() ?? '';
+  return text ? text : null;
+}
+
+/** Why a note cannot be saved, or null when it is empty or short enough. */
+export function reservationNoteError(raw: string | null | undefined): string | null {
+  const text = normalizeReservationNote(raw);
+  if (text && text.length > RESERVATION_NOTE_MAX) {
+    return `Keep the note to ${RESERVATION_NOTE_MAX} characters.`;
+  }
+  return null;
+}
+
+/** The note to show the driver, or null when the listing left none. */
+export function reservationDriverNote(note: unknown): string | null {
+  if (typeof note !== 'string') return null;
+  return normalizeReservationNote(note);
+}
+
 type AreaPick = {
   is_main?: boolean | null;
   name?: string | null;
@@ -90,6 +114,7 @@ const ERRORS: Record<string, string> = {
   not_pending: 'This reservation can no longer be changed.',
   same_plate_overlap:
     'This reservation overlaps another reservation for the same plate, so it cannot be approved.',
+  note_too_long: `Keep the note to ${RESERVATION_NOTE_MAX} characters.`,
   not_authenticated: 'Sign in to reserve a spot.',
   not_found: 'That listing or reservation could not be found.',
   'Permission denied': "You don't have access to do that.",

@@ -12,6 +12,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { formatPeso } from '../../src/utils/formatters';
@@ -76,13 +77,13 @@ export default function SessionPayScreen() {
         setError(e?.message || walkInErrorMessage(data?.error));
         return;
       }
+      showToast(`Payment of ${formatPeso(Number(amount))} recorded`, 'success');
       router.dismissTo({
         pathname: '/staff/session',
         params: {
           id: id!,
           locationId: d.session.location_id,
           ...(from ? { from } : {}),
-          notice: `Payment of ${formatPeso(Number(amount))} recorded`,
         },
       });
     } finally {

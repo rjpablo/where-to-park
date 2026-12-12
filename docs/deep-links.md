@@ -9,7 +9,7 @@ App Links themselves were set up by rj in `aa27c85` / `3b732db` (see eas-build.m
 ## Link format
 
 ```
-https://where-to-park.expo.app/search?lat=14.55473&lng=121.02445&place=Makati%20City&r=2.5&v=car&rate=hourly&free=1&full=0&sort=price
+https://where-to-park.expo.app/search?lat=14.55473&lng=121.02445&place=Makati%20City&r=2.5&v=car&rate=hourly&free=1&ev=0&full=0&sort=price
 ```
 
 | Param | Meaning | Values | Bad or missing |
@@ -20,6 +20,7 @@ https://where-to-park.expo.app/search?lat=14.55473&lng=121.02445&place=Makati%20
 | `v` | Vehicle | `car` `suv` `van` `motorcycle` `truck`, or `all` | Screen's own (account default) |
 | `rate` | Rate type | `hourly` `daily` `flat_then_hourly` `monthly`, or `all` | Screen's own |
 | `free` | Free parking only | `1` / `0` (`true` / `false`) | Screen's own |
+| 🟧 `ev` | EV chargers only (PAD-9) | `1` / `0` (`true` / `false`) | Screen's own (older links have none) |
 | `full` | Show Full | `1` / `0` | Screen's own |
 | `sort` | Sort | `distance` `price` `rating` `eta` `availability` | Screen's own |
 

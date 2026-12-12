@@ -1,6 +1,6 @@
 # Test cases
 
-**As of 22 Nov 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
+**As of 9 Dec 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
 
 ```bash
 node --experimental-strip-types --test path/to/file.test.ts
@@ -10,7 +10,7 @@ Money is Philippine pesos. Listing times and rate days use Asia/Manila.
 
 ## Sidebar and navigation
 
-**NAV-01.** Open Find Parking as a guest and open the sidebar. **Expect:** Sign in and Contact Us. No My listings, Sessions, or admin items.
+**NAV-01.** Open Find Parking as a guest and open the sidebar. **Expect:** Sign in, List your parking space, and Contact Us. No My listings, Sessions, or admin items.
 Unit: `src/lib/sidebar.test.ts`
 
 **NAV-02.** Open the sidebar while signed in, with no listing and no staff membership. **Expect:** My profile, Messages, Notifications, Sessions, and Saved vehicles, plus List your parking space. My listings is absent.
@@ -34,14 +34,20 @@ Unit: `src/lib/backToExit.test.ts`
 **NAV-09.** From a listing opened on top of Find Parking, press hardware back. **Expect:** the app returns to Find Parking. The exit prompt does not appear.
 
 **NAV-10.** On a phone with a build that includes the host list, open the public site (the first host in `web-host.json`), a search link, or a listing link from another app. **Expect:** the app opens on that page. Typing the address in Chrome can offer Open in the app. With no app installed, the page stays in the browser. Google sign-in that returns to the website's `/oauth-callback` stays in the browser. A second host in `web-host.json` opens the app the same way.
+
+**NAV-11.** As a guest, choose List your parking space. **Expect:** sign-in opens and says to sign in or create an account to list a parking space. The screen still offers creating an account. After sign-in, listing setup opens when the email is already verified (Google counts). Otherwise Verify email opens. A signed-in driver with a verified email still goes straight to listing setup.
+Unit: `src/lib/sidebar.test.ts`
 Unit: `src/lib/appLinks.test.ts`
+
+**NAV-12.** On an Android phone, open the public site in the browser on a page the app claims (home, a search link, or a listing) when the browser stays on the page. **Expect:** a prompt says Open in the app. It is not shown on iPhone, iPad, or a desktop browser, and not on the website's `/oauth-callback`. Open opens that page in the installed app. With the app not installed, the same choice opens the Play Store listing. Dismissing it hides the prompt for the rest of that browser tab.
+Unit: `src/lib/openInApp.test.ts`
 
 ## Finding parking
 
-**SEARCH-01.** Open Find Parking with location allowed. **Expect:** the first search is around the device location. The map shows those listing pins and the sheet lists the same results. The sheet opens at Normal. Tapping a row opens Listing details.
+**SEARCH-01.** Open Find Parking with location allowed. **Expect:** the first search is around the device location. The map shows those listing pins and the sheet lists the same results. The sheet opens Minimized. Tapping a row opens Listing details.
 Unit: `src/lib/userLocation.test.ts`
 
-**SEARCH-02.** Drag the sheet handle, and tap the handle. **Expect:** drag moves among Minimized, Normal, and Maximized. A tap cycles Minimized, then Normal, then Maximized, then Minimized. Maximized leaves a strip of map under the header.
+**SEARCH-02.** Drag the sheet handle, and tap the handle. **Expect:** drag moves among Minimized, Normal, and Maximized. Dragging the handle still moves the sheet after the results list has been scrolled. A tap cycles Minimized, then Normal, then Maximized, then Minimized. Maximized leaves a strip of map under the header. Minimized shows a double up arrow and the text "more details" in place of the drag bar. Normal and Maximized keep the bar.
 Unit: `src/lib/sheetLayout.test.ts`
 
 **SEARCH-03.** Search an area while the map is zoomed in far enough that a result pin is off the map. **Expect:** the map zooms out around the search centre until every pin is on screen. The centre cursor stays the search point.
@@ -52,11 +58,11 @@ Unit: `src/components/map/camera.test.ts` (`zoomOutToFit`)
 **SEARCH-05.** After a search, change a filter or the sort, and wait for a live availability update. **Expect:** the pins and the list update. The camera and the sheet position stay put.
 Unit: `src/lib/liveAvailability.test.ts`
 
-**SEARCH-06.** Pan or zoom the map. **Expect:** Search this area appears. Tapping it searches the map centre and opens the sheet at Normal. The distance slider resets to the new maximum, which is the distance from the centre to the farthest visible corner, rounded up, between 0.5 km and the search limit (50 km unless an admin changed it).
+**SEARCH-06.** Pan or zoom the map. **Expect:** Search this area appears. Tapping it searches the map centre and minimizes the sheet. The distance is the farthest visible corner, rounded up, from 0.5 km up to the search limit (50 km unless an admin changed it). A wider map uses that limit.
 Unit: `src/lib/distance.test.ts`
 
-**SEARCH-07.** Pick a place in the search box. **Expect:** the map moves to that place and Search this area is offered. The search does not run until that button is pressed. ◎ recenters on the device location at zoom 15 and also offers Search this area. Denying location permission shows a short message and does not search another city. A place search still moves the map.
-Unit: `src/lib/userLocation.test.ts`, `src/lib/geocoding/photonParse.test.ts`, `src/lib/searchLink.test.ts`
+**SEARCH-07.** Pick a place in the search box. **Expect:** the keyboard closes, the results sheet minimizes, the map moves to that place, and a parking search runs for it. Search this area is not required. ◎ recenters on the device location at zoom 15 and offers Search this area without searching. Denying location permission shows a short message and does not search another city. A place search still moves the map and searches that place.
+Unit: `src/lib/placeSearch.test.ts`, `src/lib/userLocation.test.ts`, `src/lib/geocoding/photonParse.test.ts`, `src/lib/searchLink.test.ts`
 
 **SEARCH-08.** As a guest, open the vehicle filter. **Expect:** it starts at All vehicles. Signed in, with a default saved vehicle, it starts at that vehicle type.
 Unit: `src/lib/searchFilters.test.ts`
@@ -64,30 +70,39 @@ Unit: `src/lib/searchFilters.test.ts`
 **SEARCH-09.** Set the rate-type filter, turn on Free parking, and turn Show Full off. **Expect:** Show Full is the last filter. Free parking shows only listings marked free. Full listings are hidden until Show Full is on. A free listing's price reads Free. A listing is full only when every area that takes the vehicle is full.
 Unit: `src/lib/searchFilters.test.ts`, `src/lib/areas.test.ts`
 
+**SEARCH-26.** Scroll down the results list, then scroll back up. **Expect:** scrolling down replaces the filter controls, the distance slider, and Sort by with a read-only summary of the current values that wraps onto another line instead of being cut off: vehicle, rate type, whichever of Free parking, EV chargers, and Show Full are on, the distance, and Sort by. The note about distance and travel time is hidden. Scrolling up, or returning to the top, restores the editable filters, the slider, Sort by, and the note. The chosen values stay as they were.
+Unit: `src/lib/searchFilters.test.ts`
+
 **SEARCH-10.** Change the sort. **Expect:** distance, price, rating, eta, and open spots. Open spots is labelled in lowercase and is last.
 Unit: `src/lib/searchFilters.test.ts`
 
-**SEARCH-11.** Read a result row. **Expect:** the pin and the row show how many spots are free. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
+**SEARCH-11.** Read a result row. **Expect:** the pin and the row show how many spots are free. The row shows the name, distance, price, rating, and Navigate, and does not show the listing address. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
 Unit: `src/lib/listingEta.test.ts`, `src/lib/availability.test.ts`
 
-**SEARCH-12.** Lower the distance slider and change a filter. **Expect:** the chosen distance is kept, clamped under the current maximum. Only a new area search resets the distance to the maximum.
+**SEARCH-27.** Search a place or turn on filters until nothing matches. **Expect:** the list says "No listings found. Update the filters or update the search area." Sort by and the note about distance and travel time are hidden. The filters and the distance slider stay. Loading, a failed search, and a missing location keep their own messages.
+Unit: `src/lib/searchFilters.test.ts`
 
-**SEARCH-13.** Open Find Parking with location denied, blocked, or unavailable. **Expect:** no search runs. The sheet does not list results from another city. Searching for a place still moves the map and offers Search this area.
+**SEARCH-12.** Lower the distance slider and change a filter. **Expect:** the chosen distance is kept, clamped under the current maximum. The first search and a chosen place start at 1.5 km, or at the maximum when that is under 1.5 km. Search this area sets the distance to the farthest visible corner, up to the search limit.
+Unit: `src/lib/distance.test.ts`
+
+**SEARCH-13.** Open Find Parking with location denied, blocked, or unavailable. **Expect:** no search runs. The sheet does not list results from another city. Choosing a place still moves the map and searches that place.
 Unit: `src/lib/userLocation.test.ts`
 
 **SEARCH-14.** Look at the map with the results sheet minimized. **Expect:** the sheet covers only a sliver of the map's bottom edge. The centre cursor sits in the middle of the map that stays visible.
 Unit: `src/lib/sheetLayout.test.ts`
 
-**SEARCH-15.** Search an area whose farthest corner is beyond the search limit. **Expect:** a short toast on the map says the search was limited to that distance, and its close button dismisses it. The map zooms in so its farthest corner is the limit. The slider and the search stop at the limit. A map that already fits does not show the toast or zoom in.
+**SEARCH-15.** 🟧 Search an area whose farthest corner is beyond the search limit. **Expect:** a toast at the top (same design as other toasts, on a yellow background, below the header) says the search was limited to that distance. It dismisses itself after a few seconds; there is no close button. The map zooms in so its farthest corner is the limit. The slider and the search stop at the limit. A map that already fits does not show the toast or zoom in.
 Unit: `src/lib/distance.test.ts`
 
-**SEARCH-20.** Open Find Parking with location denied, with location off, and with location allowed but before the first fix (web and Android). **Expect:** the map is always drawn: a view of the Philippines while there is no location, with no search there. Denied shows the short location message. When the fix arrives the map opens on it at the usual zoom and searches (distance about 3 km on a phone screen). Panning the Philippines view offers Search this area.
+**SEARCH-20.** Open Find Parking with location denied, with location off, and with location allowed but before the first fix (web and Android). **Expect:** the map is always drawn: a view of the Philippines while there is no location, with no search there. Denied shows the short location message. When the fix arrives the map opens on it at the usual zoom and searches at 1.5 km. Panning the Philippines view offers Search this area.
 
-**SEARCH-16.** Run a search, set Car, Hourly, Free parking and sort by price, then tap Share on the results sheet. **Expect:** Android opens the share sheet; the web opens the browser share sheet or shows 'Link copied'. The link is `https://where-to-park.expo.app/search?lat=…&lng=…&place=…&r=…&v=car&rate=hourly&free=1&full=0&sort=price`.
+**SEARCH-16.** Run a search, set Car, Hourly, Free parking and sort by price, then tap Share on the results sheet. **Expect:** Android opens the share sheet; the web opens the browser share sheet or shows 'Link copied'. The link is `https://where-to-park.expo.app/search?lat=…&lng=…&place=…&r=…&v=car&rate=hourly&free=1&ev=0&full=0&sort=price` (🟧 `ev` added).
 Unit: `src/lib/searchLink.test.ts`
 
 **SEARCH-17.** Open that link in a browser, and on an Android phone with a build that includes the host list. **Expect:** the same place, distance, filters and sort, and the same results. A signed-in driver with a different default vehicle still gets the link's vehicle. On the web the address bar shows the same full link, and changing a filter (for example Free parking) updates it.
 Unit: `src/lib/searchLink.test.ts`
+
+**SEARCH-17b.** 🟧 Turn on the **⚡ EV chargers** filter chip, then Share. Open a link with `ev=1`, one with `ev=0`, and an old link without `ev`. **Expect:** with the chip on only listings with EV chargers are listed and each card shows ⚡ EV; the share link has `ev=1`; `ev=1` turns the chip on, `ev=0` off, and a link without `ev` leaves it as it was. On the web the address bar updates when the chip changes.
 
 **SEARCH-18.** Open `/search?lat=abc&lng=1`, `/search?v=spaceship&lat=14.55&lng=121.02`, and `wheretopark://search?lat=14.55&lng=121.02`. **Expect:** the first opens Find Parking as usual (device location); the second searches that point with the screen's own vehicle filter; the third opens the app on that search.
 Unit: `src/lib/searchLink.test.ts`
@@ -113,6 +128,8 @@ Unit: `src/lib/sitemap.test.ts`
 
 **LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. Overview shows the name, a Verified or Unverified badge, the address, who listed it, how many people are viewing, free spots, and when availability was last updated.
 Unit: `src/lib/detailTabs.test.ts`, `src/lib/viewerPresence.test.ts`
+
+**LISTING-02b.** 🟧 Open a listing with EV chargers, then one without. **Expect:** the first shows an outlined green ⚡ EV chargers badge next to the name; the second shows none.
 
 **LISTING-02.** Open a free listing. **Expect:** Free parking is shown instead of rate rows. The overnight line is hidden.
 Unit: `src/lib/rates.test.ts` (`cardRateText`)
@@ -161,6 +178,9 @@ Unit: `src/lib/slideToConfirm.test.ts`
 
 **RESERVE-08.** Check in a walk-in. **Expect:** there is no approval step. It is treated as already approved.
 
+**RESERVE-09.** On List Your Space or Edit listing, turn reservation requests on, then off. **Expect:** Note for drivers is shown only while requests are on. A blank note is allowed. More than 500 characters is refused. After a driver sends a request, a saved note appears in an alert, and the same text is in the chat with that listing. Editing a request does not show the alert again.
+Unit: `src/lib/reservations.test.ts`
+
 ## Pricing
 
 **PRICE-01.** Save an hourly rate, a daily rate, a flat-then-hourly rate, and a monthly rate. **Expect:** each type requires its own amounts. Flat-then-hourly also requires the first-N hours and the succeeding hourly amount. The breakdown for that type reads "Flat for first Nh" and "N succeeding hours".
@@ -169,11 +189,21 @@ Unit: `src/lib/rates.test.ts`
 **PRICE-02.** Quote an ordinary stay while a monthly rate exists, and quote a stay with the monthly rate chosen. **Expect:** the ordinary stay is not priced as monthly. The chosen monthly rate is used only when it is selected. The Rates preview stays hourly and does not switch onto monthly.
 Unit: `src/lib/quotePreview.test.ts`
 
-**PRICE-03.** Limit a rate to weekdays, a date range, one vehicle type, and one area. Start a stay on a Manila day outside that limit. **Expect:** that rate is not used. The default rate still applies: every day, no dates, no vehicle, no area.
+**PRICE-03.** Limit a rate to weekdays and a date range in an area that takes only some vehicles (🟧 no per-rate vehicle). Start a stay on a Manila day outside that limit. **Expect:** that rate is not used. The default rate still applies: every day, no dates, no vehicle, no area.
 Unit: `src/lib/rateForm.test.ts`, `src/lib/rates.test.ts`
 
-**PRICE-04.** Try to delete the default rate, then make another rate the default and delete the old one. **Expect:** the first delete is refused. The second succeeds. Deactivating a rate that is in use moves those hours onto the rates still in effect.
+**PRICE-04.** Try to delete the default rate. **Expect:** it is refused, and 🟧 no rate offers Set as default (PAD-6). Deactivating a rate that is in use moves those hours onto the rates still in effect.
 Unit: `src/lib/rates.test.ts`
+
+**PRICE-07.** 🟧 On a listing with Main (all vehicles) and a motorcycle-only area, open Rates. **Expect:** the default rate is on top, then a Main section and a motorcycle-area section, each with Add rate to <area>. Add a rate from the motorcycle section: the form says the area and its vehicle types and has no Vehicle field; the row shows Motorcycle. Open **Price preview**: a bottom sheet with Area chips; picking the motorcycle area limits the vehicle chips to Motorcycle and the quote uses that area's rate; Main quotes with the default. On a single-area listing the sections have no area name and the sheet has no Area choice.
+Unit: `src/lib/areaRates.test.ts`, `src/lib/rateForm.test.ts`
+
+**PRICE-08.** 🟧 Check in a walk-in in the motorcycle area, then one in Main. **Expect:** the rate list and Automatic use that area's rates plus the default; Main doesn't show the motorcycle area's rates. Move a reservation to the other area: an automatic rate is picked again for it.
+
+**PRICE-09.** 🟧 Open that listing's Location details, then a single-area listing. **Expect:** with 2+ areas the default comes first, then each area's rates under its name (areas with no rates are left out); a single-area listing looks as before. In search, a monthly rate only in the motorcycle area makes the listing match Monthly for Motorcycle or no vehicle, not for Car.
+Unit: `src/lib/areaRates.test.ts`
+
+**PRICE-10.** 🟧 Delete an area that has a reservation, then one with an open session, then one with neither but with rates. **Expect:** the first is refused ('This area has reservations…'), the second too ('This area has open sessions…'). The third is deleted, and its rates disappear from Rates (including Show archived) and are no longer used for pricing. 🟧 The area is gone from Areas, Availability tabs, check-in and reservation area choices, Location details and search vehicle matching; its spots leave the listing's totals; an ended session from it still shows its name; a new area can use the same name; Main has no Delete and the server refuses it.
 
 **PRICE-05.** Turn overnight on and quote a stay that crosses the window, including one that crosses midnight, and one that sits entirely inside the window. **Expect:** overnight hours are left out of the hourly total. One overnight fee is added per night the stay covers. The line reads "Overnight: 1 night". A stay entirely inside the window is the overnight fee only. A monthly stay is unchanged.
 Unit: `src/lib/overnight.test.ts`
@@ -194,21 +224,28 @@ Unit: `src/lib/walkIn.test.ts`
 **WALKIN-04.** Check in to an area that is full or switched to Full. **Expect:** a confirmation is shown. Confirming still creates the session.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-05.** Open an open walk-in as staff. **Expect:** plate, vehicle, listing, area, status, and a collapsible price calculation. Edit details, Add fee, Apply payment, and End session are available.
+**WALKIN-05.** 🟧 Open an open walk-in as staff. **Expect:** plate, vehicle, listing, area, status, and a collapsible price calculation. A pencil in the blue header (label 'Edit details') opens Edit details. There is no Edit details button and no Open Chat. Add fee, Apply payment, and End session are available.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-06.** Open Edit details for a walk-in, then for a reservation. **Expect:** the walk-in can change vehicle, plate, times, rate, and note. The reservation cannot be edited on this screen.
+**WALKIN-06.** 🟧 Open Edit details for a walk-in, then for a reservation. **Expect:** the walk-in can change vehicle, plate, times, rate, and note. Saving returns to the Session page and a toast says 'Session saved'. The reservation cannot be edited on this screen.
 
-**WALKIN-07.** Apply a payment for part of the balance, then end the session while a balance remains. **Expect:** cash or another method is recorded, with an optional note. Ending offers to record the remaining payment or, when allowed, waive it with a reason.
+**WALKIN-07.** 🟧 Apply a payment for part of the balance, then end the session while a balance remains. **Expect:** cash or another method is recorded, with an optional note. A toast says 'Payment of ₱X recorded' over the Session page. Ending offers to record the remaining payment or, when allowed, waive it with a reason.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-08.** End a session that was overpaid, and cancel a reservation that already had a payment. **Expect:** a refund can be recorded for the extra amount.
+**WALKIN-08.** 🟧 End a session that was overpaid, and cancel a reservation that already had a payment. **Expect:** a refund can be recorded for the extra amount. A toast says 'Refund of ₱X recorded'. The form errors (amount too high, and so on) stay on the page and are not toasts.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-09.** Add a fee from a saved preset, then on a listing with no presets add a custom name and amount. **Expect:** the preset is applied. The custom fee is stored as an additional charge with no preset. An additional fee can be removed while the session is open. A waiting reservation cannot take a fee, and Apply payment is hidden for it.
+**WALKIN-09.** 🟧 Open Add fee on a session with saved fees. Tap a saved fee. **Expect:** it is applied immediately (no **Add fee** button; no amount or quantity to edit). The Session page reloads with the fee in the balance, and a toast says 'Added <fee> ₱X' (no green banner in the page). Tapping the same fee twice quickly adds it only once.
+
+**WALKIN-09b.** 🟧 Open Add fee on a listing with no saved fees, then on one that has some. **Expect:** the **Saved fee** label has a **+** on its right. With none, the screen says 'No saved fees yet. Tap + to add a fee.' The custom form is not on the page until **+** is tapped, when **Add custom fee** opens in a bottom sheet. Submitting a name and amount adds it to the session as an additional charge with no preset (it is not added to Saved fees) and returns to the Session page, with a toast 'Added <fee> ₱X'. Close dismisses the sheet without adding. An additional fee can be removed while the session is open; a toast then says 'Removed <fee> ₱X'. A waiting reservation cannot take a fee, and Apply payment is hidden for it.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-10.** Open chat from a staff session that has a driver, then from one that does not. **Expect:** the first opens that driver's thread. The second opens the listing chat.
+**WALKIN-10.** 🟧 Open a staff session for a reservation booked by a driver (including one that has already started), then a walk-in. **Expect:** the reservation shows **Open Chat**, which opens that driver's thread. The walk-in has no Open Chat button.
+
+**WALKIN-11.** 🟧 On the staff Session page, approve a waiting reservation, reject another, and change a reservation's area. **Expect:** a success toast appears over the page for 'Reservation approved', 'Reservation rejected', and 'Area updated'. None of these appear as green text in the page. Errors stay as on-page messages, not toasts.
+
+**TOAST-01.** 🟧 After a success on the Session page, Availability (check-in, held spaces, session ended, reservation cancelled), Areas, Fee presets, Rates, Staff, Profile, Accounts, Vehicles, Moderation, System Settings, List Your Space (photo failed after submit), Listing details (review, report, shortcut), and Notifications (accept/decline invite). **Expect:** the confirmation is a toast at the top, just below the header, with a red-orange background and white text for an error, a yellow background and dark text for info, and a green background and dark text for a success, the same on every screen, and it fades after about 3 seconds without moving the page layout. Form and validation errors stay on the page and are not toasts.
+Unit: `src/lib/toastColors.test.ts`
 
 ## Availability
 
@@ -229,6 +266,14 @@ Unit: `src/lib/areas.test.ts`
 **MANAGE-02.** Complete List Your Space with a name, a pin, rules, a photo, areas, and the reservation-requests switch. Leave the address blank. **Expect:** the address field is on the pin step. The blank address is filled from the pinned place. The listing is submitted hidden, and it stays out of search until an admin publishes it.
 Unit: `src/lib/geocoding/address.test.ts`, `src/lib/pinRestore.test.ts`
 
+**MANAGE-02b.** 🟧 Submit List Your Space for a paid listing, then for a free listing; then make the photo upload fail and tap **Continue without photo**, and make a later step fail and tap **Open listing**. **Expect:** each time the new listing's menu opens (its name, Edit, Areas, Rates, Staff, Availability, View location details), not Location details. Back from the menu does not reopen the form.
+Unit: `src/lib/listingRoutes.test.ts`
+
+**MANAGE-02c.** 🟧 On List Your Space step 1, turn on **EV Charging** (it starts off), finish, and publish the listing. Repeat without turning it on. **Expect:** the review says 'EV Charging: Yes' (then 'No'). The first listing shows the ⚡ badge on Listing details and its result card and appears with the ⚡ EV chargers search filter on; the second does not.
+Unit: `src/lib/searchFilters.test.ts`, `src/lib/searchLink.test.ts`
+
+**MANAGE-02d.** 🟧 On Edit listing, toggle **EV Charging** and save, then reopen Edit. **Expect:** the switch shows the saved value; Listing details and the EV search filter follow it. A staff member (not owner/manager) cannot change it.
+
 **MANAGE-03.** On the capacity step, leave both switches off, then turn Track capacity on, enter a number, and turn it off. Try 0 while it is on. Turn Free parking on, then turn it off. **Expect:** Track capacity starts off and the capacity field is hidden. The review still shows the capacity and says it is not counted. Turning tracking on shows the field. 0 is refused. A whole number of at least 1 is kept when tracking is turned off again. Free parking hides the rate fields and the cash-payment note, and a rate is not required. Turning free parking off turns tracking off again. Place search and ◎ work on the pin map. Dragging the map pans the map rather than the form. There is no restore-pin button, because a new listing has no saved pin.
 Unit: `src/lib/listingCapacity.test.ts`, `src/lib/pinRestore.test.ts`
 
@@ -237,24 +282,24 @@ Unit: `src/lib/listingCapacity.test.ts`, `src/lib/pinRestore.test.ts`
 **MANAGE-05.** Delete a listing that has an open session, then delete one that does not. **Expect:** the first is refused and offers a way back to Availability. The second asks for a slide to confirm, then deletes.
 Unit: `src/lib/deleteListing.test.ts`, `src/lib/slideToConfirm.test.ts`
 
-**MANAGE-06.** Edit the listing. Move the pin, clear the address, change Free parking, and change the reservation-requests switch. **Expect:** the address field is on the pin picker. A blank address is filled from the pin. A restore control appears only after the pin moves away from the saved position and puts it back. Spot capacity is not on this screen. Manage areas opens Areas. Free parking is on this screen and saves with the form. Turning it off stops counting spots and keeps the capacity number.
+**MANAGE-06.** Edit the listing. Move the pin, clear the address, change Free parking, and change the reservation-requests switch and its note. **Expect:** the address field is on the pin picker. A blank address is filled from the pin. A restore control appears only after the pin moves away from the saved position and puts it back. Spot capacity is not on this screen. Manage areas opens Areas. Free parking is on this screen and saves with the form. Turning it off stops counting spots and keeps the capacity number. A successful save closes the form and returns to the listing menu. Reopening Edit shows the saved reservation switch and note, including while the listing is still hidden. If the photo fails to upload, the form stays open.
 Unit: `src/lib/geocoding/address.test.ts`, `src/lib/pinRestore.test.ts`
 
-**MANAGE-07.** Open Areas. Try to rename or delete Main, add an area, and delete another area. **Expect:** Main is listed first and has no delete. Its name is read-only. Deleting another area asks first.
+**MANAGE-07.** Open Areas. Try to rename or delete Main, add an area, and delete another area. **Expect:** the list has no name field. **+ New area** opens a sheet with the name and Add area. Main is listed first and has no delete. Its name is read-only. Deleting another area asks first.
 Unit: `src/lib/areas.test.ts`
 
 **MANAGE-08.** Edit an area's monitoring, total, and vehicle types, leaving every type unchecked. **Expect:** no types selected means every type. A monitored area stores a total.
 Unit: `src/lib/areas.test.ts`
 
-**MANAGE-09.** On Rates, turn Track capacity on and off, open Edit rate, and use a rate row. **Expect:** Free parking is not on this screen. Track capacity is on Rates and on Edit rate. Off hides the field and stops counting spots. The capacity number stays. On requires a whole number of at least 1. The preview uses the same price function as a real stay, including a flat-rate split and an overnight line when the sample hours fall in the window. A row can be edited, activated, deactivated, archived, restored, or set as the default.
+**MANAGE-09.** On Rates, open Edit rate, and use a rate row. **Expect:** Free parking is not on this screen. 🟧 Neither Rates nor New/Edit rate has Track capacity (it is on Areas). The preview uses the same price function as a real stay, including a flat-rate split and an overnight line when the sample hours fall in the window. A row can be edited, activated, deactivated, archived or restored (🟧 no Set as default).
 Unit: `src/lib/listingCapacity.test.ts`, `src/lib/quotePreview.test.ts`, `src/lib/rates.test.ts`
 
 **MANAGE-10.** Create a rate and edit one. **Expect:** the form has type, amounts, an optional vehicle, days of the week, and effective dates. Dates are Manila days, and the end date covers that whole day. Saving returns to the list. The default rate's edit does not send a vehicle, an area, or an inactive flag.
 Unit: `src/lib/rateForm.test.ts`
 
-**MANAGE-11.** Add a fee preset. **Expect:** it is a named extra charge that staff can later apply on Add fee.
+**MANAGE-11.** Add a fee preset, then edit one. **Expect:** the list has no form. **+ New preset** opens a sheet with the name and amount. Edit opens that same sheet. It is a named extra charge that staff can later apply on Add fee.
 
-**MANAGE-12.** Invite staff by an email that has an account, and by one that does not. **Expect:** the screen does not say whether the account exists. The person is not added immediately. They get a notification with Accept and Decline and appear in Members only after Accept. Resend waits three minutes. An invite can be limited to specific listings.
+**MANAGE-12.** Invite staff by an email that has an account, and by one that does not. **Expect:** the members list has no invite form. **+ Invite staff** opens a sheet with email and phone. The screen does not say whether the account exists. The person is not added immediately. They get a notification with Accept and Decline and appear in Members only after Accept. Resend waits three minutes. An invite can be limited to specific listings.
 Unit: `src/lib/staffInvite.test.ts`
 
 **MANAGE-13.** As an owner or manager, open Reports and then Collections. **Expect:** the listing dropdown starts on All listings. The date-range dropdown under it starts on Today, in Philippine time. Custom opens the system date picker for the start and the end, not a text field. Payments is one total, not split by method. Collected is payments minus refunds. Extra fees are not shown. Waivers and refunds follow the dates. Still to collect is the open balance now, and the note says it does not follow the dates. A payment line shows the time, listing, plate, method, amount, and who recorded it. Staff who are not an owner or manager do not see Reports.
@@ -292,7 +337,9 @@ Unit: `src/lib/accounts.test.ts`
 **ACCOUNT-05.** On Profile, change the display name and photo, and link Google. **Expect:** the name and photo save. The phone is shown when the account has one. The photo is the one used in chat and reviews.
 Unit: `src/lib/avatar.test.ts`
 
-**ACCOUNT-06.** Save two vehicles and mark one as the default. **Expect:** each has a type, a plate, and an optional nickname. Find Parking starts on the default type. Reserve a spot can pick a saved vehicle.
+**ACCOUNT-06.** Save two vehicles and mark one as the default. **Expect:** the list has no form. **+ New vehicle** opens a sheet with nickname, plate, and type. Each saved vehicle has a type, a plate, and an optional nickname. Find Parking starts on the default type. Reserve a spot can pick a saved vehicle.
+
+**ACCOUNT-16.** Delete a saved vehicle, including the default. **Expect:** Delete asks first. Cancel leaves it. Confirm removes it from the list, from Reserve a spot, and from the default used by Find Parking. The row stays in the database. A reservation that already used it keeps its plate and vehicle type.
 
 **ACCOUNT-07.** On Shortcuts, hold a row and drag it, then delete one. **Expect:** the order changes. Delete asks first. The sidebar shows the first three.
 Unit: `src/lib/shortcuts.test.ts`
@@ -305,6 +352,24 @@ Unit: `src/lib/contact.test.ts`
 
 **ACCOUNT-10.** Open Privacy Policy and read the Advertising section. **Expect:** it says the Android app shows banner ads from Google AdMob and the web app shows none, lists the advertising ID, IP address, device and usage information and approximate location, explains how to reset the advertising ID or opt out in Android settings, and links to Google's partner-sites and ads policies. 'Last updated' reads November 15, 2026.
 Unit: `src/lib/privacyPolicy.test.ts`
+
+**ACCOUNT-11.** 🟧 On Sign in, tap **Forgot password?**, then send a reset link to a team email that has an account, and again to an email with no account. **Expect:** the link shows only in sign-in mode. Both sends show the same 'If an account uses … we've sent it a link …' message (with the Google hint). A bad email is refused. Sending many quickly shows 'Too many reset emails …'. **Back to sign in** returns to the form.
+Unit: `src/lib/passwordReset.test.ts`
+
+**ACCOUNT-18.** Send a reset link, then send another before 3 minutes are up, including after leaving Forgot password and opening it again. **Expect:** the second tap does not send and says to wait before requesting another link. After 3 minutes a new link can be sent. A request that fails to send does not start the wait.
+Unit: `src/lib/passwordReset.test.ts`
+
+**ACCOUNT-12.** 🟧 Open the reset email on the same device (app request: the phone with the app; web request: the same browser). **Expect:** Reset password opens ('Checking your reset link…', then 'Choose a new password', 'For <email>'). Mismatched or short passwords are refused. **Save password** shows 'Password updated. You are signed in.' and opens Find Parking. Sign out, then sign in with the new password: it works; the old one does not.
+
+**ACCOUNT-13.** 🟧 Open the same reset link again, and open one older than an hour. **Expect:** 'This reset link has expired or was already used. Request a new one.' and **Request a new link** opens sign-in on Forgot password. Opening a web-requested link in another browser says to use the same device and browser.
+
+**ACCOUNT-14.** 🟧 Request a reset for a Google-only account, open the link, and save a password. **Expect:** that email can now sign in with email + password, and Continue with Google still opens the same account. With another account signed in on the device before opening the link, it is still listed on Accounts.
+
+**ACCOUNT-15.** Choose List your parking space, or + Add a listing, with an email account that has not verified, then with Google. **Expect:** the email account opens Verify email, addressed to that account's email, and Send verification email asks them to open the link on this device. Opening the link continues to listing setup. Google goes straight to listing setup. An account with no email is told to sign in with email or Google. Signing in does not require the link.
+Unit: `src/lib/listingEmail.test.ts`
+
+**ACCOUNT-17.** Reset and verification mail use the saved sender. **Expect:** the message comes from the address on the email delivery row (Gmail SMTP on staging). The Send Email hook is connected, so a non-team address can receive it. Sending many quickly still hits the Auth email rate limit.
+Unit: `supabase/functions/send-email/lib.test.ts`
 
 ## Admin
 

@@ -61,3 +61,10 @@ export function sheetModeAt(index: number): SheetMode {
 export function nextSheetMode(mode: SheetMode): SheetMode {
   return SHEET_MODES[(sheetModeIndex(mode) + 1) % SHEET_MODES.length];
 }
+
+/** Minimized replaces the drag bar with an up arrow and this label. */
+export const MORE_DETAILS_LABEL = 'more details';
+
+export function sheetShowsMoreDetails(mode: SheetMode): boolean {
+  return mode === 'minimized';
+}
