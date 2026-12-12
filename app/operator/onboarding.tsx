@@ -44,9 +44,8 @@ import {
   stepForListingField,
 } from '../../src/lib/listingForm';
 import { listingMenuRoute } from '../../src/lib/listingRoutes';
+import { LISTING_TYPES, listingTypeLabel, type ListingType } from '../../src/lib/listingType';
 import { listingEmailStatus } from '../../src/lib/listingEmailSession';
-
-type ListingType = 'commercial' | 'residential';
 
 export default function OnboardingScreen() {
   // Edge-to-edge: the content ends just above the navigation bar (one inset).
@@ -398,14 +397,15 @@ export default function OnboardingScreen() {
               </View>
 
               <Text style={styles.label}>Listing type</Text>
-              <View style={styles.row}>
-                {(['commercial', 'residential'] as ListingType[]).map((type) => (
+              <View style={styles.chips}>
+                {LISTING_TYPES.map((type) => (
                   <Button
                     key={type}
-                    title={type === 'commercial' ? 'Commercial' : 'Residential'}
+                    title={listingTypeLabel(type)}
                     variant={listingType === type ? 'primary' : 'outline'}
                     size="small"
                     onPress={() => setListingType(type)}
+                    testID={`onboarding-type-${type}`}
                   />
                 ))}
               </View>
@@ -755,7 +755,9 @@ export default function OnboardingScreen() {
               </View>
               <View style={styles.reviewItem}>
                 <Text style={styles.reviewLabel}>Type</Text>
-                <Text style={styles.reviewValue}>{listingType}</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-type">
+                  {listingTypeLabel(listingType)}
+                </Text>
               </View>
               <View style={styles.reviewItem}>
                 <Text style={styles.reviewLabel}>Hours</Text>

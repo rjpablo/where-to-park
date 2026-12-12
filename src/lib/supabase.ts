@@ -75,7 +75,7 @@ export type Location = {
   id: string;
   operator_id: string;
   name: string;
-  listing_type: 'commercial' | 'residential';
+  listing_type: 'commercial' | 'residential' | 'public';
   geog: any; // PostGIS geography
   address: string;
   rules: string | null;
@@ -94,7 +94,7 @@ export type Location = {
 export type SearchResult = {
   id: string;
   name: string;
-  listing_type: 'commercial' | 'residential';
+  listing_type: 'commercial' | 'residential' | 'public';
   address: string;
   latitude: number;
   longitude: number;

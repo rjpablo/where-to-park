@@ -329,6 +329,9 @@ Unit: `src/lib/listingHours.test.ts`
 **MANAGE-20.** On List Your Space, open the rate step, go to the next step, then come back. **Expect:** Flat then hourly is the first rate type and is selected at the start. Each step opens scrolled to the top. The last step says the operator can change the details or add areas, rates, and fees while the listing is being reviewed, and it does not say the listing can go live before it is verified. The button reads Submit for review.
 Unit: `src/lib/rates.test.ts`
 
+**MANAGE-21.** On List Your Space, choose Public, then check the review. **Expect:** Commercial, Residential, and Public are the choices. The review says Public.
+Unit: `src/lib/listingType.test.ts`
+
 ## Chat and notifications
 
 **CHAT-01.** Open Messages as a driver, then as staff. **Expect:** the driver sees their own conversations. Staff also see driver threads on their listings. A row shows the latest message and an unread mark. Opening a row opens that thread. A `driverId` on the chat route opens that driver's thread.
