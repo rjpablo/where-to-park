@@ -169,7 +169,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | Saved vehicles: type, plate, optional nickname, one default. + New vehicle opens the form in a sheet. Delete asks first and hides the vehicle. Search starts on that type |
 | 🟢     | Shortcuts                                                                                                                                                                 |
 | 🟢     | Privacy Policy, public. Discloses AdMob ads and the advertising ID                                                                                                        |
-| 🟢     | Contact Us for guests and signed-in people: category, message, up to five images                                                                                          |
+| 🟢     | Contact Us for guests and signed-in people: Issue, Feedback, Suggestion, or Inquiry, a message, up to five images |
 | 🟡     | Phone sign-in. The screen can show it when `PHONE_SIGN_IN_ENABLED` is on. It is off                                                                                       |
 | 🟡     | Email verification. Required before adding a listing (Google counts; an email account opens a link). Not required to sign in                                              |
 | 🔴     | Password reset                                                                                                                                                            |

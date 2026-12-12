@@ -5,11 +5,12 @@ export const CONTACT_CONTACT_MAX = 200;
 export const CONTACT_IMAGE_MAX = 5;
 export const CONTACT_BUCKET = 'contact-images';
 
-export type ContactCategory = 'issue' | 'feedback' | 'suggestion';
+export type ContactCategory = 'issue' | 'feedback' | 'suggestion' | 'inquiry';
 export const CONTACT_CATEGORIES: { value: ContactCategory; label: string }[] = [
   { value: 'issue', label: 'Issue' },
   { value: 'feedback', label: 'Feedback' },
   { value: 'suggestion', label: 'Suggestion' },
+  { value: 'inquiry', label: 'Inquiry' },
 ];
 
 export function categoryLabel(c: string | null | undefined): string {
