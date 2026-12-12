@@ -16,7 +16,7 @@ import {
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
 import { vehicleTypesLabel, vehicleTypesToStore } from '../../src/lib/areas';
-import { parseListingCapacity } from '../../src/lib/listingCapacity';
+import { parseListingCapacity, reviewCapacityLabel } from '../../src/lib/listingCapacity';
 import { VEHICLE_TYPES, VEHICLE_TYPE_LABELS, type VehicleType } from '../../src/lib/searchFilters';
 import type { ListingPhotoDraft } from '../../src/lib/listingPhotos';
 import { applyListingPhotos } from '../../src/lib/storageUpload';
@@ -705,14 +705,14 @@ export default function OnboardingScreen() {
                   {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}
                 </Text>
               </View>
-              <View style={styles.reviewItem}>
-                <Text style={styles.reviewLabel}>Capacity</Text>
-                <Text style={styles.reviewValue} testID="onboarding-review-capacity">
-                  {trackCapacity
-                    ? `${capacity.trim()} spaces`
-                    : `${capacity.trim()} spaces, not counted`}
-                </Text>
-              </View>
+              {reviewCapacityLabel(trackCapacity, capacity) ? (
+                <View style={styles.reviewItem}>
+                  <Text style={styles.reviewLabel}>Capacity</Text>
+                  <Text style={styles.reviewValue} testID="onboarding-review-capacity">
+                    {reviewCapacityLabel(trackCapacity, capacity)}
+                  </Text>
+                </View>
+              ) : null}
               <View style={styles.reviewItem}>
                 <Text style={styles.reviewLabel}>Price</Text>
                 <Text style={styles.reviewValue} testID="onboarding-review-price">
