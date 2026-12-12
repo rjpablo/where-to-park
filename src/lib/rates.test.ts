@@ -4,6 +4,7 @@ import {
   cardRateText,
   defaultRateParams,
   rateSummary,
+  invalidDefaultRateField,
   validateDefaultRate,
   type DefaultRateInput,
 } from './rates.ts';
@@ -21,7 +22,9 @@ const base: DefaultRateInput = {
 
 test('hourly rate needs an hourly amount', () => {
   assert.equal(validateDefaultRate(base), null);
+  assert.equal(invalidDefaultRateField(base), null);
   assert.match(String(validateDefaultRate({ ...base, hourly: '' })), /Hourly/);
+  assert.equal(invalidDefaultRateField({ ...base, hourly: '' }), 'hourly');
 });
 
 test('daily and monthly need their own amounts', () => {
@@ -36,6 +39,18 @@ test('flat then hourly needs hours, flat amount and succeeding amount', () => {
   assert.equal(validateDefaultRate({ ...flat, firstAmount: '100', succeeding: '30' }), null);
   assert.ok(
     validateDefaultRate({ ...flat, firstHours: '0', firstAmount: '100', succeeding: '30' })
+  );
+  assert.equal(
+    invalidDefaultRateField({ ...flat, firstHours: '0', firstAmount: '100', succeeding: '30' }),
+    'firstHours'
+  );
+  assert.equal(
+    invalidDefaultRateField({ ...flat, firstHours: '3', firstAmount: '', succeeding: '30' }),
+    'firstAmount'
+  );
+  assert.equal(
+    invalidDefaultRateField({ ...flat, firstHours: '3', firstAmount: '100', succeeding: '' }),
+    'succeeding'
   );
 });
 

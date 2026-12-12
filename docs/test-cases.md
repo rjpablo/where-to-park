@@ -308,6 +308,9 @@ Unit: `src/lib/collections.test.ts`, `src/lib/sidebar.test.ts`
 **MANAGE-14.** On List Your Space and on Edit listing, add more than one photo, and remove one. **Expect:** both screens accept several photos, up to 8. The first photo is marked Cover and is the listing cover. Removing it makes the next photo the cover. A photo that fails to upload leaves the form open.
 Unit: `src/lib/listingPhotos.test.ts`
 
+**MANAGE-15.** On List Your Space, tap Next with the name empty, then on the rate step with a rate missing, then submit with a reservation note that is too long. On Edit listing, save with the name empty. **Expect:** the form stays on the step that has the problem, the field is outlined, and the cursor is in that field. The review step jumps back to the field. Editing the field clears the outline.
+Unit: `src/lib/listingForm.test.ts`, `src/lib/rates.test.ts`
+
 ## Chat and notifications
 
 **CHAT-01.** Open Messages as a driver, then as staff. **Expect:** the driver sees their own conversations. Staff also see driver threads on their listings. A row shows the latest message and an unread mark. Opening a row opens that thread. A `driverId` on the chat route opens that driver's thread.

@@ -25,26 +25,43 @@ function amount(value: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-/** Returns an error message, or null when the rate fields are valid for the chosen type. */
-export function validateDefaultRate(input: DefaultRateInput): string | null {
+export type DefaultRateField =
+  'hourly' | 'daily' | 'monthly' | 'firstHours' | 'firstAmount' | 'succeeding';
+
+const RATE_FIELD_MESSAGE: Record<DefaultRateField, string> = {
+  hourly: 'Hourly rate is required',
+  daily: 'Daily rate is required',
+  monthly: 'Monthly rate is required',
+  firstHours: 'First hours must be a whole number of 1 or more',
+  firstAmount: 'Flat amount is required',
+  succeeding: 'Succeeding hourly rate is required',
+};
+
+/** The first rate input that cannot be saved, or null when the chosen type is complete. */
+export function invalidDefaultRateField(input: DefaultRateInput): DefaultRateField | null {
   switch (input.rateType) {
     case 'hourly':
-      return amount(input.hourly) == null ? 'Hourly rate is required' : null;
+      return amount(input.hourly) == null ? 'hourly' : null;
     case 'daily':
-      return amount(input.daily) == null ? 'Daily rate is required' : null;
+      return amount(input.daily) == null ? 'daily' : null;
     case 'monthly':
-      return amount(input.monthly) == null ? 'Monthly rate is required' : null;
+      return amount(input.monthly) == null ? 'monthly' : null;
     case 'flat_then_hourly': {
       const hours = Number(input.firstHours);
-      if (!Number.isInteger(hours) || hours < 1)
-        return 'First hours must be a whole number of 1 or more';
-      if (amount(input.firstAmount) == null) return 'Flat amount is required';
-      if (amount(input.succeeding) == null) return 'Succeeding hourly rate is required';
+      if (!Number.isInteger(hours) || hours < 1) return 'firstHours';
+      if (amount(input.firstAmount) == null) return 'firstAmount';
+      if (amount(input.succeeding) == null) return 'succeeding';
       return null;
     }
     default:
-      return 'Choose a rate type';
+      return null;
   }
+}
+
+/** Returns an error message, or null when the rate fields are valid for the chosen type. */
+export function validateDefaultRate(input: DefaultRateInput): string | null {
+  const field = invalidDefaultRateField(input);
+  return field ? RATE_FIELD_MESSAGE[field] : null;
 }
 
 /** upsert_rate amount params for the chosen type; other amounts are null. */

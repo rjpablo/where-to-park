@@ -26,10 +26,13 @@ import { locationPhotoPublicUrl, applyListingPhotos } from '../../../src/lib/sto
 import { theme } from '../../../src/lib/theme';
 import type { Coordinate } from '../../../src/components/map/types';
 import { useBottomInset } from '../../../src/hooks/useBottomInset';
+import { useInvalidFields } from '../../../src/hooks/useInvalidFields';
+import { listingIssues, messageListingIssue, nameListingIssue } from '../../../src/lib/listingForm';
 
 export default function EditLocationScreen() {
   // Edge-to-edge: the content ends just above the navigation bar (one inset).
   const bottomInset = useBottomInset(theme.spacing.lg);
+  const fields = useInvalidFields();
   const router = useRouter();
   const id = firstParam(useLocalSearchParams<{ id: string | string[] }>().id);
   const [pageScroll, setPageScroll] = React.useState(true);
@@ -166,9 +169,13 @@ export default function EditLocationScreen() {
     setSaving(true);
     setError(null);
     setPhotoError(null);
-    const noteError = reservationNoteError(reservationNote);
-    if (noteError) {
-      setError(noteError);
+    const issues = listingIssues([
+      nameListingIssue(name),
+      messageListingIssue('reservationNote', reservationNoteError(reservationNote)),
+    ]);
+    if (issues.length) {
+      setError(issues[0].message);
+      fields.show(issues.map((issue) => issue.field));
       setSaving(false);
       return;
     }
@@ -254,6 +261,7 @@ export default function EditLocationScreen() {
 
   return (
     <ScrollView
+      ref={fields.scrollRef}
       style={styles.container}
       contentContainerStyle={bottomInset}
       // Off while a finger is on the map pin picker, so the map pans / zooms (not the page).
@@ -262,131 +270,150 @@ export default function EditLocationScreen() {
       keyboardShouldPersistTaps="handled"
       testID="edit-ready"
     >
-      <Text style={styles.label}>Name</Text>
-      <TextInput style={styles.input} value={name} onChangeText={setName} testID="edit-name" />
-
-      {/* rj t139u: spots and vehicle types are set per area (Main and any others). */}
-      <Text style={styles.label}>Spots</Text>
-      <Text style={styles.areasNote} testID="edit-spots-note">
-        {capacity} counted spots. Total spots, vehicle types and monitoring are set per area.
-      </Text>
-      <Button
-        title="Manage areas"
-        variant="outline"
-        size="small"
-        onPress={() => router.push({ pathname: '/operator/areas', params: { locationId: id! } })}
-        testID="edit-manage-areas"
-        style={{ alignSelf: 'flex-start', marginBottom: theme.spacing.md }}
-      />
-
-      <Text style={styles.label}>Rules</Text>
-      <TextInput
-        style={[styles.input, styles.textArea]}
-        value={rules}
-        onChangeText={setRules}
-        multiline
-        testID="edit-rules"
-      />
-
-      <View style={styles.switchRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.switchLabel}>Free parking</Text>
-          <Text style={styles.switchHint}>
-            Drivers are not charged. Rates stay available so you can limit them by vehicle, and they
-            apply again when this is off.
-          </Text>
-        </View>
-        <Switch
-          value={freeParking}
-          onValueChange={setFreeParking}
-          accessibilityLabel="Free parking"
-          testID="edit-free"
-        />
-      </View>
-
-      <EvChargersSwitch value={hasEvChargers} onChange={setHasEvChargers} testID="edit-ev" />
-
-      <View style={styles.switchRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.switchLabel}>Allow reservation requests</Text>
-          <Text style={styles.switchHint}>
-            Drivers can ask for a future stay. You approve or reject each request.
-          </Text>
-        </View>
-        <Switch
-          value={allowReservations}
-          onValueChange={setAllowReservations}
-          accessibilityLabel="Allow reservation requests"
-          testID="edit-reservations"
-        />
-      </View>
-      {allowReservations ? (
-        <View>
-          <Text style={styles.label}>Note for drivers</Text>
-          <Text style={styles.switchHint}>
-            Shown after a driver sends a request, and added to the chat. For example, how to pay the
-            reservation fee.
-          </Text>
+      <View ref={fields.contentRef} collapsable={false}>
+        <View ref={fields.bindBox('name')} collapsable={false}>
+          <Text style={styles.label}>Name</Text>
           <TextInput
-            style={[styles.input, styles.textArea]}
-            value={reservationNote}
-            onChangeText={setReservationNote}
-            placeholder="Pay the reservation fee by GCash to…"
-            multiline
-            testID="edit-reservation-note"
+            ref={fields.bindInput('name')}
+            style={fields.inputStyle('name', styles.input)}
+            value={name}
+            onChangeText={(value) => {
+              setName(value);
+              fields.clear('name');
+            }}
+            testID="edit-name"
           />
         </View>
-      ) : null}
 
-      <Text style={styles.label}>Photos</Text>
-      <FacilityPhotoField
-        photos={photos}
-        onChange={(next) => {
-          setPhotos(next);
-          setPhotoError(null);
-        }}
-        error={photoError}
-        testID="edit-photo"
-      />
-
-      <Text style={styles.label}>Map pin</Text>
-      <MapPinPicker
-        initialCoordinate={pin}
-        onCoordinateSelect={setPin}
-        onMapGestureChange={(active) => setPageScroll(!active)}
-        savedCoordinate={savedPin}
-        address={address}
-        onAddressChange={setAddress}
-        addressDerived={addressDerived}
-        onAddressDerivedChange={setAddressDerived}
-        addressTestID="edit-address"
-      />
-
-      {error ? (
-        <Text style={styles.error} testID="edit-error">
-          {error}
+        {/* rj t139u: spots and vehicle types are set per area (Main and any others). */}
+        <Text style={styles.label}>Spots</Text>
+        <Text style={styles.areasNote} testID="edit-spots-note">
+          {capacity} counted spots. Total spots, vehicle types and monitoring are set per area.
         </Text>
-      ) : null}
-      {photoError ? (
         <Button
-          title="Retry photo"
+          title="Manage areas"
           variant="outline"
-          onPress={async () => {
-            setSaving(true);
-            setPhotoError(null);
-            try {
-              const uploaded = await uploadPhotos();
-              if (uploaded) leaveAfterSave();
-            } finally {
-              setSaving(false);
-            }
-          }}
-          loading={saving}
-          testID="edit-photo-retry"
+          size="small"
+          onPress={() => router.push({ pathname: '/operator/areas', params: { locationId: id! } })}
+          testID="edit-manage-areas"
+          style={{ alignSelf: 'flex-start', marginBottom: theme.spacing.md }}
         />
-      ) : null}
 
-      <Button title="Save changes" onPress={handleSave} loading={saving} testID="edit-save" />
+        <Text style={styles.label}>Rules</Text>
+        <TextInput
+          style={[styles.input, styles.textArea]}
+          value={rules}
+          onChangeText={setRules}
+          multiline
+          testID="edit-rules"
+        />
+
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.switchLabel}>Free parking</Text>
+            <Text style={styles.switchHint}>
+              Drivers are not charged. Rates stay available so you can limit them by vehicle, and
+              they apply again when this is off.
+            </Text>
+          </View>
+          <Switch
+            value={freeParking}
+            onValueChange={setFreeParking}
+            accessibilityLabel="Free parking"
+            testID="edit-free"
+          />
+        </View>
+
+        <EvChargersSwitch value={hasEvChargers} onChange={setHasEvChargers} testID="edit-ev" />
+
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.switchLabel}>Allow reservation requests</Text>
+            <Text style={styles.switchHint}>
+              Drivers can ask for a future stay. You approve or reject each request.
+            </Text>
+          </View>
+          <Switch
+            value={allowReservations}
+            onValueChange={setAllowReservations}
+            accessibilityLabel="Allow reservation requests"
+            testID="edit-reservations"
+          />
+        </View>
+        {allowReservations ? (
+          <View>
+            <Text style={styles.label}>Note for drivers</Text>
+            <Text style={styles.switchHint}>
+              Shown after a driver sends a request, and added to the chat. For example, how to pay
+              the reservation fee.
+            </Text>
+            <View ref={fields.bindBox('reservationNote')} collapsable={false}>
+              <TextInput
+                ref={fields.bindInput('reservationNote')}
+                style={fields.inputStyle('reservationNote', styles.input, styles.textArea)}
+                value={reservationNote}
+                onChangeText={(value) => {
+                  setReservationNote(value);
+                  fields.clear('reservationNote');
+                }}
+                placeholder="Pay the reservation fee by GCash to…"
+                multiline
+                testID="edit-reservation-note"
+              />
+            </View>
+          </View>
+        ) : null}
+
+        <Text style={styles.label}>Photos</Text>
+        <FacilityPhotoField
+          photos={photos}
+          onChange={(next) => {
+            setPhotos(next);
+            setPhotoError(null);
+          }}
+          error={photoError}
+          testID="edit-photo"
+        />
+
+        <Text style={styles.label}>Map pin</Text>
+        <MapPinPicker
+          initialCoordinate={pin}
+          onCoordinateSelect={setPin}
+          onMapGestureChange={(active) => setPageScroll(!active)}
+          savedCoordinate={savedPin}
+          address={address}
+          onAddressChange={setAddress}
+          addressDerived={addressDerived}
+          onAddressDerivedChange={setAddressDerived}
+          addressTestID="edit-address"
+        />
+
+        {error ? (
+          <Text style={styles.error} testID="edit-error">
+            {error}
+          </Text>
+        ) : null}
+        {photoError ? (
+          <Button
+            title="Retry photo"
+            variant="outline"
+            onPress={async () => {
+              setSaving(true);
+              setPhotoError(null);
+              try {
+                const uploaded = await uploadPhotos();
+                if (uploaded) leaveAfterSave();
+              } finally {
+                setSaving(false);
+              }
+            }}
+            loading={saving}
+            testID="edit-photo-retry"
+          />
+        ) : null}
+
+        <Button title="Save changes" onPress={handleSave} loading={saving} testID="edit-save" />
+      </View>
     </ScrollView>
   );
 }
