@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,9 +8,11 @@ import {
   TextInput,
   TouchableOpacity,
   Platform,
+  Modal,
   useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/Button';
 import { AvailabilityBadge } from '../../src/components/AvailabilityBadge';
 import { freeSpaces } from '../../src/lib/availability';
@@ -27,6 +29,7 @@ import {
   deleteReviewPhoto,
   locationPhotoPublicUrl,
   reviewPhotoPublicUrl,
+  uploadLocationPhoto,
   uploadReviewPhoto,
 } from '../../src/lib/storageUpload';
 import {
@@ -36,7 +39,13 @@ import {
   reviewPhotoFilename,
   sortReviewPhotos,
 } from '../../src/lib/reviewPhotos';
-import { pickProcessedImage, processWebFile } from '../../src/utils/processImage';
+import {
+  pickProcessedImage,
+  pickProcessedImages,
+  processWebFile,
+  type ProcessedImage,
+} from '../../src/utils/processImage';
+import { describeListingHours } from '../../src/lib/listingHours';
 import { theme } from '../../src/lib/theme';
 import { showToast } from '../../src/stores/toastStore';
 import { Ionicons } from '@expo/vector-icons';
@@ -52,10 +61,20 @@ import { ImageCarousel, type CarouselImage } from '../../src/components/ImageCar
 import { DETAIL_TABS, gridCellSize, tabLabel, type DetailTab } from '../../src/lib/detailTabs';
 import { formatListingRating } from '../../src/lib/rating';
 import {
+  canManageListingPhotos,
   collectionImages,
   FROM_REVIEW_LABEL,
+  listingPhotoWrites,
+  reorderListingPhotos,
   type CollectionImage,
 } from '../../src/lib/photoCollection';
+import { ListingPhotoGrid } from '../../src/components/ListingPhotoGrid';
+import { showListingReport } from '../../src/lib/listingReport';
+import {
+  listingPhotoDrafts,
+  listingPhotoRoom,
+  MAX_LISTING_PHOTOS,
+} from '../../src/lib/listingPhotos';
 import { useSearchStore } from '../../src/stores/searchStore';
 import { formatDistance, formatDuration } from '../../src/utils/formatters';
 import {
@@ -80,9 +99,10 @@ const collectionUrl = (source: string, path: string) =>
 
 export default function LocationDetailScreen() {
   // Edge-to-edge: the content ends just above the navigation bar (one inset). With the
-  // bottom banner ad showing, the content (ending in Open Chat) stops a gap above the ad so
-  // the ad is never mistaken for one of the listing's buttons.
+  // bottom banner ad showing, the content stops a gap above the ad so the ad is never
+  // mistaken for one of the listing's buttons.
   const { contentInset: bottomInset, onBannerShownChange } = useBannerSlot(0, theme.spacing.lg);
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const { user, initialize } = useAuthStore();
@@ -132,6 +152,13 @@ export default function LocationDetailScreen() {
   } | null>(null);
   const [reportReason, setReportReason] = useState('Inaccurate rates');
   const [reportNotice, setReportNotice] = useState<string | null>(null);
+  const [canManagePhotos, setCanManagePhotos] = useState(false);
+  const [worksListing, setWorksListing] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoNotice, setPhotoNotice] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<CollectionImage | null>(null);
+  const [photoDragging, setPhotoDragging] = useState(false);
+  const photoFileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     initialize();
@@ -140,6 +167,40 @@ export default function LocationDetailScreen() {
     // Reload when the route id changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  useEffect(() => {
+    const operatorId = location?.operator_id;
+    const locationId = location?.id ? String(location.id) : '';
+    const profileId = user?.id;
+    if (!operatorId || !profileId || !locationId) {
+      setCanManagePhotos(false);
+      setWorksListing(false);
+      return;
+    }
+    let cancelled = false;
+    setCanManagePhotos(false);
+    setWorksListing(false);
+    supabase
+      .from('operator_members')
+      .select('role, location_ids')
+      .eq('operator_id', operatorId)
+      .eq('profile_id', profileId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        const member = error
+          ? null
+          : {
+              role: data?.role as string | undefined,
+              locationIds: data?.location_ids as string[] | null,
+            };
+        setCanManagePhotos(!error && canManageListingPhotos(member?.role));
+        setWorksListing(!showListingReport(true, member, locationId));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [location?.operator_id, location?.id, user?.id]);
 
   const submitReview = async () => {
     setReviewNotice(null);
@@ -392,6 +453,161 @@ export default function LocationDetailScreen() {
       (location?.location_photos ?? []).map((p: any) => ({ ...p, source: 'listing' })),
       collectionUrl
     );
+  const listingGallery = galleryImages.filter((img) => !img.fromReview);
+  const photoRoom = listingPhotoRoom(listingGallery.length);
+  const hoursLine = location
+    ? describeListingHours(location.open_all_day, location.opens_at, location.closes_at)
+    : '';
+
+  const reloadPhotos = async () => {
+    const { data: photoRows, error: photoError } = await supabase
+      .from('listing_photo_collection')
+      .select('id, source, storage_path, review_id, source_rank, cover_rank, sort_order, created_at')
+      .eq('location_id', id);
+    if (!photoError) setCollection(collectionImages(photoRows, collectionUrl));
+  };
+
+  const saveListingOrder = async (images: CollectionImage[]) => {
+    const writes = listingPhotoWrites(images.filter((img) => !img.fromReview).map((img) => img.id));
+    const ordered = [
+      ...writes.filter((row) => !row.isCover),
+      ...writes.filter((row) => row.isCover),
+    ];
+    for (const row of ordered) {
+      const { error: updateError } = await supabase
+        .from('location_photos')
+        .update({ sort_order: row.sortOrder, is_cover: row.isCover })
+        .eq('id', row.id);
+      if (updateError) throw updateError;
+    }
+  };
+
+  const reorderPhotos = async (from: number, to: number) => {
+    const next = reorderListingPhotos(galleryImages, from, to);
+    if (next === galleryImages) return;
+    setPhotoBusy(true);
+    setPhotoNotice(null);
+    setCollection(next);
+    try {
+      await saveListingOrder(next);
+    } catch {
+      setPhotoNotice('Could not reorder the photos.');
+      await reloadPhotos();
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const addListingPhotos = async (images: ProcessedImage[]) => {
+    const room = listingPhotoRoom(listingGallery.length);
+    const drafts = listingPhotoDrafts(images.slice(0, room), listingGallery.length);
+    if (!drafts.length) {
+      setPhotoNotice(`A listing can have ${MAX_LISTING_PHOTOS} photos.`);
+      return;
+    }
+    setPhotoBusy(true);
+    setPhotoNotice(null);
+    let failed = false;
+    try {
+      for (let i = 0; i < drafts.length; i++) {
+        const draft = drafts[i];
+        const uploaded = await uploadLocationPhoto({
+          locationId: String(id),
+          filename: draft.filename,
+          base64: draft.base64,
+          contentType: draft.contentType,
+          isCover: listingGallery.length === 0 && i === 0,
+        });
+        if (uploaded.error || !uploaded.photoId) {
+          setPhotoNotice(uploaded.error || 'Could not add the photo.');
+          failed = true;
+          break;
+        }
+        const { error: orderError } = await supabase
+          .from('location_photos')
+          .update({
+            sort_order: listingGallery.length + i,
+            is_cover: listingGallery.length === 0 && i === 0,
+          })
+          .eq('id', uploaded.photoId);
+        if (orderError) {
+          setPhotoNotice('Could not add the photo.');
+          failed = true;
+          break;
+        }
+      }
+      if (!failed && images.length > room) {
+        setPhotoNotice(`A listing can have ${MAX_LISTING_PHOTOS} photos.`);
+      }
+      await reloadPhotos();
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const pickListingPhotos = async () => {
+    if (photoRoom < 1) {
+      setPhotoNotice(`A listing can have ${MAX_LISTING_PHOTOS} photos.`);
+      return;
+    }
+    setPhotoNotice(null);
+    setPhotoBusy(true);
+    try {
+      const next = await pickProcessedImages(photoRoom);
+      setPhotoBusy(false);
+      if (next.length) await addListingPhotos(next);
+    } catch (err: any) {
+      setPhotoNotice(err.message || 'Could not open the photo library');
+      setPhotoBusy(false);
+    }
+  };
+
+  const onPickListingFiles = async (event: any) => {
+    const files = Array.from((event?.target?.files || []) as FileList);
+    if (event?.target) event.target.value = '';
+    if (!files.length) return;
+    if (photoRoom < 1) {
+      setPhotoNotice(`A listing can have ${MAX_LISTING_PHOTOS} photos.`);
+      return;
+    }
+    setPhotoBusy(true);
+    try {
+      const images = [];
+      for (const file of files.slice(0, photoRoom)) {
+        images.push(await processWebFile(file));
+      }
+      setPhotoBusy(false);
+      await addListingPhotos(images);
+    } catch (err: any) {
+      setPhotoNotice(err.message || 'Could not process photo');
+      setPhotoBusy(false);
+    }
+  };
+
+  const deleteListingPhoto = async (photo: CollectionImage) => {
+    if (photo.fromReview) return;
+    setPhotoBusy(true);
+    setPhotoNotice(null);
+    const path = photo.storagePath.replace(/^location-photos\//, '').replace(/^\//, '');
+    const { error: deleteError } = await supabase
+      .from('location_photos')
+      .delete()
+      .eq('id', photo.id);
+    if (deleteError) {
+      setPhotoNotice('Could not delete the photo.');
+      setPhotoBusy(false);
+      return;
+    }
+    if (path) await supabase.storage.from('location-photos').remove([path]);
+    try {
+      await saveListingOrder(galleryImages.filter((img) => img.id !== photo.id));
+    } catch {
+      setPhotoNotice('Could not update the remaining photos.');
+    }
+    setPendingDelete(null);
+    await reloadPhotos();
+    setPhotoBusy(false);
+  };
 
   const ratingStats = Array.isArray(location?.location_rating_stats)
     ? location.location_rating_stats[0]
@@ -466,6 +682,7 @@ export default function LocationDetailScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={bottomInset}
+        scrollEnabled={!photoDragging}
         testID="location-ready"
       >
         {/* Photo Gallery or Placeholder */}
@@ -541,7 +758,11 @@ export default function LocationDetailScreen() {
                 {ratingText}
               </Text>
             </TouchableOpacity>
-            <Text style={styles.address}>{location.address}</Text>
+            {hoursLine ? (
+              <Text style={styles.address} testID="location-hours">
+                {hoursLine}
+              </Text>
+            ) : null}
             {distanceLine ? (
               <Text style={styles.distance} numberOfLines={2} testID="listing-distance">
                 {distanceLine}
@@ -618,6 +839,33 @@ export default function LocationDetailScreen() {
                 {shortcutNotice}
               </Text>
             ) : null}
+            <Button
+              title={navigateLabel(navApp)}
+              icon="navigate-outline"
+              onPress={openNav}
+              testID="navigate"
+              style={{ marginTop: theme.spacing.md, marginBottom: theme.spacing.sm }}
+            />
+            {reservationsAllowed(location.location_policies) ? (
+              <Button
+                title="Reserve a spot"
+                variant="outline"
+                onPress={() => {
+                  const path = `/reserve/${id}`;
+                  if (!user) router.push(`/auth?next=${encodeURIComponent(path)}` as never);
+                  else router.push(path as never);
+                }}
+                testID="reserve-spot"
+                style={{ marginBottom: theme.spacing.sm }}
+              />
+            ) : null}
+            <Button
+              title="Open Chat"
+              icon="chatbubble-outline"
+              variant="outline"
+              onPress={() => router.push(`/chat/${id}`)}
+              testID="location-message"
+            />
           </View>
 
           <View style={styles.tabs} accessibilityRole="tablist" testID="details-tabs">
@@ -642,59 +890,17 @@ export default function LocationDetailScreen() {
 
           {tab === 'overview' ? (
             <View testID="tab-panel-overview">
-              {reservationsAllowed(location.location_policies) ? (
-                <Button
-                  title="Reserve a spot"
-                  onPress={() => {
-                    const path = `/reserve/${id}`;
-                    if (!user) router.push(`/auth?next=${encodeURIComponent(path)}` as never);
-                    else router.push(path as never);
-                  }}
-                  testID="reserve-spot"
-                  style={{ marginBottom: theme.spacing.sm }}
-                />
-              ) : (
+              {location.address ? (
+                <View style={styles.section} testID="listing-address">
+                  <Text style={styles.sectionTitle}>Address</Text>
+                  <Text style={styles.policyText}>{location.address}</Text>
+                </View>
+              ) : null}
+              {reservationsAllowed(location.location_policies) ? null : (
                 <Text style={styles.reservationsOff} testID="reservations-not-allowed">
                   Reservations not allowed
                 </Text>
               )}
-              <Button
-                title={navigateLabel(navApp)}
-                onPress={openNav}
-                testID="navigate"
-                style={{ marginBottom: theme.spacing.sm }}
-              />
-              {user ? (
-                <Button
-                  title="Report listing"
-                  variant="outline"
-                  onPress={() => {
-                    setReportTarget({ type: 'location', id: String(id) });
-                    setReportReason('Inaccurate rates');
-                  }}
-                  testID="report-listing"
-                  style={{ marginBottom: theme.spacing.lg }}
-                />
-              ) : null}
-              {reportNotice ? (
-                <Text style={styles.reviewNotice} testID="report-sent">
-                  {reportNotice}
-                </Text>
-              ) : null}
-              {reportTarget ? (
-                <View style={styles.reviewForm} testID="report-form">
-                  <Text style={styles.sectionTitle}>
-                    Report {reportTarget.type === 'location' ? 'listing' : 'review'}
-                  </Text>
-                  <TextInput
-                    style={styles.input}
-                    value={reportReason}
-                    onChangeText={setReportReason}
-                    testID="report-reason"
-                  />
-                  <Button title="Send report" onPress={submitReport} testID="report-submit" />
-                </View>
-              ) : null}
 
               {/* Rates */}
               <View style={styles.section}>
@@ -764,14 +970,6 @@ export default function LocationDetailScreen() {
                 <Text style={styles.sectionTitle}>Contact</Text>
                 <Text style={styles.contactText}>{location.contact || 'No contact provided'}</Text>
               </View>
-              <Button
-                title="Open Chat"
-                icon="chatbubble-outline"
-                variant="outline"
-                onPress={() => router.push(`/chat/${id}`)}
-                testID="location-message"
-                style={{ marginTop: theme.spacing.lg, marginBottom: theme.spacing.md }}
-              />
             </View>
           ) : null}
 
@@ -986,31 +1184,74 @@ export default function LocationDetailScreen() {
 
           {tab === 'photos' ? (
             <View testID="tab-panel-photos">
-              {galleryImages.length ? (
-                <View style={styles.grid}>
-                  {galleryImages.map((img, i) => (
-                    <TouchableOpacity
-                      key={img.key}
-                      onPress={() => setCarousel({ images: galleryImages, start: i })}
-                      accessibilityRole="imagebutton"
-                      accessibilityLabel={`Photo ${i + 1} of ${galleryImages.length}${img.fromReview ? ', from a review' : ''}`}
-                      testID={`grid-photo-${i}`}
-                    >
-                      <Image
-                        source={{ uri: img.uri }}
-                        style={[styles.gridImage, { width: gridSize, height: gridSize }]}
-                        resizeMode="cover"
-                      />
-                      {img.fromReview ? <Text style={styles.gridFromReview}>Review</Text> : null}
-                    </TouchableOpacity>
-                  ))}
+              {canManagePhotos ? (
+                <View style={styles.photoManage}>
+                  {Platform.OS === 'web' ? (
+                    <input
+                      ref={photoFileRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={onPickListingFiles}
+                      style={{ display: 'none' }}
+                      data-testid="add-listing-photos-input"
+                    />
+                  ) : null}
+                  <Button
+                    title="Add photos"
+                    variant="outline"
+                    onPress={() => {
+                      if (Platform.OS === 'web') photoFileRef.current?.click();
+                      else void pickListingPhotos();
+                    }}
+                    loading={photoBusy}
+                    disabled={photoRoom < 1 || photoBusy}
+                    testID="add-listing-photos"
+                  />
+                  {listingGallery.length > 1 ? (
+                    <Text style={styles.photoHint}>
+                      Drag to reorder. The first photo is the cover.
+                    </Text>
+                  ) : null}
+                  {photoNotice ? (
+                    <Text style={styles.reviewNotice} testID="photo-manage-notice">
+                      {photoNotice}
+                    </Text>
+                  ) : null}
                 </View>
+              ) : null}
+              {galleryImages.length ? (
+                <ListingPhotoGrid
+                  images={galleryImages}
+                  cellSize={gridSize}
+                  gap={GRID_GAP}
+                  columns={3}
+                  canManage={canManagePhotos}
+                  busy={photoBusy}
+                  onOpen={(index) => setCarousel({ images: galleryImages, start: index })}
+                  onDelete={setPendingDelete}
+                  onReorder={(from, to) => void reorderPhotos(from, to)}
+                  onDraggingChange={setPhotoDragging}
+                />
               ) : (
                 <Text style={styles.placeholderText} testID="photos-empty">
                   No photos yet
                 </Text>
               )}
             </View>
+          ) : null}
+          {user && !worksListing ? (
+            <Button
+              title="Report listing"
+              variant="outline"
+              onPress={() => {
+                setReportNotice(null);
+                setReportTarget({ type: 'location', id: String(id) });
+                setReportReason('Inaccurate rates');
+              }}
+              testID="report-listing"
+              style={{ marginTop: theme.spacing.lg }}
+            />
           ) : null}
         </View>
         <ImageCarousel
@@ -1020,6 +1261,77 @@ export default function LocationDetailScreen() {
         />
       </ScrollView>
       <AdBanner onShownChange={onBannerShownChange} testID="location-ad" />
+      <Modal
+        visible={reportTarget != null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setReportTarget(null)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <TouchableOpacity
+            style={styles.backdropTap}
+            onPress={() => setReportTarget(null)}
+            accessibilityLabel="Close report"
+          />
+          <View
+            style={[styles.sheet, { paddingBottom: insets.bottom + theme.spacing.md }]}
+            testID="report-form"
+          >
+            <View style={styles.sheetTitleRow}>
+              <Text style={styles.sheetHeading}>
+                Report {reportTarget?.type === 'review' ? 'review' : 'listing'}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setReportTarget(null)}
+                accessibilityRole="button"
+                testID="report-close"
+              >
+                <Text style={styles.sheetClose}>Close</Text>
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              style={styles.input}
+              value={reportReason}
+              onChangeText={setReportReason}
+              testID="report-reason"
+            />
+            {reportNotice ? (
+              <Text style={styles.reviewNotice} testID="report-sent">
+                {reportNotice}
+              </Text>
+            ) : null}
+            <Button title="Send report" onPress={submitReport} testID="report-submit" />
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={pendingDelete != null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPendingDelete(null)}
+      >
+        <View style={styles.dialogBackdrop}>
+          <View style={styles.dialog} testID="photo-delete-dialog">
+            <Text style={styles.dialogTitle}>Delete this photo?</Text>
+            <Text style={styles.dialogBody}>This removes it from the listing.</Text>
+            <Button
+              title="Delete"
+              variant="danger"
+              onPress={() => {
+                if (pendingDelete) void deleteListingPhoto(pendingDelete);
+              }}
+              loading={photoBusy}
+              testID="photo-delete-confirm"
+            />
+            <Button
+              title="Cancel"
+              variant="outline"
+              onPress={() => setPendingDelete(null)}
+              testID="photo-delete-cancel"
+            />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1066,19 +1378,38 @@ const styles = StyleSheet.create({
   tabActive: { borderBottomColor: theme.colors.primary },
   tabText: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
   tabTextActive: { color: theme.colors.primary, fontWeight: '700' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
-  gridImage: { backgroundColor: theme.colors.surfaceDark },
-  gridFromReview: {
-    position: 'absolute',
-    left: 4,
-    bottom: 4,
-    color: '#fff',
-    fontSize: 10,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    paddingHorizontal: 4,
-    borderRadius: 6,
-    overflow: 'hidden',
+  photoManage: { gap: theme.spacing.md, marginBottom: theme.spacing.md },
+  photoHint: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  backdropTap: { flex: 1 },
+  sheet: {
+    maxHeight: '85%',
+    padding: theme.spacing.md,
+    backgroundColor: theme.colors.background,
+    borderTopLeftRadius: theme.borderRadius.lg,
+    borderTopRightRadius: theme.borderRadius.lg,
+    gap: theme.spacing.md,
   },
+  sheetTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  sheetHeading: { ...theme.typography.h3, flex: 1 },
+  sheetClose: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
+  dialogBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    padding: theme.spacing.lg,
+  },
+  dialog: {
+    backgroundColor: theme.colors.background,
+    borderRadius: 16,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+  },
+  dialogTitle: { ...theme.typography.h3 },
+  dialogBody: { ...theme.typography.body, color: theme.colors.text.secondary },
   fromReview: {
     position: 'absolute',
     left: 8,

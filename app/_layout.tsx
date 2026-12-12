@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAuthStore } from '../src/stores/authStore';
 import { registerPushToken } from '../src/lib/push';
 import { initAds } from '../src/lib/adsInit';
+import { useMapProviderStore } from '../src/stores/mapProviderStore';
 import { useBackToExit } from '../src/hooks/useBackToExit';
 import { SidebarToggle } from '../src/components/Sidebar';
 import { Toast } from '../src/components/Toast';
@@ -33,6 +34,8 @@ export default function RootLayout() {
   // AdMob (native only; a no-op on web): start the SDK once per launch.
   React.useEffect(() => {
     initAds();
+    // PAD-17: read the map provider setting at startup (cached; MapLibre on error).
+    void useMapProviderStore.getState().load();
   }, []);
 
   // Push permission is asked once someone is signed in; the token follows the account.

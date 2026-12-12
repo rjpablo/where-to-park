@@ -74,6 +74,29 @@ export function areaAllowsVehicle(
   return !vehicle || !t || t.length === 0 || t.includes(vehicle);
 }
 
+/** Types to show on Edit. No stored list means every type, so every chip starts on. */
+export function vehicleTypesForForm<T extends string>(
+  stored: readonly string[] | null | undefined,
+  all: readonly T[]
+): T[] {
+  const picked = all.filter((type) => (stored ?? []).includes(type));
+  return picked.length ? picked : [...all];
+}
+
+/** Why a listing cannot be saved, or null when at least one type is selected. */
+export function vehicleSelectionIssue(count: number): string | null {
+  return count > 0 ? null : 'Choose at least one vehicle type';
+}
+
+/** What the default area stores. Every type is stored as all vehicles. */
+export function vehicleTypesToStore(
+  selected: readonly string[],
+  allCount: number
+): string[] | null {
+  if (selected.length === 0 || selected.length >= allCount) return null;
+  return [...selected];
+}
+
 /** 'All vehicles' or the allowed types, e.g. 'Car, SUV'. */
 export function vehicleTypesLabel(
   types: string[] | null | undefined,

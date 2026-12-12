@@ -1,6 +1,6 @@
 # Test cases
 
-**As of 9 Dec 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
+**As of 13 Dec 2026.** Checks for the behavior in [implemented.md](implemented.md). Each case is something a person can try. Where the rule is pure logic, the named unit test must agree with the case. Run it with:
 
 ```bash
 node --experimental-strip-types --test path/to/file.test.ts
@@ -126,7 +126,7 @@ Unit: `src/lib/sitemap.test.ts`
 
 ## Listing details
 
-**LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. Overview shows the name, a Verified or Unverified badge, the address, who listed it, how many people are viewing, free spots, and when availability was last updated.
+**LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. The header shows the name, a Verified or Unverified badge, the hours when they are set, who listed it, how many people are viewing, free spots, and when availability was last updated. Overview shows the address.
 Unit: `src/lib/detailTabs.test.ts`, `src/lib/viewerPresence.test.ts`
 
 **LISTING-02b.** 🟧 Open a listing with EV chargers, then one without. **Expect:** the first shows an outlined green ⚡ EV chargers badge next to the name; the second shows none.
@@ -139,16 +139,20 @@ Unit: `src/lib/rates.test.ts` (`cardRateText`)
 **LISTING-04.** Open the same listing as an owner or manager. **Expect:** Allow overnight is shown. Turning it on requires a start time, an end time, and a price greater than 0. The times must differ. A window that crosses midnight is accepted.
 Unit: `src/lib/overnight.test.ts`
 
-**LISTING-05.** Open a listing that allows reservation requests, then one that does not. **Expect:** the first shows Reserve a spot. The second says reservations are not allowed.
+**LISTING-05.** Open a listing that allows reservation requests, then one that does not. **Expect:** the first shows Reserve a spot as an outline button under Navigate. The second says reservations are not allowed.
 Unit: `src/lib/reservations.test.ts`
 
-**LISTING-06.** Tap Navigate. **Expect:** the chosen maps app opens for that pin.
+**LISTING-06.** Tap Navigate in the header. **Expect:** the button has a navigate icon and sits with Open Chat. The chosen maps app opens for that pin.
 Unit: `src/lib/navigation.test.ts`
 
-**LISTING-07.** As a guest, look for Report listing and Open Chat. **Expect:** Report listing is absent until sign-in. Open Chat is at the bottom and opens that listing's thread, asking for sign-in when needed.
+**LISTING-07.** As a guest, look for Report listing and Open Chat. **Expect:** Report listing is absent until sign-in. A signed-in driver sees it at the bottom of the tabs, and the form opens in a sheet. The listing's owner, managers, and staff do not see it. Staff assigned only to other listings still do. Open Chat is in the header with Navigate and opens that listing's thread, asking for sign-in when needed.
+Unit: `src/lib/listingReport.test.ts`
 
-**LISTING-08.** Open the photo strip, then the Photos tab. **Expect:** the strip opens a full-screen viewer. Photos are the operator's gallery plus review photos. Review photos are tagged "From a review". The Photos tab is a grid of the same collection.
+**LISTING-08.** Open the photo strip, then the Photos tab. **Expect:** the strip opens a full-screen viewer. Photos are the operator's gallery plus review photos. Review photos are tagged "From a review". For a guest, the Photos tab is a grid of the same collection.
 Unit: `src/lib/photoCollection.test.ts`, `src/lib/carousel.test.ts`, `src/lib/reviewPhotos.test.ts`
+
+**LISTING-11.** On the Photos tab as an owner or manager, add a photo, drag it to a new place, then delete one. **Expect:** listing photos stay in the grid. They can be added (up to 8; the first is the cover) and dragged into a new order. Delete is an overlay button and asks before removing the photo. Review photos cannot be dragged or deleted here. A guest does not see these controls.
+Unit: `src/lib/photoCollection.test.ts`
 
 **LISTING-09.** As a signed-in driver, write a review with stars, text, and photos, then report someone else's review. **Expect:** the review is saved. A review can be reported. The photo cap is 5.
 Unit: `src/lib/listingReview.test.ts`, `src/lib/reviewPhotos.test.ts`, `src/lib/rating.test.ts`
@@ -263,7 +267,7 @@ Unit: `src/lib/availability.test.ts`
 **MANAGE-01.** Open My listings as an owner or staff member. **Expect:** each listing shows free spots or Full, and its verification state. **+ Add a listing** starts onboarding. A rejected listing can be resubmitted.
 Unit: `src/lib/areas.test.ts`
 
-**MANAGE-02.** Complete List Your Space with a name, a pin, rules, a photo, areas, and the reservation-requests switch. Leave the address blank. **Expect:** the address field is on the pin step. The blank address is filled from the pinned place. The listing is submitted hidden, and it stays out of search until an admin publishes it.
+**MANAGE-02.** Complete List Your Space with a name, a pin, rules, photos, areas, and the reservation-requests switch. Leave the address blank. **Expect:** the address field is on the pin step. The blank address is filled from the pinned place. The listing is submitted hidden, and it stays out of search until an admin publishes it.
 Unit: `src/lib/geocoding/address.test.ts`, `src/lib/pinRestore.test.ts`
 
 **MANAGE-02b.** 🟧 Submit List Your Space for a paid listing, then for a free listing; then make the photo upload fail and tap **Continue without photo**, and make a later step fail and tap **Open listing**. **Expect:** each time the new listing's menu opens (its name, Edit, Areas, Rates, Staff, Availability, View location details), not Location details. Back from the menu does not reopen the form.
@@ -274,7 +278,7 @@ Unit: `src/lib/searchFilters.test.ts`, `src/lib/searchLink.test.ts`
 
 **MANAGE-02d.** 🟧 On Edit listing, toggle **EV Charging** and save, then reopen Edit. **Expect:** the switch shows the saved value; Listing details and the EV search filter follow it. A staff member (not owner/manager) cannot change it.
 
-**MANAGE-03.** On the capacity step, leave both switches off, then turn Track capacity on, enter a number, and turn it off. Try 0 while it is on. Turn Free parking on, then turn it off. **Expect:** Track capacity starts off and the capacity field is hidden. The review still shows the capacity and says it is not counted. Turning tracking on shows the field. 0 is refused. A whole number of at least 1 is kept when tracking is turned off again. Free parking hides the rate fields and the cash-payment note, and a rate is not required. Turning free parking off turns tracking off again. Place search and ◎ work on the pin map. Dragging the map pans the map rather than the form. There is no restore-pin button, because a new listing has no saved pin.
+**MANAGE-03.** On the capacity step, leave both switches off, then turn Track capacity on, enter a number, and turn it off. Try 0 while it is on. Turn Free parking on, then turn it off. **Expect:** Track capacity starts off and the capacity field is hidden. Its note reads "Control the number of spots are free" whether the switch is on or off. The review does not show the spot count. Turning tracking on shows the field and the count on the review. 0 is refused. A whole number of at least 1 is kept when tracking is turned off again. Free parking hides the rate fields, and a rate is not required. Step 4 has no Cash only note. Turning free parking off turns tracking off again. Place search and ◎ work on the pin map. Dragging the map pans the map rather than the form. There is no restore-pin button, because a new listing has no saved pin.
 Unit: `src/lib/listingCapacity.test.ts`, `src/lib/pinRestore.test.ts`
 
 **MANAGE-04.** Open a listing hub as an owner or manager, then as staff. **Expect:** owners and managers see Availability, Edit details and photos, Areas, Rates, Fee presets, and Staff. Staff see Availability and Messages. Fee presets are hidden when the listing is free, and Rates stays. Everyone who can open the hub can view the public page.
@@ -304,6 +308,26 @@ Unit: `src/lib/staffInvite.test.ts`
 
 **MANAGE-13.** As an owner or manager, open Reports and then Collections. **Expect:** the listing dropdown starts on All listings. The date-range dropdown under it starts on Today, in Philippine time. Custom opens the system date picker for the start and the end, not a text field. Payments is one total, not split by method. Collected is payments minus refunds. Extra fees are not shown. Waivers and refunds follow the dates. Still to collect is the open balance now, and the note says it does not follow the dates. A payment line shows the time, listing, plate, method, amount, and who recorded it. Staff who are not an owner or manager do not see Reports.
 Unit: `src/lib/collections.test.ts`, `src/lib/sidebar.test.ts`
+
+**MANAGE-14.** On List Your Space and on Edit listing, add more than one photo, and remove one. **Expect:** both screens accept several photos, up to 8. The first photo is marked Cover and is the listing cover. Removing it makes the next photo the cover. A photo that fails to upload leaves the form open.
+Unit: `src/lib/listingPhotos.test.ts`
+
+**MANAGE-15.** On List Your Space, tap Next with the name empty, then on the rate step with a rate missing, then submit with a reservation note that is too long. On Edit listing, save with the name empty. **Expect:** the form stays on the step that has the problem, the field is outlined, and the cursor is in that field. The review step jumps back to the field. Editing the field clears the outline.
+Unit: `src/lib/listingForm.test.ts`, `src/lib/rates.test.ts`
+
+**MANAGE-16.** On List Your Space and on Edit listing, press the header back button or the system back button, then press it again from a later step. **Expect:** a dialog asks "Leave this form?" and says what was entered will not be saved. Stay keeps the form. Leave closes it. The step Back button moves to the previous step without asking. After a successful submit, the form closes without asking.
+Unit: `src/lib/listingLeave.test.ts`
+
+**MANAGE-17.** On List Your Space step 4 and on Edit listing, enter Rules and save. **Expect:** the field is labeled Rules. The review shows that text, or None when it is blank. Reopening Edit shows the same text.
+
+**MANAGE-18.** On List Your Space and on Edit listing, try to continue with no vehicle type, then pick Car and Motorcycle, then pick every type. **Expect:** none selected is refused. The default area allows only the picked types. Every type selected allows all vehicles. Other areas are unchanged. The review says Car, Motorcycle, or All vehicles. Edit starts with every type on when the area has no restriction.
+Unit: `src/lib/areas.test.ts`
+
+**MANAGE-19.** On List Your Space and on Edit listing, leave Open all day off and try to continue without times, then pick an opening and closing time with the system time picker. Turn Open all day on and save. **Expect:** the time fields are shown first, with no Business hours heading and no note under Open all day. Missing times are outlined. The review and Listing details show the times in 12-hour form, such as 8:00 AM, or Open all day. Reopening Edit shows the saved choice.
+Unit: `src/lib/listingHours.test.ts`
+
+**MANAGE-20.** On List Your Space, open the rate step, go to the next step, then come back. **Expect:** Flat then hourly is the first rate type and is selected at the start. Each step opens scrolled to the top. The last step says the operator can change the details or add areas, rates, and fees while the listing is being reviewed, and it does not say the listing can go live before it is verified. The button reads Submit for review.
+Unit: `src/lib/rates.test.ts`
 
 ## Chat and notifications
 

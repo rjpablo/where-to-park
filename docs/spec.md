@@ -25,6 +25,7 @@ Where To Park is a mobile app for drivers in the Philippines to find parking wit
 - **App**: Expo (React Native + TypeScript), Expo Router; 🟧 Expo SDK 54 (React Native 0.81, React 19.1, New Architecture; Android edge-to-edge)
 - **Backend**: Supabase (Postgres + PostGIS, Auth, Realtime, Storage, RPCs/Edge Functions)
 - **Maps**: MapLibre (native: 🟧 @maplibre/maplibre-react-native v11, web: maplibre-gl) on OpenFreeMap OSM tiles
+  - 🟧 **Second provider: Google Maps** (PAD-17). The admin setting `system_settings.map_provider` (`maplibre` default, or `google`) picks the provider for everyone; the app reads it at startup and caches it. Google is react-native-maps (`PROVIDER_GOOGLE`) on Android and the Maps JavaScript API on web, behind the same map component, so pins, clusters, the location puck, the pin picker and 'Search this area' work on both. The app stays on MapLibre without a key, on builds without the native module, or when Google fails. See [google-maps-provider.md](./google-maps-provider.md)
 - **Geocoding**: Photon (search-as-you-type), Nominatim (≤1 req/s, cached, with User-Agent)
 - **Routing**: OpenRouteService Matrix API for drive-time ETAs (via Edge Function, cached, rate-limit aware, with straight-line fallback)
 - **Payments (Phase 4)**: PayMongo (GCash), generic PaymentGateway interface

@@ -10,6 +10,16 @@ Add a row when a feature is planned. Status:
 
 Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the design history, including behavior that was later revised. Checks are in [test-cases.md](test-cases.md).
 
+## Next Priorities
+
+| Status | Feature                                                        |
+| ------ | -------------------------------------------------------------- |
+| 🔴     | iOS release                                                    |
+| 🔴     | Online checkout (PayMongo, GCash), webhooks, and payouts       |
+| 🔴     | Interstitial ads                                               |
+| 🔴     | Staff rate a driver from a session                             |
+| 🔴     | Shift cash summary per staff                                   |
+
 ## Search and map
 
 | Status | Feature                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -41,12 +51,12 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | Status | Feature                                                                                                           |
 | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | 🟢     | Overview, Reviews, and Photos                                                                                     |
-| 🟢     | Verified or Unverified badge, address, who listed it, viewers, free spots, and when availability was last updated |
-| 🟢     | Photo strip and full-screen viewer. Review photos are tagged "From a review"                                      |
+| 🟢     | Verified or Unverified badge, hours, who listed it, viewers, free spots, and when availability was last updated. Address is on Overview |
+| 🟢     | Photo strip and full-screen viewer. Review photos are tagged "From a review". Owners and managers add listing photos, drag them into order, and delete one from an overlay button after confirming |
 | 🟢     | Free parking shows Free parking instead of rates and hides overnight                                              |
-| 🟢     | Reserve a spot only when the listing allows requests                                                              |
-| 🟢     | Navigate opens the chosen maps app at the pin                                                                     |
-| 🟢     | Report listing after sign-in. Open Chat at the bottom                                                             |
+| 🟢     | Reserve a spot, an outline button under Navigate, only when the listing allows requests                         |
+| 🟢     | Navigate, with an icon, and Open Chat sit in the header. Navigate opens the chosen maps app at the pin            |
+| 🟢     | Report listing at the bottom of the tabs for a signed-in driver. Hidden from the listing's owner, managers, and staff. The form opens in a sheet |
 | 🟢     | Signed-in drivers write a review with stars, text, and up to 5 photos, and can report a review                    |
 | 🟢     | Add shortcut, reorder, and delete. Guest shortcuts can merge into the account on sign-in                          |
 | 🟢     | Owners and managers edit Allow overnight (start, end, price; the window may cross midnight)                       |
@@ -122,11 +132,11 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | Status | Feature                                                                                                                                                                                                                                                                      |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🟢     | 🟧 After submitting List Your Space, the app opens the new listing's menu (not Location details); Back does not return to the form                                                                                                                                           |
-| 🟢     | List Your Space: name, pin, optional address filled from the pin, rules, photo, areas, reservation requests, free parking. Track capacity starts off. Off hides the field and keeps the number                                                                               |
+| 🟢     | List Your Space: name, pin, optional address filled from the pin, a Rules field, at least one allowed vehicle for the default area, business hours in 12-hour form, photos, areas, reservation requests, free parking. A missing or invalid field is outlined and the form moves to it. Back asks before the form closes. Flat then hourly is the default rate, listed first. Each step opens at the top. The button is Submit for review. Track capacity starts off. Off hides the field, keeps the number, and leaves it off the review                                                                               |
 | 🟢     | Guests see List your parking space. Choosing it asks them to sign in or create an account, then opens listing setup                                                                                                                                                          |
 | 🟢     | Adding a listing requires a verified email. Google counts. An email account opens a link sent to that address. Sign-in does not require it                                                                                                                                   |
 | 🟢     | A new listing stays hidden until an admin publishes it                                                                                                                                                                                                                       |
-| 🟢     | Edit listing, including restore saved pin and the free-parking switch. A successful save closes the form. The reservation switch and driver note save and load again while the listing is hidden. Track capacity is set per area on Areas (🟧 not on Rates or New/Edit rate) |
+| 🟢     | Edit listing, including restore saved pin and the free-parking switch. Back asks before the form closes. A successful save closes the form. The reservation switch and driver note save and load again while the listing is hidden. Track capacity is set per area on Areas (🟧 not on Rates or New/Edit rate) |
 | 🟢     | Hub for owners and managers: Availability, edit, areas, rates, fee presets, staff. A free listing hides fee presets                                                                                                                                                          |
 | 🟢     | Staff hub: Availability and Messages                                                                                                                                                                                                                                         |
 | 🟢     | Delete listing by sliding to confirm. Refused while a session is still open                                                                                                                                                                                                  |
