@@ -9,8 +9,13 @@ import { VehicleTypeChips } from '../../../src/components/VehicleTypeChips';
 import { ListingLeaveDialog } from '../../../src/components/ListingLeaveDialog';
 import { MapPinPicker } from '../../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../../src/lib/geocoding';
-import { areaErrorMessage, vehicleTypesToStore } from '../../../src/lib/areas';
-import { VEHICLE_TYPES, isVehicleType, type VehicleType } from '../../../src/lib/searchFilters';
+import {
+  areaErrorMessage,
+  vehicleSelectionIssue,
+  vehicleTypesForForm,
+  vehicleTypesToStore,
+} from '../../../src/lib/areas';
+import { VEHICLE_TYPES, type VehicleType } from '../../../src/lib/searchFilters';
 import {
   normalizeReservationNote,
   reservationErrorMessage,
@@ -117,11 +122,7 @@ export default function EditLocationScreen() {
               monitored: area.monitored !== false,
             }
           : null;
-        setVehicleTypes(
-          ((area?.vehicle_types || []) as string[]).filter((type): type is VehicleType =>
-            isVehicleType(type)
-          )
-        );
+        setVehicleTypes(vehicleTypesForForm(area?.vehicle_types, VEHICLE_TYPES));
         const drafts: ListingPhotoDraft[] = [];
         for (const row of orderListingPhotos(
           (data.location_photos || []) as { id: string; storage_path: string; is_cover?: boolean }[]
@@ -198,6 +199,7 @@ export default function EditLocationScreen() {
     const hoursIssue = listingHoursIssue(openAllDay, opens, closes);
     const issues = listingIssues([
       nameListingIssue(name),
+      messageListingIssue('vehicles', vehicleSelectionIssue(vehicleTypes.length)),
       messageListingIssue(hoursIssue?.field ?? 'opens', hoursIssue?.message ?? null),
       messageListingIssue('reservationNote', reservationNoteError(reservationNote)),
     ]);
@@ -346,13 +348,25 @@ export default function EditLocationScreen() {
           />
 
           <Text style={styles.label}>Allowed vehicles</Text>
-          <VehicleTypeChips
-            value={vehicleTypes}
-            onChange={setVehicleTypes}
-            testID="edit-vehicles"
-          />
+          <View
+            ref={fields.bindBox('vehicles')}
+            collapsable={false}
+            style={
+              fields.invalid.includes('vehicles')
+                ? { borderColor: theme.colors.danger, borderWidth: 2, borderRadius: 8 }
+                : undefined
+            }
+          >
+            <VehicleTypeChips
+              value={vehicleTypes}
+              onChange={(next) => {
+                setVehicleTypes(next);
+                fields.clear('vehicles');
+              }}
+              testID="edit-vehicles"
+            />
+          </View>
 
-          <Text style={styles.label}>Business hours</Text>
           <ListingHoursFields
             allDay={openAllDay}
             opens={opens}

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   allowedVehicleTypes,
   vehicleTypesToStore,
+  vehicleTypesForForm,
+  vehicleSelectionIssue,
   vehicleForArea,
   areaAllowsVehicle,
   areaErrorMessage,
@@ -122,6 +124,15 @@ test("allowedVehicleTypes: the area's types in form order; none set = all", () =
   assert.deepEqual(allowedVehicleTypes({ vehicle_types: [] }, ALL), [...ALL]);
   assert.deepEqual(allowedVehicleTypes({ vehicle_types: null }, ALL), [...ALL]);
   assert.deepEqual(allowedVehicleTypes(null, ALL), [...ALL]);
+});
+
+test('vehicleTypesForForm: a saved list stays; none stored shows every type', () => {
+  const all = ['car', 'suv', 'van', 'motorcycle', 'truck'] as const;
+  assert.deepEqual(vehicleTypesForForm(['motorcycle'], all), ['motorcycle']);
+  assert.deepEqual(vehicleTypesForForm(null, all), [...all]);
+  assert.deepEqual(vehicleTypesForForm([], all), [...all]);
+  assert.equal(vehicleSelectionIssue(0), 'Choose at least one vehicle type');
+  assert.equal(vehicleSelectionIssue(1), null);
 });
 
 test('vehicleTypesToStore: none or every type is all vehicles', () => {

@@ -2,6 +2,9 @@
 export const RATE_TYPES = ['hourly', 'daily', 'flat_then_hourly', 'monthly'] as const;
 export type RateType = (typeof RATE_TYPES)[number];
 
+/** List Your Space starts on flat then hourly and lists it first. */
+export const LISTING_RATE_TYPES: RateType[] = ['flat_then_hourly', 'hourly', 'daily', 'monthly'];
+
 export const RATE_TYPE_LABELS: Record<RateType, string> = {
   hourly: 'Hourly',
   daily: 'Daily',

@@ -20,6 +20,17 @@ export function listingHoursIssue(
   return null;
 }
 
+/** 12-hour clock for the form, the review, and Listing details. Stored values stay HH:MM. */
+export function formatListingClock(value: string | null | undefined): string {
+  const clock = listingClock(value);
+  if (!clock) return '';
+  const [hourText, minutes] = clock.split(':');
+  const hour = Number(hourText);
+  const suffix = hour >= 12 ? 'PM' : 'AM';
+  const hour12 = hour % 12 || 12;
+  return `${hour12}:${minutes} ${suffix}`;
+}
+
 /** What the review and the listing page show. Blank when hours were never set. */
 export function describeListingHours(
   allDay: boolean | null | undefined,
@@ -27,8 +38,8 @@ export function describeListingHours(
   closes: string | null | undefined
 ): string {
   if (allDay) return 'Open all day';
-  const open = listingClock(opens);
-  const close = listingClock(closes);
+  const open = formatListingClock(opens);
+  const close = formatListingClock(closes);
   if (!open || !close) return '';
   return `${open} – ${close}`;
 }

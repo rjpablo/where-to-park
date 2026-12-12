@@ -33,9 +33,6 @@ export function ListingHoursFields({
       <View style={styles.switchRow}>
         <View style={{ flex: 1 }}>
           <Text style={styles.switchLabel}>Open all day</Text>
-          <Text style={styles.hint}>
-            Off by default. Turn this on to skip the opening and closing times.
-          </Text>
         </View>
         <Switch
           value={allDay}
@@ -50,6 +47,7 @@ export function ListingHoursFields({
           <View ref={opensBox} collapsable={false} style={opensStyle}>
             <DateTimeField
               mode="time"
+              hour12
               value={opens}
               onChange={onOpens}
               testID={`${testID}-opens`}
@@ -59,6 +57,7 @@ export function ListingHoursFields({
           <View ref={closesBox} collapsable={false} style={closesStyle}>
             <DateTimeField
               mode="time"
+              hour12
               value={closes}
               onChange={onCloses}
               testID={`${testID}-closes`}
@@ -78,11 +77,6 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.md,
   },
   switchLabel: { ...theme.typography.body, fontWeight: '600', color: theme.colors.text.primary },
-  hint: {
-    ...theme.typography.bodySmall,
-    color: theme.colors.text.secondary,
-    marginTop: 2,
-  },
   label: {
     ...theme.typography.body,
     fontWeight: '600',

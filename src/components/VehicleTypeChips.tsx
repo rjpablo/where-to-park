@@ -19,9 +19,7 @@ export function VehicleTypeChips({
   return (
     <View>
       <Text style={styles.hint} testID={`${testID}-hint`}>
-        {value.length
-          ? 'The default area allows these types. Leave them all off for every type.'
-          : 'No type selected, so the default area allows every type.'}
+        Choose at least one. The default area allows these types.
       </Text>
       <View style={styles.chips}>
         {VEHICLE_TYPES.map((type) => {

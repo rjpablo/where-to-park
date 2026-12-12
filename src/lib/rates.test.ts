@@ -5,6 +5,8 @@ import {
   defaultRateParams,
   rateSummary,
   invalidDefaultRateField,
+  LISTING_RATE_TYPES,
+  RATE_TYPES,
   validateDefaultRate,
   type DefaultRateInput,
 } from './rates.ts';
@@ -19,6 +21,11 @@ const base: DefaultRateInput = {
   firstAmount: '',
   succeeding: '',
 };
+
+test('List Your Space starts with flat then hourly', () => {
+  assert.equal(LISTING_RATE_TYPES[0], 'flat_then_hourly');
+  assert.deepEqual([...LISTING_RATE_TYPES].sort(), [...RATE_TYPES].sort());
+});
 
 test('hourly rate needs an hourly amount', () => {
   assert.equal(validateDefaultRate(base), null);

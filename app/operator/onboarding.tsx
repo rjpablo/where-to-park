@@ -16,7 +16,7 @@ import {
 } from '../../src/lib/reservations';
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
-import { vehicleTypesLabel, vehicleTypesToStore } from '../../src/lib/areas';
+import { vehicleSelectionIssue, vehicleTypesLabel, vehicleTypesToStore } from '../../src/lib/areas';
 import { describeListingHours, listingHoursIssue } from '../../src/lib/listingHours';
 import { parseListingCapacity, reviewCapacityLabel } from '../../src/lib/listingCapacity';
 import { VEHICLE_TYPES, VEHICLE_TYPE_LABELS, type VehicleType } from '../../src/lib/searchFilters';
@@ -25,7 +25,7 @@ import { applyListingPhotos } from '../../src/lib/storageUpload';
 import { theme } from '../../src/lib/theme';
 import { showToast } from '../../src/stores/toastStore';
 import {
-  RATE_TYPES,
+  LISTING_RATE_TYPES,
   RATE_TYPE_LABELS,
   defaultRateParams,
   describeDefaultRate,
@@ -76,7 +76,7 @@ export default function OnboardingScreen() {
   const [hasEvChargers, setHasEvChargers] = React.useState(false);
   const [allowReservations, setAllowReservations] = React.useState(false);
   const [reservationNote, setReservationNote] = React.useState('');
-  const [rateType, setRateType] = React.useState<RateType>('hourly');
+  const [rateType, setRateType] = React.useState<RateType>('flat_then_hourly');
   const [rate, setRate] = React.useState('50.00');
   const [dailyRate, setDailyRate] = React.useState('');
   const [monthlyRate, setMonthlyRate] = React.useState('');
@@ -124,6 +124,7 @@ export default function OnboardingScreen() {
       step === 1
         ? [
             nameListingIssue(locationName),
+            messageListingIssue('vehicles', vehicleSelectionIssue(vehicleTypes.length)),
             messageListingIssue(hoursIssue?.field ?? 'opens', hoursIssue?.message ?? null),
           ]
         : step === 3
@@ -341,6 +342,10 @@ export default function OnboardingScreen() {
     };
   }, [leave, router]);
 
+  React.useEffect(() => {
+    fields.scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [step, fields.scrollRef]);
+
   if (!emailReady) {
     return (
       <View style={[styles.container, styles.centered]} testID="onboarding-email-check">
@@ -387,7 +392,7 @@ export default function OnboardingScreen() {
                     setLocationName(value);
                     fields.clear('name');
                   }}
-                  placeholder="e.g., SM City Baguio Parking"
+                  placeholder="e.g., Main Street Parking"
                   testID="onboarding-name"
                 />
               </View>
@@ -406,13 +411,25 @@ export default function OnboardingScreen() {
               </View>
 
               <Text style={styles.label}>Allowed vehicles</Text>
-              <VehicleTypeChips
-                value={vehicleTypes}
-                onChange={setVehicleTypes}
-                testID="onboarding-vehicles"
-              />
+              <View
+                ref={fields.bindBox('vehicles')}
+                collapsable={false}
+                style={
+                  fields.invalid.includes('vehicles')
+                    ? { borderColor: theme.colors.danger, borderWidth: 2, borderRadius: 8 }
+                    : undefined
+                }
+              >
+                <VehicleTypeChips
+                  value={vehicleTypes}
+                  onChange={(next) => {
+                    setVehicleTypes(next);
+                    fields.clear('vehicles');
+                  }}
+                  testID="onboarding-vehicles"
+                />
+              </View>
 
-              <Text style={styles.label}>Business hours</Text>
               <ListingHoursFields
                 allDay={openAllDay}
                 opens={opens}
@@ -497,11 +514,7 @@ export default function OnboardingScreen() {
               <View style={styles.switchRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.switchLabel}>Track capacity</Text>
-                  <Text style={styles.switchHint}>
-                    {trackCapacity
-                      ? 'Drivers see how many spots are free.'
-                      : 'Spots are not counted. The number is kept.'}
-                  </Text>
+                  <Text style={styles.switchHint}>Control the number of spots are free</Text>
                 </View>
                 <Switch
                   value={trackCapacity}
@@ -535,7 +548,7 @@ export default function OnboardingScreen() {
                 <>
                   <Text style={styles.label}>Default rate type *</Text>
                   <View style={styles.chips}>
-                    {RATE_TYPES.map((type) => (
+                    {LISTING_RATE_TYPES.map((type) => (
                       <Button
                         key={type}
                         title={RATE_TYPE_LABELS[type]}
@@ -830,8 +843,8 @@ export default function OnboardingScreen() {
 
               <View style={styles.info}>
                 <Text style={styles.infoText}>
-                  Your listing stays hidden until an admin publishes it. It can go live before it is
-                  verified.
+                  Your listing stays hidden until an admin publishes it. You can change the details
+                  or add areas, rates, and fees while it is being reviewed.
                 </Text>
               </View>
             </View>
@@ -895,7 +908,7 @@ export default function OnboardingScreen() {
               />
             ) : (
               <Button
-                title="Submit for Verification"
+                title="Submit for review"
                 onPress={handleFinish}
                 loading={submitting}
                 disabled={submitting}

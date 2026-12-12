@@ -274,7 +274,7 @@ Unit: `src/lib/searchFilters.test.ts`, `src/lib/searchLink.test.ts`
 
 **MANAGE-02d.** 🟧 On Edit listing, toggle **EV Charging** and save, then reopen Edit. **Expect:** the switch shows the saved value; Listing details and the EV search filter follow it. A staff member (not owner/manager) cannot change it.
 
-**MANAGE-03.** On the capacity step, leave both switches off, then turn Track capacity on, enter a number, and turn it off. Try 0 while it is on. Turn Free parking on, then turn it off. **Expect:** Track capacity starts off and the capacity field is hidden. The review does not show the spot count. Turning tracking on shows the field and the count on the review. 0 is refused. A whole number of at least 1 is kept when tracking is turned off again. Free parking hides the rate fields, and a rate is not required. Step 4 has no Cash only note. Turning free parking off turns tracking off again. Place search and ◎ work on the pin map. Dragging the map pans the map rather than the form. There is no restore-pin button, because a new listing has no saved pin.
+**MANAGE-03.** On the capacity step, leave both switches off, then turn Track capacity on, enter a number, and turn it off. Try 0 while it is on. Turn Free parking on, then turn it off. **Expect:** Track capacity starts off and the capacity field is hidden. Its note reads "Control the number of spots are free" whether the switch is on or off. The review does not show the spot count. Turning tracking on shows the field and the count on the review. 0 is refused. A whole number of at least 1 is kept when tracking is turned off again. Free parking hides the rate fields, and a rate is not required. Step 4 has no Cash only note. Turning free parking off turns tracking off again. Place search and ◎ work on the pin map. Dragging the map pans the map rather than the form. There is no restore-pin button, because a new listing has no saved pin.
 Unit: `src/lib/listingCapacity.test.ts`, `src/lib/pinRestore.test.ts`
 
 **MANAGE-04.** Open a listing hub as an owner or manager, then as staff. **Expect:** owners and managers see Availability, Edit details and photos, Areas, Rates, Fee presets, and Staff. Staff see Availability and Messages. Fee presets are hidden when the listing is free, and Rates stays. Everyone who can open the hub can view the public page.
@@ -316,11 +316,14 @@ Unit: `src/lib/listingLeave.test.ts`
 
 **MANAGE-17.** On List Your Space step 4 and on Edit listing, enter Rules and save. **Expect:** the field is labeled Rules. The review shows that text, or None when it is blank. Reopening Edit shows the same text.
 
-**MANAGE-18.** On List Your Space and on Edit listing, pick Car and Motorcycle, then save. Repeat with every type off. **Expect:** the default area allows only the picked types. With none picked it allows every type. Other areas are unchanged. The review says Car, Motorcycle, or All vehicles.
+**MANAGE-18.** On List Your Space and on Edit listing, try to continue with no vehicle type, then pick Car and Motorcycle, then pick every type. **Expect:** none selected is refused. The default area allows only the picked types. Every type selected allows all vehicles. Other areas are unchanged. The review says Car, Motorcycle, or All vehicles. Edit starts with every type on when the area has no restriction.
 Unit: `src/lib/areas.test.ts`
 
-**MANAGE-19.** On List Your Space and on Edit listing, leave Open all day off and try to continue without times, then pick an opening and closing time with the system time picker. Turn Open all day on and save. **Expect:** the time fields are shown first. Missing times are outlined. The review and Listing details show the times, or Open all day. Reopening Edit shows the saved choice.
+**MANAGE-19.** On List Your Space and on Edit listing, leave Open all day off and try to continue without times, then pick an opening and closing time with the system time picker. Turn Open all day on and save. **Expect:** the time fields are shown first, with no Business hours heading and no note under Open all day. Missing times are outlined. The review and Listing details show the times in 12-hour form, such as 8:00 AM, or Open all day. Reopening Edit shows the saved choice.
 Unit: `src/lib/listingHours.test.ts`
+
+**MANAGE-20.** On List Your Space, open the rate step, go to the next step, then come back. **Expect:** Flat then hourly is the first rate type and is selected at the start. Each step opens scrolled to the top. The last step says the operator can change the details or add areas, rates, and fees while the listing is being reviewed, and it does not say the listing can go live before it is verified. The button reads Submit for review.
+Unit: `src/lib/rates.test.ts`
 
 ## Chat and notifications
 
