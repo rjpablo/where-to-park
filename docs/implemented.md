@@ -8,6 +8,7 @@ A feature that depends on a database function only works after that migration ha
 
 ## Features
 
+- 🟧 **First-launch onboarding:** choice screen, then 3 driver or 3 owner screens, once per device (Android and web)
 - **Search:** map, place search, current location, vehicle filter, rate-type filter, distance, hide full, free parking, 🟧 EV chargers, sort, drive-time ETA
 - **Listing page:** photos, reviews, navigate, report, open chat, shortcuts
 - **Reservations:** request a spot, price before submit, edit while waiting, approve, reject, cancel, driver sessions
@@ -40,6 +41,7 @@ The sidebar (☰ on Find Parking) changes with the account. Guests see Sign in, 
 | Screen                 | Route                           | Header                 |
 | ---------------------- | ------------------------------- | ---------------------- |
 | Find Parking           | `/search` (also `/`)            | Find Parking           |
+| 🟧 Onboarding          | `/onboarding`                   | none                   |
 | Sign in                | `/auth`                         | Sign in                |
 | Google return          | `/oauth-callback`               | Signing in             |
 | 🟧 Reset password      | `/reset-password`               | Reset password         |
@@ -206,6 +208,8 @@ Push is Android, through Expo and FCM. The app registers this device's token aft
 **Sign in** (`/auth`) is email and password, create account or sign in, and Google. Phone OTP is in the screen and turned off unless `PHONE_SIGN_IN_ENABLED` is on. After Google, a new account finishes a display name. A `next` parameter returns the person to the page they were trying to open.
 
 🟧 **Forgot password?** (under Sign in) emails a reset link and always answers 'If an account uses <email>, we've sent it a link …', so it never shows whether an account exists. Another request on this device waits 3 minutes, and a second recovery mail to the same address waits 3 minutes as well. A failed send does not start that wait. The link opens **Reset password** (`/reset-password`; `wheretopark://reset-password` in the app, the website's `/reset-password` on the web) on the device that asked for it, where the person picks a new password (8+ characters, typed twice) and is signed in. An expired link offers Request a new link. A Google-only account gets a password added this way. The sender is one database row, currently Gmail over SMTP. That row is on, and the Send Email hook is connected on staging, so the message comes from that address. The Auth email rate limit still caps how many go out.
+
+🟧 **First-launch onboarding** (`/onboarding`, no header) is shown by the start route (`/`) on the first normal open on a device, Android and web. It asks 'What brings you here?' (**I'm looking for parking** / **I have a parking space**), then shows 3 screens for that path with progress dots, **Next**, swipe, **Skip** (top right, every screen) and a back arrow (Android Back too) that steps back, and from the first screen of a path returns to the choice. The driver path ends with the location priming: **Allow location and start** (system dialog, then Find Parking), **Not now** and a **Sign in** link; if location was already answered the button is **Get started**. The owner path ends with **List my space** (a guest goes to Sign in, then listing setup, as the sidebar's List your parking space does) and **Explore first**, plus a note that a verified email is needed; it asks nothing about location. Finishing or Skip stores `wtp-onboarding-seen`; finishing a path stores `wtp-onboarding-path`. A signed-in user, or a device with saved accounts or shortcuts, never sees it, and an open from a shared search link goes straight to Find Parking (onboarding shows next time). The web Open in the app bar is hidden on it and there are no ads.
 
 **Accounts** (`/accounts`) keeps accounts saved on this device. Switch, add, sign out one account, or continue as a guest.
 

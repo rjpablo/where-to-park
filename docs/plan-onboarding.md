@@ -1,9 +1,47 @@
-# 🟧 Plan: first-launch onboarding with two paths (PAD-20, not built)
+# 🟧 First-launch onboarding with two paths (PAD-20, built)
 
 Plan only (rj t286u, 13 Dec 2026). **Revised for rj t287u:** "What about having two paths? Begin by
 asking whether the user is looking for parking or owns a parking space." Nothing here is built. It is
 based on the app on `cursor/where-to-park-android-50c5` (`bcc5b7a`), the code behind 1.1.3 (24) on
 Google Play plus the web `app-ads.txt`.
+
+**Status: built (rj t289u, 13 Dec 2026), not yet in a release (version stays 1.1.3 (24)).** rj accepted the
+defaults in section 10 except **#10**: **there is no sidebar item to see onboarding again, and the
+"How Where To Park works" suggestion in section 3 is dropped.** The suggestions in sections 3, 5 and 6
+that rj accepted (existing users skip it, links and notifications go straight to their target, the
+driver's location request moves to D3, the choice is saved but unused) are built as written. The plan
+text below is kept as the design record.
+
+### As built, and differences from the plan
+
+- **Where it runs:** `app/index.tsx` (the start route `/`) checks once, after the saved session is
+  restored: seen flag, signed-in user, earlier app data, or shared-search parameters on the start URL.
+  `/onboarding` replaces `/` when it shows.
+- **Earlier app data** means the storage keys `wtp-accounts`, `wtp-shortcuts`, `wtp-shortcuts-asked`
+  or a key starting `sb-wtp-auth-token` (the saved session). Such a device is marked seen and never
+  asked. Keys any first visit can write (viewer device id, push markers) don't count, so a first open
+  from a link doesn't hide onboarding on the next open.
+- **Links and notifications:** they open their own screen and never pass through `/`, so they go
+  straight to the target without touching the seen flag. A shared link that lands on `/` with search
+  parameters does the same. Onboarding shows on the next normal open.
+- **`useUserLocation.ts` is unchanged.** Find Parking is not mounted while onboarding shows, so nothing
+  asks early. D3 **Allow location and start** shows the system dialog; after that, **Not now** or
+  **Skip**, Find Parking asks as today.
+- **Swiping back past the first screen** of a path does not return to the choice screen (not built).
+  The back arrow and Android Back do.
+- **Skip inside a path** marks it seen and saves no path. The path is saved when D3 / O3 is finished
+  with any of its buttons (including **Sign in** and **List my space**).
+- **List my space** for a signed-in user (not expected on a first launch, since a signed-in user skips
+  onboarding) repeats the sidebar's steps: make the account an operator, check the email, then
+  `/verify-email` or listing setup.
+- **Bug fix (flagged):** the web Open in the app bar judged the page by `window.location.href`, which
+  can still hold the previous page when the bar re-checks after an in-app navigation. After
+  onboarding, the bar stayed hidden on Find Parking until a reload. It now builds the URL from the
+  router's path.
+- **Files:** `app/onboarding.tsx`, `app/index.tsx`, `app/_layout.tsx` (new Stack screen),
+  `src/lib/onboarding.ts` (+ test), `src/lib/onboardingStorage.ts`, `src/hooks/useOnboardingGate.ts`,
+  `src/screens/OnboardingScreen.tsx`, `src/components/onboarding/{Visuals,ProgressDots}.tsx`,
+  `src/components/OpenInAppPrompt.web.tsx` (hidden on `/onboarding`).
 
 Items marked **Suggestion (optional)** go beyond the ask.
 
@@ -47,8 +85,7 @@ Items marked **Suggestion (optional)** go beyond the ask.
 - **Back:** a back arrow at the top left of the first screen of either path returns to the choice
   screen. Android Back does the same. Inside a path, Back goes to the previous screen of that path.
   On the choice screen, Back leaves onboarding like Skip.
-- **See it again later:** **Suggestion (optional):** a "How Where To Park works" sidebar item that
-  opens the choice screen again.
+- **See it again later:** dropped (rj t289u). There is no sidebar item for it.
 
 ## 4. Screens
 
@@ -189,4 +226,6 @@ finishes, location allowed from D3, and "List my space" taps.
 8. **Driver path location priming:** move the first location request to D3? Recommend **yes**, with
    **Not now**.
 9. **Driver path sign-in:** end as a guest with a small **Sign in** link? Recommend **yes**.
-10. **See it again later** from the sidebar? Recommend **yes** (optional item).
+10. **See it again later** from the sidebar? Recommend **yes** (optional item). **rj: no. Dropped.**
+
+Answers (rj t289u): 1–9 accepted as recommended; 10 dropped.

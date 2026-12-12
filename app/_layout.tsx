@@ -135,6 +135,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin/push" options={{ title: 'Push notifications' }} />
           <Stack.Screen name="admin/settings" options={{ title: 'System Settings' }} />
           <Stack.Screen name="contact" options={{ title: 'Contact Us' }} />
+          <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="accounts" options={{ title: 'Accounts' }} />
           <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
         </Stack>
