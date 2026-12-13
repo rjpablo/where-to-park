@@ -201,3 +201,12 @@ Versions and builds: see the release below.
 - **First build against prod.** In the downloaded AAB: version 1.1.2, versionCode 23, `supabaseUrl` = `https://pvxtdvyrqviuhhclbije.supabase.co`, no staging ref in the JS bundle.
 - Not submitted to Play (no `eas submit`).
 - Prod checks so far: rj signed up on prod with Google (`rjpablo.dev@gmail.com`) and was made admin; the prod password-reset email arrived.
+
+## Release 1.1.4 (25), 13 Dec 2026 (rj t300u)
+- Merged `origin/develop` (`97ab016`, fast-forward) into `cursor/where-to-park-android-50c5`, bump commit `3c50a67` "Release 1.1.4 (25)" (`app.json` only).
+- **Duplicate migration number fixed:** develop had two 0109 files (`free_spots_adjust` and `public_listing_type`). `public_listing_type` was renumbered to `20241029000111_public_listing_type.sql` (commit `c84ee6f`); staging already records it under its CLI timestamp version, and `free_spots_adjust` keeps 0109 on both.
+- **Backup first:** `/workspace/prod-backups/20261213-080149/` (box only, mode 600; made with `/workspace/prod-backup.py`), same contents as the 12 Dec backup plus column grants; `restore-data.sql` verified on prod inside a rolled-back transaction.
+- **Review of 0107–0111:** no DROP TABLE/COLUMN, TRUNCATE, type change or data deletion. 0107 seeds `map_provider` = `"maplibre"` (ON CONFLICT DO NOTHING), adds a CHECK allowing only maplibre/google under that key, `get_map_provider()` (anon) and admin-only `admin_set_map_provider`. 0108 adds `locations.open_all_day/opens_at/closes_at` and `set_listing_hours` (operator admins). 0109 adds `areas.free_adjust` (default 0, client writes revoked), `adjust_area_free_spots`, two trim triggers (no-ops while every adjustment is 0) and replaces `area_counted_spaces`, `set_area_counts`, `claim_capacity` to include the adjustment. 0110 widens the contact category CHECK to add `inquiry`. 0111 adds enum value `listing_type.public`.
+- **Applied** in order with `/workspace/apply-mig-prod.sh`, no errors. Prod history: 111 rows (0001–0111; 0007 recorded but never run). Checked after: new columns, functions and triggers exist; `map_provider` = `"maplibre"` and anon `get_map_provider` returns `maplibre`; `listing_type` = commercial, residential, public; 0 areas with an adjustment; 3 cron jobs active.
+- Edge functions and cron: unchanged since 12 Dec (no `supabase/functions` changes in 82d1401..HEAD); nothing redeployed.
+- EAS production build `8df32f1c-4157-4cab-afd6-0e9ff2ee749f`, see eas-build.md. Not uploaded to Play by the build step.
