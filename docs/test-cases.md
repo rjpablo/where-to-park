@@ -334,6 +334,9 @@ Unit: `src/lib/rates.test.ts`
 **MANAGE-21.** On List Your Space, choose Public, then check the review. **Expect:** Commercial, Residential, and Public are the choices. The review says Public.
 Unit: `src/lib/listingType.test.ts`
 
+**MANAGE-22.** Open the last step of List Your Space as an admin, then as someone who is not an admin. **Expect:** an admin sees Mark as verified, then Publish now, both off, with no note under either switch. The note still says the listing stays hidden until an admin publishes it, and the button reads Submit for review. Turning on Publish now changes the button to Publish now and says the listing will be published and stay unverified. Turning on Mark as verified says it will be verified and stay hidden until it is published. Turning on both says it will be verified and published. Someone who is not an admin does not see the switches, and the listing is submitted hidden and unverified.
+Unit: `src/lib/listingRelease.test.ts`
+
 ## Chat and notifications
 
 **CHAT-01.** Open Messages as a driver, then as staff. **Expect:** the driver sees their own conversations. Staff also see driver threads on their listings. A row shows the latest message and an unread mark. Opening a row opens that thread. A `driverId` on the chat route opens that driver's thread.

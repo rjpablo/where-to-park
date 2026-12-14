@@ -1,6 +1,6 @@
 # Feature status
 
-**As of 13 Dec 2026.** Planned features, and whether each one is in the app.
+**As of 15 Dec 2026.** Planned features, and whether each one is in the app.
 
 Add a row when a feature is planned. Status:
 
@@ -136,7 +136,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | List Your Space: name, pin, optional address filled from the pin, Commercial, Residential, or Public, a Rules field, at least one allowed vehicle for the default area, business hours in 12-hour form, photos, areas, reservation requests, free parking. A missing or invalid field is outlined and the form moves to it. Back asks before the form closes. Flat then hourly is the default rate, listed first. Each step opens at the top. The button is Submit for review. Track capacity starts off. Off hides the field, keeps the number, and leaves it off the review                                                                               |
 | 🟢     | Guests see List your parking space. Choosing it asks them to sign in or create an account, then opens listing setup                                                                                                                                                          |
 | 🟢     | Adding a listing requires a verified email. Google counts. An email account opens a link sent to that address. Sign-in does not require it                                                                                                                                   |
-| 🟢     | A new listing stays hidden until an admin publishes it                                                                                                                                                                                                                       |
+| 🟢     | A new listing stays hidden until an admin publishes it. An admin adding a listing sees Mark as verified, then Publish now. Both start off. With Publish now on, the button reads Publish now                                                                                |
 | 🟢     | Edit listing, including restore saved pin and the free-parking switch. Photos are changed on Listing details. Back asks before the form closes. A successful save closes the form. The reservation switch and driver note save and load again while the listing is hidden. Track capacity is set per area on Areas (🟧 not on Rates or New/Edit rate) |
 | 🟢     | Hub for owners and managers: Availability, View listing, areas, rates, fee presets, staff, Messages, then Edit details. Each button has an icon. A free listing hides fee presets                                                                                            |
 | 🟢     | Staff hub: Availability, View listing, and Messages, each with an icon                                                                                                                                                                                                       |
