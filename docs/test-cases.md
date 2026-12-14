@@ -126,7 +126,7 @@ Unit: `src/lib/sitemap.test.ts`
 
 ## Listing details
 
-**LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. The header shows the name, a Verified or Unverified badge, the hours when they are set, who listed it, how many people are viewing, free spots, and when availability was last updated. Overview shows the address.
+**LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. The header shows the name, a Verified or Unverified badge, the hours when they are set, who listed it, how many people are viewing, free spots, and when availability was last updated. The header does not list the areas. Overview shows the address.
 Unit: `src/lib/detailTabs.test.ts`, `src/lib/viewerPresence.test.ts`
 
 **LISTING-02b.** 🟧 Open a listing with EV chargers, then one without. **Expect:** the first shows an outlined green ⚡ EV chargers badge next to the name; the second shows none.

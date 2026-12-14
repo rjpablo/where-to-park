@@ -16,8 +16,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/Button';
 import { AvailabilityBadge } from '../../src/components/AvailabilityBadge';
 import { freeSpaces } from '../../src/lib/availability';
-import { listingAvailability, sortAreas, vehicleTypesLabel, type Area } from '../../src/lib/areas';
-import { VEHICLE_TYPE_LABELS } from '../../src/lib/searchFilters';
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
 import { formatPeso } from '../../src/utils/formatters';
@@ -799,26 +797,6 @@ export default function LocationDetailScreen() {
                 staleThresholdMin={location.stale_after_min}
               />
             </View>
-            {/* rj t139u: with several areas, each one's availability and vehicle types. */}
-            {(location.areas || []).length > 1 ? (
-              <View style={styles.areaList} testID="location-areas">
-                {sortAreas(location.areas as Area[]).map((a) => (
-                  <Text key={a.id} style={styles.areaLine} testID={`location-area-${a.name}`}>
-                    {a.name}:{' '}
-                    {a.monitored
-                      ? a.area_full
-                        ? 'Full'
-                        : listingAvailability(a.area_free, true).text
-                      : a.marked_full
-                        ? 'Full'
-                        : 'Available'}
-                    {a.vehicle_types?.length
-                      ? ` · ${vehicleTypesLabel(a.vehicle_types, VEHICLE_TYPE_LABELS)} only`
-                      : ''}
-                  </Text>
-                ))}
-              </View>
-            ) : null}
 
             <View style={styles.listingActions}>
               <TouchableOpacity
@@ -1498,8 +1476,6 @@ const styles = StyleSheet.create({
     color: theme.colors.text.secondary,
     marginBottom: theme.spacing.md,
   },
-  areaList: { marginTop: theme.spacing.xs, gap: 2 },
-  areaLine: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
   availability: {
     marginTop: theme.spacing.sm,
   },
