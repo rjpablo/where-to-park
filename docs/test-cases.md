@@ -76,8 +76,8 @@ Unit: `src/lib/searchFilters.test.ts`
 **SEARCH-10.** Change the sort. **Expect:** distance, price, rating, eta, and open spots. Open spots is labelled in lowercase and is last.
 Unit: `src/lib/searchFilters.test.ts`
 
-**SEARCH-11.** Read a result row. **Expect:** the pin and the row show how many spots are free. The row shows the name, distance, price, rating, and Navigate, and does not show the listing address. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
-Unit: `src/lib/listingEta.test.ts`, `src/lib/availability.test.ts`
+**SEARCH-11.** Read a result row and its pin. **Expect:** the pin is blue with white text, whether the listing is verified or not. It shows how many spots are free. A listing that does not track free spots shows P. A full listing keeps the grey pin and shows 0. The row shows the name, distance, price, rating, and Navigate, and does not show the listing address. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
+Unit: `src/lib/listingEta.test.ts`, `src/lib/availability.test.ts`, `src/lib/areas.test.ts`, `src/components/map/pins.test.ts`
 
 **SEARCH-27.** Search a place or turn on filters until nothing matches. **Expect:** the list says "No listings found. Update the filters or update the search area." Sort by and the note about distance and travel time are hidden. The filters and the distance slider stay. Loading, a failed search, and a missing location keep their own messages.
 Unit: `src/lib/searchFilters.test.ts`
