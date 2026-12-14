@@ -160,11 +160,18 @@ export function PlaceSearchBox({
   };
 
   const clear = () => {
+    // The X takes focus on the web and then disappears with the text, which
+    // left the field unfocused. Put focus back so typing continues and the
+    // recent searches show.
+    if (blurTimer.current) clearTimeout(blurTimer.current);
     setQuery('');
     setSuggestions([]);
     setOpen(false);
     setError(null);
     onClear?.();
+    inputRef.current?.focus();
+    setFocused(true);
+    void loadRecentPlaceSearches().then(setRecent);
   };
 
   const showList = open && query.trim().length >= geocoder.minQueryLength;
@@ -210,6 +217,7 @@ export function PlaceSearchBox({
         {query ? (
           <TouchableOpacity
             onPress={clear}
+            focusable={false}
             accessibilityLabel="Clear place search"
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             testID="place-search-clear"
