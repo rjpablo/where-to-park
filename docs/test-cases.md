@@ -269,7 +269,7 @@ Unit: `src/lib/availability.test.ts`
 **MANAGE-01.** Open My listings as an owner or staff member. **Expect:** each listing shows free spots or Full, and its verification state. **+ Add a listing** starts onboarding. A rejected listing can be resubmitted.
 Unit: `src/lib/areas.test.ts`
 
-**MANAGE-02.** Complete List Your Space with a name, a pin, rules, photos, areas, and the reservation-requests switch. Leave the address blank. **Expect:** the address field is on the pin step. The blank address is filled from the pinned place. The listing is submitted hidden, and it stays out of search until an admin publishes it.
+**MANAGE-02.** Complete List Your Space with a name, a pin, rules, photos, areas, and the reservation-requests switch. Leave the address blank. **Expect:** the address field is on the pin step. The blank address is filled from the pinned place. The review step does not show the pin or its coordinates. The listing is submitted hidden, and it stays out of search until an admin publishes it.
 Unit: `src/lib/geocoding/address.test.ts`, `src/lib/pinRestore.test.ts`
 
 **MANAGE-02b.** 🟧 Submit List Your Space for a paid listing, then for a free listing; then make the photo upload fail and tap **Continue without photo**, and make a later step fail and tap **Open listing**. **Expect:** each time the new listing's menu opens (its name, Edit, Areas, Rates, Staff, Availability, View location details), not Location details. Back from the menu does not reopen the form.

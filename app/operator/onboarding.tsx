@@ -787,12 +787,6 @@ export default function OnboardingScreen() {
                   {vehicleTypesLabel(vehicleTypes, VEHICLE_TYPE_LABELS, VEHICLE_TYPES.length)}
                 </Text>
               </View>
-              <View style={styles.reviewItem}>
-                <Text style={styles.reviewLabel}>Pin</Text>
-                <Text style={styles.reviewValue}>
-                  {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}
-                </Text>
-              </View>
               {reviewCapacityLabel(trackCapacity, capacity) ? (
                 <View style={styles.reviewItem}>
                   <Text style={styles.reviewLabel}>Capacity</Text>
