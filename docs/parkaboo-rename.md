@@ -4,8 +4,7 @@ rj (Dec 15): the app is now **Parkaboo**, tagline **"Find parking fast"**, with 
 and the old one redirecting to it. Logo and icons by Parking App - Marketing
 (`/workspace/where-to-park-marketing/parkaboo-logo/app-assets/`, copied into `assets/` and `public/`).
 
-Status: on branch `cursor/where-to-park-android-50c5` (not merged to develop). Staging is done.
-Production web, prod Supabase and the Play listing are **not** changed yet (steps below).
+Status: **live on prod** (Dec 15, see 'Production rollout' at the end); merged to develop. The Play listing, Google OAuth console and the Android build are not done.
 
 ## What changed (user-visible)
 
@@ -136,3 +135,21 @@ Don't do either. 301s are cached by browsers; the redirect sends `Cache-Control:
   https://parkaboo.expo.app/privacy, add parkaboo.expo.app as an authorized domain if prompted (expo.app may already be listed).
 - **Play listing:** website and privacy policy URLs (step 7); app name already changed.
 - **Not screenshot-able yet:** the Android launcher label, adaptive icon and splash change with the next EAS build.
+
+## Production rollout (Dec 15, 2026, rj approved: "Do no. 1 only. Hold off on creating a new build")
+
+Done, in this order. No EAS build, no version bump.
+
+1. **Develop:** working branch merged into develop with `--no-ff` (merge `45c3ca6`, includes the 3 release commits c84ee6f, 3c50a67, 08db814 and the rename afd7cd1) and pushed.
+2. **Prod Supabase Auth** (pvxtdvyrqviuhhclbije):
+   - `site_url`: `https://where-to-park.expo.app` -> `https://parkaboo.expo.app`
+   - `uri_allow_list`: `wheretopark://**,https://where-to-park.expo.app/**` -> same plus `,https://parkaboo.expo.app/**`
+   - Undo: PATCH `/config/auth` with the two previous values above.
+3. **Email sender:** fresh prod backup `/workspace/prod-backups/20261215-032223/` (47 tables). Migration 0112 reviewed (display text only: a column default, one UPDATE limited to the untouched default name, and the same `admin_set_email_delivery` body as 0105 with the blank-name fallback renamed; 0105 is the only other migration that defines it) and applied with `apply-mig-prod.sh`. `email_delivery.from_name`: "Where To Park" -> "Parkaboo" (SMTP, enabled, unchanged). `send-email` redeployed on prod. Undo: set `from_name` back through Admin or SQL.
+4. **Web on prod:** `deploy-web.sh` -> https://parkaboo.expo.app (deployment `parkaboo--dxgrl4rb7n`, entry-261081591f15cbb89ccce2cb1a5ac789, built from the working branch at the rename commit). Checked: 200 on /, /privacy, /search, /app-ads.txt, /favicon.ico, /manifest.json, /og-image.png, /robots.txt, /sitemap.xml, /.well-known/assetlinks.json; title "Parkaboo | Find Parking Near You"; bundle has the prod ref and no staging ref; robots points at the parkaboo sitemap.
+5. **End to end (no accounts created):** headless phone-size load of the Baguio search on parkaboo.expo.app showed the Joem Realty / Session Road / Assumption Road / F. Calderon / Happy Glen listings and talked only to the prod Supabase host. The Google sign-in start URL (`/auth/v1/authorize?provider=google&redirect_to=https://parkaboo.expo.app/oauth-callback`) returns 302 to Google with the Supabase callback as redirect_uri and our redirect_to accepted. Whether Google accepts the new web origin is not checked: rj still has to add `https://parkaboo.expo.app` as an authorized JavaScript origin.
+6. **Old address:** `web-redirect/deploy.sh prod` -> https://where-to-park.expo.app is now the redirect project (deployment `where-to-park--6jy0z6lpxn`). 301 to https://parkaboo.expo.app with path and query kept (/, /location/abc?q=1, /search?..., /privacy); /.well-known/assetlinks.json and /app-ads.txt return 200 directly, byte-identical to `public/`.
+
+**Rollback of the old address:** the previous where-to-park production deployment was `where-to-park--51f8jkzbbk` (the 1.1.4-era full site, built from 08db814 against prod Supabase). Re-promote it with `eas deploy:alias --prod --id 51f8jkzbbk` from the repo root (original project: do not set WEB_HOSTING_DEPLOY). The parkaboo site's previous production deployment is none (first one).
+
+**Still for rj:** Google Cloud OAuth: add `https://parkaboo.expo.app` as an authorized JavaScript origin and rename the consent screen to Parkaboo; Play Console website and privacy policy URLs; Search Console property for the new host; AdMob app name. The next Android build (not started) is what changes the launcher name and icon on phones.
