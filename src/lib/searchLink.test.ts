@@ -72,7 +72,7 @@ test('treats coordinates within the URL precision as the same centre', () => {
   assert.equal(sameSearchCenter({ lat: 16.41, lng: 120.59 }, { lat: 16.42, lng: 120.59 }), false);
 });
 
-const ORIGIN = 'https://where-to-park.expo.app';
+const ORIGIN = 'https://parkaboo.expo.app';
 
 const makati = {
   lat: 14.554729,
@@ -87,9 +87,9 @@ const makati = {
 };
 
 test('builds the document title and description from the place', () => {
-  assert.equal(searchDocumentTitle(null), 'Find Parking Near You | Where To Park');
-  assert.equal(searchDocumentTitle('  '), 'Find Parking Near You | Where To Park');
-  assert.equal(searchDocumentTitle('Makati City'), 'Parking near Makati City | Where To Park');
+  assert.equal(searchDocumentTitle(null), 'Find Parking Near You | Parkaboo');
+  assert.equal(searchDocumentTitle('  '), 'Find Parking Near You | Parkaboo');
+  assert.equal(searchDocumentTitle('Makati City'), 'Parking near Makati City | Parkaboo');
   assert.match(searchDocumentDescription(null), /^Find parking near you\./);
   assert.equal(
     searchDocumentDescription('Makati City'),
@@ -103,27 +103,27 @@ test('builds the document title and description from the place', () => {
 
 test('builds canonical, Open Graph image and title for a search', () => {
   const seo = searchSeo(ORIGIN, { lat: 14.554729, lng: 121.024445, place: 'Makati City' });
-  assert.equal(seo.title, 'Parking near Makati City | Where To Park');
+  assert.equal(seo.title, 'Parking near Makati City | Parkaboo');
   assert.equal(
     seo.canonical,
-    'https://where-to-park.expo.app/search?lat=14.55473&lng=121.02445&place=Makati%20City'
+    'https://parkaboo.expo.app/search?lat=14.55473&lng=121.02445&place=Makati%20City'
   );
-  assert.equal(seo.image, 'https://where-to-park.expo.app/og-image.png');
+  assert.equal(seo.image, 'https://parkaboo.expo.app/og-image.png');
   assert.equal(seo.imageWidth, 1200);
   assert.equal(seo.imageHeight, 630);
   assert.equal(
     seo.imageAlt,
-    'Where To Park: Find parking near you. Get the app on Google Play (QR code to the app listing).'
+    'Parkaboo: Find parking near you. Get the app on Google Play (QR code to the app listing).'
   );
   assert.equal(searchCanonicalUrl(`${ORIGIN}/`, null), `${ORIGIN}/search`);
-  assert.equal(searchSeo(ORIGIN, null).title, 'Find Parking Near You | Where To Park');
+  assert.equal(searchSeo(ORIGIN, null).title, 'Find Parking Near You | Parkaboo');
 });
 
 test('a share link carries the centre, name, radius, filters and sort', () => {
   const url = buildSearchShareUrl(ORIGIN, makati);
   assert.equal(
     url,
-    'https://where-to-park.expo.app/search?lat=14.55473&lng=121.02445&place=Makati%20City&r=2.5&v=suv&rate=hourly&free=1&ev=0&full=0&sort=price'
+    'https://parkaboo.expo.app/search?lat=14.55473&lng=121.02445&place=Makati%20City&r=2.5&v=suv&rate=hourly&free=1&ev=0&full=0&sort=price'
   );
   const parsed = new URL(url);
   assert.equal(parsed.pathname, '/search');

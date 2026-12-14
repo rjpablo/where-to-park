@@ -273,7 +273,7 @@ export function Sidebar({ hasWorkspace, canReport }: Props) {
               testID="sidebar-account-toggle"
             >
               <Text style={styles.name} numberOfLines={1} testID="sidebar-user">
-                {user ? user.display_name : 'Where To Park'} {accountsOpen ? '▴' : '▾'}
+                {user ? user.display_name : 'Parkaboo'} {accountsOpen ? '▴' : '▾'}
               </Text>
               <Text style={styles.sub} numberOfLines={1}>
                 {user

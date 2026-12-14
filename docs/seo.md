@@ -1,5 +1,7 @@
 # 🟧 Search engines and link previews (web)
 
+> 🟧 **Parkaboo rename (Dec 15):** titles and share tags say Parkaboo, canonical/sitemap/robots URLs use https://parkaboo.expo.app (first host in `web-host.json`), and `public/og-image.png` was regenerated with the new icon and name. Search Console needs a new property for the new host. See [parkaboo-rename.md](./parkaboo-rename.md).
+
 How Google finds the public search pages on `https://where-to-park.expo.app`, and how shared links preview on Facebook, Messenger, X and chat apps. rj t222u–t225u. The search page tags themselves are in [deep-links.md](deep-links.md#search-page-seo).
 
 The site is a single-page app (no `web.output: "server"`). The served HTML is the same for every URL, so crawlers that do not run JavaScript see only the site-wide defaults in `public/index.html`. Google runs the JavaScript and sees each search page's own title, description and canonical.

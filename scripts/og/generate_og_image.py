@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Open Graph share images for Where To Park.
+"""Generate Open Graph share images for Parkaboo.
 
 `npm run og:image` (--default) writes the site-wide public/og-image.png:
 headline "Find parking near you", no place name. --place renders the
@@ -17,7 +17,7 @@ Requires Pillow, numpy and qrcode (pip install pillow numpy qrcode);
 Original description:
 
 Renders a 1200x630 PNG with the app's brand gradient, a subtle
-map-like pattern drawn in code, the real app icon + "Where To Park"
+map-like pattern drawn in code, the real app icon + "Parkaboo"
 wordmark, an auto-fitted "Parking near <Place>" headline (wraps up
 to 3 lines and shrinks as needed), a short subline, and a Play Store
 download CTA: a "Get the app on Google Play" line, the official
@@ -464,7 +464,7 @@ def render_og_image(
     draw_text_with_shadow(
         canvas,
         (wordmark_x, wordmark_y),
-        "Where To Park",
+        "Parkaboo",
         wordmark_font,
         fill=WHITE,
         shadow_fill=(0, 0, 0, 60),

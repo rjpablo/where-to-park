@@ -1,5 +1,7 @@
 # EAS preview builds (Android)
 
+> 🟧 **Parkaboo rename (Dec 15):** the app name is Parkaboo and the icons/splash are the Parkaboo logo (next build). The EAS project, slug and package id are unchanged. Web hosting uses a separate EAS project, `@the-bad-company/parkaboo`, only for `eas deploy`. See [parkaboo-rename.md](./parkaboo-rename.md).
+
 How the Where To Park Android preview APK is built with EAS Build, starting
 with 1.0.3. Earlier previews (1.0.0–1.0.2) were Gradle builds made on a cloud
 agent; EAS uses the same signing key, so new builds install over them.
@@ -127,7 +129,7 @@ The anon keys are in `eas.json` (`build.preview.env` = staging). From 1.0.11 unt
 closed testing is done"). 🟧 **Since 12 Dec 2026 (rj t270u, PAD-16) `build.production.env` points at
 prod** (URL `https://pvxtdvyrqviuhhclbije.supabase.co` and the prod anon key). `preview` and
 `development` stay on staging. The next production build uses prod once it is built; no version bump
-or build was made with the switch. Prod's database (migrations through 0106), edge functions and auth
+or build was made with the switch. Prod's database (migrations through 0111 since 1.1.4), edge functions and auth
 settings are described in [prod-cutover.md](./prod-cutover.md).
 
 - **All testing and test writes go to staging** (preview APKs, the staging web, local web runs, the dev server).
@@ -280,6 +282,7 @@ Expo Go is not needed; this is a standalone APK.
 | 🟧 1.1.2 | 23 | [9591f4ae-182e-48f5-b727-bb2b779772d8](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/9591f4ae-182e-48f5-b727-bb2b779772d8) | Production AAB, Dec 12, 2026, from `c25a7fc` on `cursor/where-to-park-android-50c5`. **First build against prod Supabase** (`pvxtdvyrqviuhhclbije`): the bundle's `supabaseUrl` is prod and has no staging ref (checked in the downloaded AAB). Not submitted to Play yet. [AAB](https://expo.dev/artifacts/eas/0Bqb7rpNmSViuNxC9zhJBiBOtfd1wTKODC_peCQCt2E.aab) |
 | 🟧 1.1.2 (dev client) | 23 | [036effc5-0af0-47d5-8307-3272fd31ee45](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/036effc5-0af0-47d5-8307-3272fd31ee45) | Development build (dev client APK), Dec 12, 2026, from `77382fc` on `feature/google-maps-provider` (PAD-17). First build with react-native-maps and the Google Maps key (EAS env var `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`; checked in the APK manifest). Staging Supabase. No version bump. |
 | 🟧 1.1.3 | 24 | [ffb86ea5-8f12-475b-93c1-9dad28cdf622](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/ffb86ea5-8f12-475b-93c1-9dad28cdf622) | Production AAB, Dec 12, 2026, from `82d1401` on `cursor/where-to-park-android-50c5`. Same code as 1.1.2 (only `app.json` changed). Points at prod Supabase: the AAB has the prod ref and no staging ref, and no Google Maps code (that work was not in this cut; it lived on `feature/google-maps-provider`). Checked: versionName 1.1.3, versionCode 24, 99,013,064 bytes. Not submitted to Play by the bot; rj uploads it. Release notes: `/workspace/release/notes-1.1.3.txt`. [AAB](https://expo.dev/artifacts/eas/ZlaEpKMj3DP5t2KyxzUTHT0M2SJXokPDoHUPxd-SqRo.aab) |
+| 🟧 1.1.4 | 25 | [8df32f1c-4157-4cab-afd6-0e9ff2ee749f](https://expo.dev/accounts/the-bad-company/projects/where-to-park/builds/8df32f1c-4157-4cab-afd6-0e9ff2ee749f) | Production AAB, Dec 13, 2026 (finished 08:29 PHT), from `3c50a67` on `cursor/where-to-park-android-50c5` (develop at `97ab016` merged in). First production build with the onboarding (PAD-20), Free Spots −/+, the listing details/setup rework, listing hours and the Google Maps provider code (PAD-17; dormant on prod because prod `map_provider` = `maplibre`). Points at prod Supabase: the JS bundle has the prod ref and no staging ref. Signed with the upload key (SHA-1 B4:03:…:FF:68). EAS production env has `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`, so the manifest carries the Maps key. Checked: versionName 1.1.4, versionCode 25, 99,356,425 bytes. Prod migrations 0107–0111 applied first (see prod-cutover.md). Not submitted by `eas submit`. Release notes: `/workspace/release/notes-1.1.4.txt`. [AAB](https://expo.dev/artifacts/eas/_0sGjvrZzDUJyzszwGrtd3y4clbpRGyWU_pCvcjECZ8.aab) |
 
 ## Web deploy
 

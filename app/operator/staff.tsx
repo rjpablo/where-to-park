@@ -238,7 +238,7 @@ export default function StaffScreen() {
           {helpOpen ? (
             <View style={styles.helpBox} testID="staff-invite-help">
               <Text style={styles.meta}>
-                Make sure {sent.label} is the email they use to sign in to Where To Park, or wait a
+                Make sure {sent.label} is the email they use to sign in to Parkaboo, or wait a
                 few minutes. They'll find the invite in their notifications. You can send it again 3
                 minutes after the last one.
               </Text>

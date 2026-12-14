@@ -6,7 +6,8 @@
   "exclude": [
     "node_modules",
     "supabase/functions/**/*",
-    "**/*.test.ts"
+    "**/*.test.ts",
+    "web-redirect/**/*"
   ],
   "include": [
     "**/*.ts",

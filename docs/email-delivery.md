@@ -1,5 +1,7 @@
 # Auth email delivery
 
+> 🟧 **Parkaboo rename (Dec 15):** migration `20241029000112_parkaboo_email_from_name.sql` sets the sender name to Parkaboo (applied on staging; send-email redeployed on staging). Prod: apply 0112 and redeploy send-email. See [parkaboo-rename.md](./parkaboo-rename.md).
+
 How reset and verification mail is sent, and how to turn the same setup on for production (`pvxtdvyrqviuhhclbije`). Staging (`ckspplijrygjlencrduw`) already has this. Do production only when you say so.
 
 Secrets stay out of this file and out of chat. The hook secret and the mailbox password (or Resend API key) live in the Supabase project and in your password manager.
