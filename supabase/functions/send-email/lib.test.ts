@@ -17,7 +17,7 @@ import {
 const resend: EmailDelivery = {
   provider: 'resend',
   from_email: 'noreply@example.com',
-  from_name: 'Where To Park',
+  from_name: 'Parkaboo',
   secret: 're_test',
   smtp_host: null,
   smtp_port: null,
@@ -52,7 +52,7 @@ test('smtp needs a host, port, and username; resend does not', () => {
 });
 
 test('the from header uses the saved name and address', () => {
-  assert.equal(fromHeader('Where To Park', 'noreply@example.com'), 'Where To Park <noreply@example.com>');
+  assert.equal(fromHeader('Parkaboo', 'noreply@example.com'), 'Parkaboo <noreply@example.com>');
   assert.equal(fromHeader('Bad <name>', 'noreply@example.com'), 'Bad name <noreply@example.com>');
   assert.equal(fromHeader('  ', 'noreply@example.com'), 'noreply@example.com');
 });
@@ -121,7 +121,7 @@ test('the Resend body is the message and does not contain the API key', () => {
   const request = resendRequest(email);
   assert.equal(request.url, 'https://api.resend.com/emails');
   const body = JSON.parse(request.body);
-  assert.equal(body.from, 'Where To Park <noreply@example.com>');
+  assert.equal(body.from, 'Parkaboo <noreply@example.com>');
   assert.deepEqual(body.to, ['person@example.com']);
   assert.equal(body.subject, 'Reset your password');
   assert.equal(request.body.includes('re_test'), false);
@@ -147,7 +147,7 @@ function scriptedSmtp(chunks: string[]): SmtpStream & { written: string } {
 }
 
 const letter: OutboundEmail = {
-  from: 'Where To Park <noreply@example.com>',
+  from: 'Parkaboo <noreply@example.com>',
   to: 'person@example.com',
   subject: 'Reset your password',
   html: '<p>Hello</p>',

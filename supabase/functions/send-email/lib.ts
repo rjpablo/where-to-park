@@ -53,7 +53,7 @@ export function deliveryProblem(row: EmailDelivery | null): string | null {
   return 'unknown_provider';
 }
 
-/** "Where To Park <noreply@example.com>", or the address alone when there is no name. */
+/** "Parkaboo <noreply@example.com>", or the address alone when there is no name. */
 export function fromHeader(name: string | null, email: string): string {
   const n = (name || '').replace(/[<>"\r\n]/g, '').trim();
   return n ? `${n} <${email.trim()}>` : email.trim();
@@ -92,7 +92,7 @@ export function authEmail(
   supabaseUrl: string,
   data: AuthEmailData
 ): { subject: string; html: string; text: string } {
-  const subject = SUBJECTS[data.email_action_type] || 'Where To Park';
+  const subject = SUBJECTS[data.email_action_type] || 'Parkaboo';
   if (data.email_action_type === 'reauthentication') {
     const code = data.token || '';
     return {
@@ -110,7 +110,7 @@ export function authEmail(
         : data.email_action_type === 'signup'
           ? 'Open this link to confirm your email address.'
           : data.email_action_type === 'invite'
-            ? 'You have been invited to Where To Park. Open this link to accept.'
+            ? 'You have been invited to Parkaboo. Open this link to accept.'
             : data.email_action_type === 'email_change' ||
                 data.email_action_type === 'email_change_new'
               ? 'Open this link to confirm your new email address.'

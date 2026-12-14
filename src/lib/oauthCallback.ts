@@ -46,9 +46,9 @@ export function oauthErrorMessage(error: string | null, description: string | nu
   const d = `${error || ''} ${description || ''}`.toLowerCase();
   if (/access_denied|cancel/.test(d)) return 'Google sign-in was cancelled';
   if (/already.*linked|identity_already_exists|already exists/.test(d))
-    return 'That Google account is already linked to another Where To Park account';
+    return 'That Google account is already linked to another Parkaboo account';
   if (/database error|oauth_email|unexpected_failure|server_error/.test(d))
-    return "This Google account can't be used here: Google hasn't verified its email, or the email belongs to another Where To Park account";
+    return "This Google account can't be used here: Google hasn't verified its email, or the email belongs to another Parkaboo account";
   if (/code verifier|flow state|invalid_grant|expired/.test(d))
     return 'That Google sign-in expired or was started in another browser. Please try again';
   if (/manual linking|linking.*disabled/.test(d)) return 'Linking Google is not available yet';

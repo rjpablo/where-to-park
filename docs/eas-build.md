@@ -1,5 +1,7 @@
 # EAS preview builds (Android)
 
+> 🟧 **Parkaboo rename (Dec 15):** the app name is Parkaboo and the icons/splash are the Parkaboo logo (next build). The EAS project, slug and package id are unchanged. Web hosting uses a separate EAS project, `@the-bad-company/parkaboo`, only for `eas deploy`. See [parkaboo-rename.md](./parkaboo-rename.md).
+
 How the Where To Park Android preview APK is built with EAS Build, starting
 with 1.0.3. Earlier previews (1.0.0–1.0.2) were Gradle builds made on a cloud
 agent; EAS uses the same signing key, so new builds install over them.

@@ -110,3 +110,11 @@ test('the Apple file is published only with a real team id', () => {
     );
   }
 });
+// 🟧 Parkaboo rename: the new address comes first; the old one stays so 1.1.4 and older
+// installs (which only verify where-to-park.expo.app) keep opening links in the app.
+test('web hosts: parkaboo.expo.app first, where-to-park.expo.app still opens the app', () => {
+  assert.equal(WEB_HOST, 'parkaboo.expo.app');
+  assert.ok(WEB_HOSTS.includes('where-to-park.expo.app'));
+  assert.equal(httpsLinkOpensApp('https://where-to-park.expo.app/location/abc'), true);
+  assert.equal(httpsLinkOpensApp('https://parkaboo.expo.app/location/abc'), true);
+});

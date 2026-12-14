@@ -1,5 +1,7 @@
 # 🟧 Shared search links, App Links and search SEO
 
+> 🟧 **Parkaboo rename (Dec 15):** the website moves to https://parkaboo.expo.app. `web-host.json` lists `parkaboo.expo.app` first and keeps `where-to-park.expo.app`, so builds verify App Links for both. The old host 301-redirects but still serves `/.well-known/assetlinks.json` directly for 1.1.4 installs. `wheretopark://` is unchanged. See [parkaboo-rename.md](./parkaboo-rename.md).
+
 Added for rj t212u. Code: `src/lib/searchLink.ts` (build and parse, SEO text),
 `src/utils/shareLink.ts` (share sheet / clipboard), `src/screens/SearchScreen.tsx`
 (Share button, applying a link, `<Head>` tags), `public/index.html` (served defaults).

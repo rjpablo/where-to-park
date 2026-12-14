@@ -1,5 +1,7 @@
 # Google sign-in (rj t146u)
 
+> 🟧 **Parkaboo rename (Dec 15):** staging's allow-list now also has `https://parkaboo.expo.app/**` and `https://parkaboo--*.expo.app/**`. Prod needs `https://parkaboo.expo.app/**` and `site_url` `https://parkaboo.expo.app`; the Google web client needs `https://parkaboo.expo.app` as a JavaScript origin and the consent screen renamed. See [parkaboo-rename.md](./parkaboo-rename.md).
+
 ## Flow
 
 1. The app calls `supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } } })` (or `linkIdentity` for **Link Google**). The client uses `flowType: 'pkce'`, so the URL carries a S256 code challenge and the verifier stays in the app's storage.

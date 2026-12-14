@@ -29,7 +29,7 @@ const config = JSON.parse(readFileSync(join(root, 'web-host.json'), 'utf8'));
 const origin = `https://${config.hosts[0]}`;
 const today = new Date().toISOString().slice(0, 10);
 const cachePath = process.env.SEO_CACHE || '/tmp/where-to-park-seo-areas.json';
-const UA = { 'User-Agent': 'where-to-park-sitemap/1.0 (+https://where-to-park.expo.app)' };
+const UA = { 'User-Agent': 'parkaboo-sitemap/1.0 (+https://parkaboo.expo.app)' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const popularFile = JSON.parse(readFileSync(join(root, 'seo/popular-places.json'), 'utf8'));

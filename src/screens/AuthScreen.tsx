@@ -221,14 +221,16 @@ export function AuthScreen() {
 
   return (
     <View style={[styles.container, bottomInset]} testID="auth-ready">
-      {/* App logo (Art's icon, rj): the rounded app icon above the name. */}
+      {/* 🟧 Parkaboo wordmark (rj's chosen wordmark, Dec 15): replaces the icon + app name.
+          assets/wordmark-light.png is a drop-in file: replace it to change the logo. */}
       <Image
-        source={require('../../assets/logo.png')}
+        source={require('../../assets/wordmark-light.png')}
         style={styles.logo}
-        accessibilityLabel="Where To Park logo"
+        resizeMode="contain"
+        accessibilityRole="image"
+        accessibilityLabel="Parkaboo"
         testID="auth-logo"
       />
-      <Text style={styles.title}>Where To Park</Text>
       <Text style={styles.subtitle}>
         {params.complete
           ? 'Almost done: confirm your name'
@@ -441,9 +443,9 @@ export function AuthScreen() {
 
 const styles = StyleSheet.create({
   logo: {
-    width: 88,
-    height: 88,
-    borderRadius: 20,
+    // wordmark-light.png is 2048x595
+    width: 240,
+    height: 70,
     alignSelf: 'center',
     marginBottom: theme.spacing.md,
   },

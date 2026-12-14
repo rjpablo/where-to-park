@@ -72,7 +72,7 @@ export type OnboardingSlide = {
   visual: OnboardingVisual;
 };
 
-export const CHOICE_TITLE = 'Welcome to Where To Park';
+export const CHOICE_TITLE = 'Welcome to Parkaboo';
 export const CHOICE_BODY = 'What brings you here?';
 export const CHOICE_DRIVER_LABEL = "I'm looking for parking";
 export const CHOICE_OWNER_LABEL = 'I have a parking space';

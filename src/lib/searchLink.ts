@@ -186,7 +186,7 @@ export function buildSearchShareUrl(origin: string, search: ShareableSearch): st
   return `${origin.replace(/\/+$/, '')}/search?${queryString(shareSearchParams(search))}`;
 }
 
-const SITE_NAME = 'Where To Park';
+const SITE_NAME = 'Parkaboo';
 
 export function searchDocumentTitle(place?: string | null): string {
   const name = place?.trim();
@@ -197,7 +197,7 @@ export function searchDocumentTitle(place?: string | null): string {
 export function searchDocumentDescription(place?: string | null): string {
   const name = place?.trim();
   if (!name) {
-    return 'Find parking near you. Compare open spots, hourly and daily rates, free parking, and distance on a live map with Where To Park.';
+    return 'Find parking near you. Compare open spots, hourly and daily rates, free parking, and distance on a live map with Parkaboo.';
   }
   const full = `Find parking near ${name}. Compare open spots, hourly and daily rates, free parking, and distance on a live map.`;
   if (full.length <= 160) return full;
@@ -228,7 +228,7 @@ export const OG_IMAGE = {
   path: '/og-image.png',
   width: 1200,
   height: 630,
-  alt: 'Where To Park: Find parking near you. Get the app on Google Play (QR code to the app listing).',
+  alt: 'Parkaboo: Find parking near you. Get the app on Google Play (QR code to the app listing).',
 } as const;
 
 /** Title, description, canonical link and share image for the Find Parking page. */

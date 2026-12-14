@@ -11,8 +11,18 @@ const googleMapsApiKey = (
   ''
 ).trim();
 
+// Parkaboo rename: the website lives in its own EAS project (preview subdomain "parkaboo",
+// so https://parkaboo.expo.app). Builds, updates and push keep the original project.
+// /workspace/wtp-test/deploy-web.sh sets WEB_HOSTING_DEPLOY=1 so eas deploy targets it.
+const { webHostingProject } = require('./web-host.json');
+const webHostingOverride =
+  process.env.WEB_HOSTING_DEPLOY === '1' && webHostingProject
+    ? { slug: webHostingProject.slug, projectId: webHostingProject.projectId }
+    : null;
+
 module.exports = ({ config }) => ({
   ...config,
+  ...(webHostingOverride ? { slug: webHostingOverride.slug } : {}),
   ios: {
     ...config.ios,
     associatedDomains: iosAssociatedDomains(),
@@ -31,6 +41,9 @@ module.exports = ({ config }) => ({
   },
   extra: {
     ...config.extra,
+    ...(webHostingOverride
+      ? { eas: { ...(config.extra && config.extra.eas), projectId: webHostingOverride.projectId } }
+      : {}),
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
     mapStyleUrl: process.env.EXPO_PUBLIC_MAP_STYLE_URL,

@@ -1,5 +1,7 @@
 # Google Play store listing copy (PAD-14)
 
+> 🟧 **Parkaboo rename (Dec 15):** the app is now Parkaboo (tagline "Find parking fast"); copy below still says Where To Park where it was written before the rename. Website / privacy policy URLs can move to https://parkaboo.expo.app and https://parkaboo.expo.app/privacy. See [parkaboo-rename.md](./parkaboo-rename.md).
+
 Suggested copy for the Google Play listing of **Where To Park** (`com.thebadcompany.wheretopark`, developer The Bad Company), to improve Play search ranking. The name stays **Where To Park** (rj, 9 Dec 2026: not renaming to Parkaboo). Nothing here changes the app, the version, or builds.
 
 The copy only mentions features the app has today (see [implemented.md](./implemented.md) and [feature-status.md](./feature-status.md)). It leaves out things that are planned but not built: in-app payments or checkout, in-app turn-by-turn navigation, iOS, and a Filipino language.

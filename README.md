@@ -1,4 +1,4 @@
-# Where To Park - Baguio Parking Finder
+# Parkaboo (formerly Where To Park) - Find parking fast
 
 A modern parking finder app for Baguio City, Philippines. Built with Expo (React Native), Supabase (PostGIS), and MapLibre.
 

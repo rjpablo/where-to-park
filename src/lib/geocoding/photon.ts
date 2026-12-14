@@ -15,7 +15,7 @@ const PHOTON_URL = 'https://photon.komoot.io/api/';
 const REVERSE_URL = 'https://photon.komoot.io/reverse';
 /** Philippines bounding box (minLon, minLat, maxLon, maxLat). */
 const PH_BBOX = '116.9,4.5,126.7,21.2';
-const USER_AGENT = 'WhereToPark/1.0 (Android; parking finder, Philippines)';
+const USER_AGENT = 'Parkaboo/1.0 (Android; parking finder, Philippines)';
 const CACHE_LIMIT = 50;
 
 function photonHeaders(): Record<string, string> {
