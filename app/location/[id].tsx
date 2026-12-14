@@ -766,19 +766,6 @@ export default function LocationDetailScreen() {
                 {distanceLine}
               </Text>
             ) : null}
-            {owner ? (
-              <View style={styles.listedBy} testID="listing-owner">
-                <Avatar
-                  url={owner.avatar_url}
-                  size={24}
-                  name={owner.display_name}
-                  testID="listing-owner-avatar"
-                />
-                <Text style={styles.listedByText} numberOfLines={1}>
-                  Listed by {owner.display_name || 'the owner'}
-                </Text>
-              </View>
-            ) : null}
             <Text
               style={styles.viewers}
               accessibilityLabel={`${viewers} ${viewers === 1 ? 'person' : 'people'} viewing now`}
@@ -868,6 +855,19 @@ export default function LocationDetailScreen() {
 
           {tab === 'overview' ? (
             <View testID="tab-panel-overview">
+              {owner ? (
+                <View style={styles.listedBy} testID="listing-owner">
+                  <Avatar
+                    url={owner.avatar_url}
+                    size={24}
+                    name={owner.display_name}
+                    testID="listing-owner-avatar"
+                  />
+                  <Text style={styles.listedByText} numberOfLines={1}>
+                    Listed by {owner.display_name || 'the owner'}
+                  </Text>
+                </View>
+              ) : null}
               {location.address ? (
                 <View style={styles.section} testID="listing-address">
                   <Text style={styles.sectionTitle}>Address</Text>
@@ -1458,7 +1458,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-    marginBottom: theme.spacing.xs,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.lg,
   },
   listedByText: { ...theme.typography.body, color: theme.colors.text.secondary, flexShrink: 1 },
   address: {
