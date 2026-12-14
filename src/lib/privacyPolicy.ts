@@ -72,7 +72,7 @@ export const PRIVACY_POLICY: PolicyBlock[] = [
     type: 'li',
     segments: [
       { text: 'Application', bold: true },
-      { text: ' refers to Where To Park, the software program provided by the Company.' },
+      { text: ' refers to Parkaboo, the software program provided by the Company.' },
     ],
   },
   {
@@ -80,7 +80,7 @@ export const PRIVACY_POLICY: PolicyBlock[] = [
     segments: [
       { text: 'Company', bold: true },
       {
-        text: ' (referred to as either "the Company", "We", "Us" or "Our" in this Privacy Policy) refers to Where To Park.',
+        text: ' (referred to as either "the Company", "We", "Us" or "Our" in this Privacy Policy) refers to Parkaboo.',
       },
     ],
   },

@@ -1,4 +1,11 @@
 {
-  "hosts": ["where-to-park.expo.app"],
+  "hosts": [
+    "parkaboo.expo.app",
+    "where-to-park.expo.app"
+  ],
+  "webHostingProject": {
+    "slug": "parkaboo",
+    "projectId": "02167cd1-0218-477b-a63e-7713b1336efb"
+  },
   "googleSiteVerification": "KUqQ5q9N1mrY8-o_JSgbcD7InY0UwZpdNvLPZVwnmDM"
 }

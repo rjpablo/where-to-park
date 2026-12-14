@@ -1028,7 +1028,7 @@ export function SearchScreen() {
             <meta name="description" content={seo.description} />
             <link rel="canonical" href={seo.canonical} />
             <meta property="og:type" content="website" />
-            <meta property="og:site_name" content="Where To Park" />
+            <meta property="og:site_name" content="Parkaboo" />
             <meta property="og:title" content={seo.title} />
             <meta property="og:description" content={seo.description} />
             <meta property="og:url" content={seo.canonical} />

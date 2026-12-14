@@ -1,4 +1,4 @@
-# Where To Park — documentation
+# Parkaboo (formerly Where To Park) — documentation
 
 All documentation asked for during development lives in this folder
 (`docs/` in the repo). On a Windows checkout that is
@@ -21,6 +21,7 @@ All documentation asked for during development lives in this folder
 | [plan-closed-reports-and-last-checkin.md](./plan-closed-reports-and-last-checkin.md) | 🟧 Plan (PAD-15, not built): driver reports that a listing is actually closed (preset reasons on Report listing, limits, admin grouping, auto-flag options) and a "Last check-in" / "Last admittance" line on Listing details. Lists what exists today and the decisions for rj. |
 | [applying-migrations.md](./applying-migrations.md) | How to apply `supabase/migrations/` to staging (and later prod): Management API method used by the bot, CLI alternative, 0007 exclusion, verification and failure rules. |
 | [google-maps-provider.md](./google-maps-provider.md) | 🟧 Google Maps as a second map provider (PAD-17): the `map_provider` setting and the SQL to switch it, fallbacks to MapLibre, the API key (EAS env var, `.env.local`), key restrictions (package + SHA-1, web referrers), what works on each provider, and the new build native Google Maps needs. |
+| [parkaboo-rename.md](./parkaboo-rename.md) | 🟧 Rename to Parkaboo (Dec 15): every string and asset changed, what keeps the old name and why, the asset files to replace for a logo swap, the new web address (parkaboo.expo.app) and the old-address redirect, staging status, the production steps and their risks, and App Links / app-ads.txt / Supabase / Google OAuth / Play impacts. |
 | [prod-cutover.md](./prod-cutover.md) | 🟧 Production Supabase cutover (PAD-16): prod's starting state, the backup and how to restore it, the migration review, what was applied and deployed, and the remaining checklist. |
 
 ## Related (not in this folder)
@@ -35,7 +36,7 @@ All documentation asked for during development lives in this folder
 | | Staging | Production |
 |---|---|---|
 | Ref | `ckspplijrygjlencrduw` | `pvxtdvyrqviuhhclbije` |
-| Web | https://where-to-park.expo.app | — |
+| Web | 🟧 https://parkaboo--staging.expo.app (old https://where-to-park--staging.expo.app redirects) | https://where-to-park.expo.app (🟧 moves to https://parkaboo.expo.app; see parkaboo-rename.md) |
 | Token env var (name only) | `SUPABASE_STAGING_ACCESS_TOKEN` | `SUPABASE_ACCESS_TOKEN` |
 
 Testing and writes go to staging. Never apply migration

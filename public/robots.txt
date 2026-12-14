@@ -1,4 +1,4 @@
-# Where To Park. Public pages: Find Parking (/search), listings (/location/...), Privacy, Contact.
+# Parkaboo. Public pages: Find Parking (/search), listings (/location/...), Privacy, Contact.
 User-agent: *
 Allow: /
 Disallow: /operator
@@ -15,4 +15,4 @@ Disallow: /shortcuts
 Disallow: /auth
 Disallow: /oauth-callback
 
-Sitemap: https://where-to-park.expo.app/sitemap.xml
+Sitemap: https://parkaboo.expo.app/sitemap.xml

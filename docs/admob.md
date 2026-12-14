@@ -1,5 +1,7 @@
 # AdMob (banner ads)
 
+> 🟧 **Parkaboo rename (Dec 15):** app-ads.txt is served on both https://parkaboo.expo.app and the old https://where-to-park.expo.app (directly, not redirected, because the IAB spec only follows redirects within the same root domain). See [parkaboo-rename.md](./parkaboo-rename.md).
+
 Where To Park shows Google AdMob **banner ads** on Android. Interstitials are planned for
 later. Ads never show on the web app and never show to admins.
 

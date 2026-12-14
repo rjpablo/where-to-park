@@ -9,7 +9,7 @@ export type LatLng = { lat: number; lng: number };
 
 /** An area with one search URL in the sitemap. */
 export type SitemapArea = LatLng & {
-  /** Place label, shown in the page title: 'Parking near <label> | Where To Park'. */
+  /** Place label, shown in the page title: 'Parking near <label> | Parkaboo'. */
   label: string;
   /** YYYY-MM-DD */
   lastmod: string;

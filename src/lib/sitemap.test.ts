@@ -16,7 +16,7 @@ import {
 } from './sitemap.ts';
 import { parseSearchLink, parseSearchLinkFilters, searchCanonicalUrl } from './searchLink.ts';
 
-const ORIGIN = 'https://where-to-park.expo.app';
+const ORIGIN = 'https://parkaboo.expo.app';
 const TODAY = '2026-11-22';
 const canonical = (a: { lat: number; lng: number; place: string }) => searchCanonicalUrl(ORIGIN, a);
 
@@ -103,7 +103,7 @@ test('escapes XML, and & in URLs becomes &amp;', () => {
   assert.ok(xml.includes(`<loc>${ORIGIN}/</loc>`));
   assert.ok(
     xml.includes(
-      '<loc>https://where-to-park.expo.app/search?lat=14.58298&amp;lng=120.97927&amp;place=Rizal%20Park%20(Luneta)%2C%20Manila</loc>'
+      '<loc>https://parkaboo.expo.app/search?lat=14.58298&amp;lng=120.97927&amp;place=Rizal%20Park%20(Luneta)%2C%20Manila</loc>'
     )
   );
   assert.ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(xml));
@@ -165,7 +165,7 @@ test('the Search Console tag is built only from a real code and added once', () 
 
 test('robots.txt points to the sitemap and keeps private screens out', () => {
   const robots = readFileSync(new URL('../../public/robots.txt', import.meta.url), 'utf8');
-  assert.match(robots, /^Sitemap: https:\/\/where-to-park\.expo\.app\/sitemap\.xml$/m);
+  assert.match(robots, /^Sitemap: https:\/\/parkaboo\.expo\.app\/sitemap\.xml$/m);
   for (const path of [
     '/operator',
     '/admin',
@@ -185,12 +185,12 @@ test('robots.txt points to the sitemap and keeps private screens out', () => {
 test('the served HTML has the large share image tags', () => {
   const html = readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8');
   for (const tag of [
-    'property="og:image" content="https://where-to-park.expo.app/og-image.png"',
+    'property="og:image" content="https://parkaboo.expo.app/og-image.png"',
     'property="og:image:width" content="1200"',
     'property="og:image:height" content="630"',
     'property="og:image:type" content="image/png"',
     'name="twitter:card" content="summary_large_image"',
-    'name="twitter:image" content="https://where-to-park.expo.app/og-image.png"',
+    'name="twitter:image" content="https://parkaboo.expo.app/og-image.png"',
   ]) {
     assert.ok(html.includes(tag), tag);
   }

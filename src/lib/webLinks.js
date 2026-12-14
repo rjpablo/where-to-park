@@ -32,7 +32,7 @@ function assertWebHosts(list) {
   }
   for (const host of list) {
     if (typeof host !== 'string' || !host || host.includes('://') || host.includes('/')) {
-      throw new Error('web-host.json hosts are names only, such as where-to-park.expo.app');
+      throw new Error('web-host.json hosts are names only, such as parkaboo.expo.app');
     }
   }
   return list;
