@@ -27,6 +27,7 @@ test('nearby pins cluster and sum free slots; far zoom splits them', () => {
   assert.equal(cluster.count, 2);
   assert.equal(cluster.slots, 7);
   assert.equal(c.leaves(cluster.clusterId).length, 2);
+  assert.equal(c.children(cluster.clusterId).length, 2);
   assert.ok(c.expansionZoom(cluster.clusterId) > 0);
   const near = c.items(18);
   assert.equal(near.filter((i) => i.kind === 'pin').length, 3);

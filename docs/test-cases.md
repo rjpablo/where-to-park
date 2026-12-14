@@ -124,6 +124,9 @@ Unit: `src/lib/sitemap.test.ts`
 
 **SEARCH-25.** 🟧 Scan the QR code on `/og-image.png` with a phone camera, from the full image and from a Facebook preview. **Expect:** it opens the Where To Park Play listing (`com.thebadcompany.wheretopark`); testers see the app, others see 'not found' until the app is public. `npm run og:image` reports OK at 1200, 600, 500, 400 and 360 px wide.
 
+**SEARCH-28.** Tap a cluster of listings on the map. **Expect:** the cluster moves apart into the pins and smaller clusters inside it. Each piece keeps its number, or P when free spots are not tracked. A full listing stays on the grey pin.
+Unit: `src/components/map/clusterBreakup.test.ts`, `src/components/map/googleClusters.test.ts`
+
 ## Listing details
 
 **LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. The header shows the name, a Verified or Unverified badge, the hours when they are set, how many people are viewing, free spots, and when availability was last updated. The header does not list the areas or who listed it. Overview shows who listed it, then the address.
