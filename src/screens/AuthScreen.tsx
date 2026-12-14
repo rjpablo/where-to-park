@@ -240,11 +240,6 @@ export function AuthScreen() {
               ? 'Reset your password'
               : listSpaceSignInPrompt(next) || 'Sign in with your email or Google'}
       </Text>
-      {params.add ? (
-        <Text style={styles.subtitle} testID="auth-add-note">
-          Your other accounts stay signed in on this device.
-        </Text>
-      ) : null}
 
       {step === 'start' && (
         <View>

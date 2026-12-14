@@ -27,7 +27,15 @@ import {
   pinLabelText,
 } from './pins';
 import { pinDataUrl } from './pinCanvas';
-import { PinClusterer, fromGoogleZoom, toGoogleZoom, type ClusterItem } from './googleClusters';
+import {
+  PinClusterer,
+  fromGoogleZoom,
+  itemsDuringBreakup,
+  toGoogleZoom,
+  type ClusterFlight,
+  type ClusterItem,
+} from './googleClusters';
+import { CLUSTER_BREAKUP_MS, breakupLngLat, breakupProgress, breakupZoom } from './clusterBreakup';
 import { loadGoogleMaps } from './googleLoader.web';
 import { MapLibreMap } from './MapLibreMap';
 
@@ -70,6 +78,10 @@ const GoogleMapInner = forwardRef<MapHandle, InnerProps>(function GoogleMapInner
   const domItems = useRef<Map<string, DomItem>>(new Map());
   const [ready, setReady] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(Math.floor(toGoogleZoom(initialZoom)));
+  const flightRef = useRef<ClusterFlight | null>(null);
+  const flightZoom = useRef(0);
+  const flightRaf = useRef(0);
+  const [flightTick, setFlightTick] = useState(0);
   const clusterer = useRef(new PinClusterer({ radius: 80, maxZoom: 17 })).current;
   const insetsRef = useRef(overlayInsets);
   insetsRef.current = overlayInsets;
@@ -248,14 +260,58 @@ const GoogleMapInner = forwardRef<MapHandle, InnerProps>(function GoogleMapInner
   }, [region, initialZoom, moveTo]);
 
   const expandCluster = useCallback(
-    (clusterId: number) => {
-      const camera = cameraForPoints(clusterer.leaves(clusterId), size(), {
-        insets: insetsRef.current,
-        fallbackZoom: Math.max(clusterer.expansionZoom(clusterId), 16),
-      });
-      if (camera) moveTo(camera.center, camera.zoom);
+    (item: Extract<ClusterItem, { kind: 'cluster' }>) => {
+      const m = map.current;
+      if (!m) return;
+      const kids = clusterer.children(item.clusterId);
+      const points = kids.map((kid) =>
+        kid.kind === 'cluster'
+          ? ([kid.coordinate.longitude, kid.coordinate.latitude] as LngLat)
+          : ([kid.pin.coordinate.longitude, kid.pin.coordinate.latitude] as LngLat)
+      );
+      const expansion = Math.max(clusterer.expansionZoom(item.clusterId), 16);
+      const framed = cameraForPoints(
+        points.length ? points : clusterer.leaves(item.clusterId),
+        size(),
+        { insets: insetsRef.current, fallbackZoom: expansion }
+      );
+      if (!framed) return;
+      const zoom = breakupZoom(expansion, framed.zoom);
+      const center: LngLat =
+        framed.zoom >= expansion
+          ? framed.center
+          : [item.coordinate.longitude, item.coordinate.latitude];
+      flightRef.current =
+        kids.length > 1
+          ? {
+              parentKey: item.key,
+              parent: item.coordinate,
+              pieces: kids,
+              started: performance.now(),
+              duration: CLUSTER_BREAKUP_MS,
+            }
+          : null;
+      flightZoom.current = Math.floor(toGoogleZoom(zoom));
+      const start = m.getCenter();
+      const startZoom = m.getZoom() ?? toGoogleZoom(zoom);
+      const targetZoom = toGoogleZoom(zoom);
+      const started = performance.now();
+      ignoreUntil.current = Date.now() + CLUSTER_BREAKUP_MS + 500;
+      userIntent.current = false;
+      if (flightRaf.current) cancelAnimationFrame(flightRaf.current);
+      const step = (now: number) => {
+        const p = breakupProgress(now - started);
+        const at = breakupLngLat([start.lng(), start.lat()], center, p);
+        m.moveCamera({
+          center: { lng: at[0], lat: at[1] },
+          zoom: startZoom + (targetZoom - startZoom) * p,
+        });
+        setFlightTick(now);
+        if (p < 1) flightRaf.current = requestAnimationFrame(step);
+      };
+      flightRaf.current = requestAnimationFrame(step);
     },
-    [clusterer, moveTo]
+    [clusterer]
   );
 
   // Pins, clusters, and the puck as DOM elements.
@@ -266,7 +322,11 @@ const GoogleMapInner = forwardRef<MapHandle, InnerProps>(function GoogleMapInner
     const pane: HTMLElement | undefined = ov.getPanes?.()?.overlayMouseTarget;
     if (!pane) return;
     clusterer.load(pins, clusterPins);
-    const items: ClusterItem[] = clusterer.items(zoomLevel);
+    if (flightRef.current && zoomLevel >= flightZoom.current) flightRef.current = null;
+    const base: ClusterItem[] = clusterer.items(zoomLevel);
+    const items: ClusterItem[] = flightRef.current
+      ? itemsDuringBreakup(base, flightRef.current, Date.now())
+      : base;
     const next = new Map<string, DomItem>();
 
     const make = (key: string, build: () => HTMLElement, onClick?: () => void) => {
@@ -320,7 +380,7 @@ const GoogleMapInner = forwardRef<MapHandle, InnerProps>(function GoogleMapInner
             d.textContent = String(item.slots);
             return d;
           },
-          () => expandCluster(item.clusterId)
+          () => expandCluster(item)
         );
         next.set(item.key, {
           el,
@@ -364,7 +424,7 @@ const GoogleMapInner = forwardRef<MapHandle, InnerProps>(function GoogleMapInner
       container.current.setAttribute('data-cluster', clusterPins ? 'true' : 'false');
     }
     (window as any).__WTP_PIN_COUNT = pins.length;
-  }, [ready, pins, clusterPins, zoomLevel, userLocation, clusterer, expandCluster]);
+  }, [ready, pins, clusterPins, zoomLevel, userLocation, clusterer, expandCluster, flightTick]);
 
   useImperativeHandle(ref, () => ({
     focus: (target, options) => {

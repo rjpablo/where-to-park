@@ -45,6 +45,11 @@ import {
 } from '../../src/lib/listingForm';
 import { listingMenuRoute } from '../../src/lib/listingRoutes';
 import { LISTING_TYPES, listingTypeLabel, type ListingType } from '../../src/lib/listingType';
+import {
+  listingReleaseForSubmit,
+  listingReleaseNote,
+  listingSubmitTitle,
+} from '../../src/lib/listingRelease';
 import { listingEmailStatus } from '../../src/lib/listingEmailSession';
 
 export default function OnboardingScreen() {
@@ -73,6 +78,10 @@ export default function OnboardingScreen() {
   const [freeParking, setFreeParking] = React.useState(false);
   // PAD-9: unchecked by default.
   const [hasEvChargers, setHasEvChargers] = React.useState(false);
+  const [publishNow, setPublishNow] = React.useState(false);
+  const [verifyNow, setVerifyNow] = React.useState(false);
+  const isAdmin = !!user?.is_admin;
+  const release = listingReleaseForSubmit(isAdmin, publishNow, verifyNow);
   const [allowReservations, setAllowReservations] = React.useState(false);
   const [reservationNote, setReservationNote] = React.useState('');
   const [rateType, setRateType] = React.useState<RateType>('flat_then_hourly');
@@ -202,6 +211,8 @@ export default function OnboardingScreen() {
           p_monitored: trackCapacity,
           p_listing_type: listingType,
           p_rules: rules.trim() || null,
+          p_publish: release.publish,
+          p_verify: release.verify,
         });
         if (rpcError) throw rpcError;
         if (data?.error === 'email_not_verified' || data?.error === 'email_required') {
@@ -296,7 +307,12 @@ export default function OnboardingScreen() {
         const uploaded = await uploadPhotos(locationId);
         if (!uploaded) {
           // Listing exists; let the operator retry the photo or continue without it.
-          showToast(`Submitted ${locationName.trim()} for verification`, 'success');
+          showToast(
+            release.verify
+              ? `Saved ${locationName.trim()}`
+              : `Submitted ${locationName.trim()} for verification`,
+            'success'
+          );
           return;
         }
       }
@@ -771,12 +787,6 @@ export default function OnboardingScreen() {
                   {vehicleTypesLabel(vehicleTypes, VEHICLE_TYPE_LABELS, VEHICLE_TYPES.length)}
                 </Text>
               </View>
-              <View style={styles.reviewItem}>
-                <Text style={styles.reviewLabel}>Pin</Text>
-                <Text style={styles.reviewValue}>
-                  {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}
-                </Text>
-              </View>
               {reviewCapacityLabel(trackCapacity, capacity) ? (
                 <View style={styles.reviewItem}>
                   <Text style={styles.reviewLabel}>Capacity</Text>
@@ -843,10 +853,34 @@ export default function OnboardingScreen() {
                 </View>
               )}
 
+              {isAdmin ? (
+                <View testID="onboarding-release">
+                  <View style={styles.switchRow}>
+                    <Text style={[styles.switchLabel, { flex: 1 }]}>Mark as verified</Text>
+                    <Switch
+                      value={verifyNow}
+                      onValueChange={setVerifyNow}
+                      disabled={!!createdLocationId}
+                      accessibilityLabel="Mark as verified"
+                      testID="onboarding-verify"
+                    />
+                  </View>
+                  <View style={styles.switchRow}>
+                    <Text style={[styles.switchLabel, { flex: 1 }]}>Publish now</Text>
+                    <Switch
+                      value={publishNow}
+                      onValueChange={setPublishNow}
+                      disabled={!!createdLocationId}
+                      accessibilityLabel="Publish now"
+                      testID="onboarding-publish"
+                    />
+                  </View>
+                </View>
+              ) : null}
+
               <View style={styles.info}>
-                <Text style={styles.infoText}>
-                  Your listing stays hidden until an admin publishes it. You can change the details
-                  or add areas, rates, and fees while it is being reviewed.
+                <Text style={styles.infoText} testID="onboarding-release-note">
+                  {listingReleaseNote(release)}
                 </Text>
               </View>
             </View>
@@ -910,7 +944,7 @@ export default function OnboardingScreen() {
               />
             ) : (
               <Button
-                title="Submit for review"
+                title={listingSubmitTitle(release.publish)}
                 onPress={handleFinish}
                 loading={submitting}
                 disabled={submitting}

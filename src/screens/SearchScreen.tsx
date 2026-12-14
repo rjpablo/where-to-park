@@ -599,8 +599,7 @@ export function SearchScreen() {
         },
         availableCount: result.available_count || 0,
         availableSlots: availableSlots(result),
-        // The monitored free total; empty green pin when available with no number;
-        // grey '0' when Full (rj t140u).
+        // Free spots on the blue pin; P when they are not tracked; grey '0' when Full.
         pinLabel: listingPinLabel(result.available_count, result.open_status),
         isStale:
           result.stale_after_min && result.availability_updated_at

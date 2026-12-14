@@ -179,15 +179,15 @@ export function areaErrorMessage(
   }
 }
 
-/** Map-pin text (rj t140u): the free number; '0' on a Full listing's grey pin (also
- *  when no area is monitored); empty (a plain green pin) when available with no number. */
+/** Map-pin text: the free number on the blue pin; 'P' when free spots are not tracked;
+ *  '0' on a Full listing's grey pin. */
 export function listingPinLabel(
   count: number | null | undefined,
   open: boolean | null | undefined
 ): string {
   const a = listingAvailability(count, open);
   if (a.full) return '0';
-  return a.count != null && a.count > 0 ? String(a.count) : '';
+  return a.count != null && a.count > 0 ? String(a.count) : 'P';
 }
 
 /** Search results to show on the map and in the results sheet (rj t140u): Full listings

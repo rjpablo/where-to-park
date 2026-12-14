@@ -13,7 +13,7 @@ R = 14                 # inner bulb radius
 STROKE = 2.5           # white outline
 CY = 16                # bulb centre y
 COLORS = {
-    'pin-open': '#10b981',
+    'pin-open': '#2563eb',
     'pin-full': '#6b7280',
     'pin-stale': '#f59e0b',
     'pin-place': '#2563eb',

@@ -64,6 +64,9 @@ Unit: `src/lib/distance.test.ts`
 **SEARCH-07.** Pick a place in the search box. **Expect:** the keyboard closes, the results sheet minimizes, the map moves to that place, and a parking search runs for it. Search this area is not required. ◎ recenters on the device location at zoom 15 and offers Search this area without searching. Denying location permission shows a short message and does not search another city. A place search still moves the map and searches that place.
 Unit: `src/lib/placeSearch.test.ts`, `src/lib/userLocation.test.ts`, `src/lib/geocoding/photonParse.test.ts`, `src/lib/searchLink.test.ts`
 
+**SEARCH-28.** 🟧 Pick 4 different places from the location search suggestions, clear the field, and tap it while it is empty. **Expect:** exactly 3 recent places below the field, newest first (the first pick is gone), each with a clock icon. Tapping one works like picking that suggestion and moves it to the top. Typing hides them and the normal suggestions take over. They stay after a reload. The same list shows in the pin picker's address search (List your parking space, Edit listing). With no history, nothing shows.
+Unit: `src/lib/recentPlaceSearches.test.ts`
+
 **SEARCH-08.** As a guest, open the vehicle filter. **Expect:** it starts at All vehicles. Signed in, with a default saved vehicle, it starts at that vehicle type.
 Unit: `src/lib/searchFilters.test.ts`
 
@@ -76,8 +79,8 @@ Unit: `src/lib/searchFilters.test.ts`
 **SEARCH-10.** Change the sort. **Expect:** distance, price, rating, eta, and open spots. Open spots is labelled in lowercase and is last.
 Unit: `src/lib/searchFilters.test.ts`
 
-**SEARCH-11.** Read a result row. **Expect:** the pin and the row show how many spots are free. The row shows the name, distance, price, rating, and Navigate, and does not show the listing address. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
-Unit: `src/lib/listingEta.test.ts`, `src/lib/availability.test.ts`
+**SEARCH-11.** Read a result row and its pin. **Expect:** the pin is blue with white text, whether the listing is verified or not. It shows how many spots are free. A listing that does not track free spots shows P. A full listing keeps the grey pin and shows 0. The row shows the name, distance, price, rating, and Navigate, and does not show the listing address. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
+Unit: `src/lib/listingEta.test.ts`, `src/lib/availability.test.ts`, `src/lib/areas.test.ts`, `src/components/map/pins.test.ts`
 
 **SEARCH-27.** Search a place or turn on filters until nothing matches. **Expect:** the list says "No listings found. Update the filters or update the search area." Sort by and the note about distance and travel time are hidden. The filters and the distance slider stay. Loading, a failed search, and a missing location keep their own messages.
 Unit: `src/lib/searchFilters.test.ts`
@@ -124,9 +127,12 @@ Unit: `src/lib/sitemap.test.ts`
 
 **SEARCH-25.** 🟧 Scan the QR code on `/og-image.png` with a phone camera, from the full image and from a Facebook preview. **Expect:** it opens the Where To Park Play listing (`com.thebadcompany.wheretopark`); testers see the app, others see 'not found' until the app is public. `npm run og:image` reports OK at 1200, 600, 500, 400 and 360 px wide.
 
+**SEARCH-28.** Tap a cluster of listings on the map. **Expect:** the cluster moves apart into the pins and smaller clusters inside it. Each piece keeps its number, or P when free spots are not tracked. A full listing stays on the grey pin.
+Unit: `src/components/map/clusterBreakup.test.ts`, `src/components/map/googleClusters.test.ts`
+
 ## Listing details
 
-**LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. The header shows the name, a Verified or Unverified badge, the hours when they are set, who listed it, how many people are viewing, free spots, and when availability was last updated. Overview shows the address.
+**LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. The header shows the name, a Verified or Unverified badge, the hours when they are set, how many people are viewing, free spots, and when availability was last updated. The header does not list the areas or who listed it. Overview shows who listed it, then the address.
 Unit: `src/lib/detailTabs.test.ts`, `src/lib/viewerPresence.test.ts`
 
 **LISTING-02b.** 🟧 Open a listing with EV chargers, then one without. **Expect:** the first shows an outlined green ⚡ EV chargers badge next to the name; the second shows none.
@@ -269,7 +275,7 @@ Unit: `src/lib/availability.test.ts`
 **MANAGE-01.** Open My listings as an owner or staff member. **Expect:** each listing shows free spots or Full, and its verification state. **+ Add a listing** starts onboarding. A rejected listing can be resubmitted.
 Unit: `src/lib/areas.test.ts`
 
-**MANAGE-02.** Complete List Your Space with a name, a pin, rules, photos, areas, and the reservation-requests switch. Leave the address blank. **Expect:** the address field is on the pin step. The blank address is filled from the pinned place. The listing is submitted hidden, and it stays out of search until an admin publishes it.
+**MANAGE-02.** Complete List Your Space with a name, a pin, rules, photos, areas, and the reservation-requests switch. Leave the address blank. **Expect:** the address field is on the pin step. The blank address is filled from the pinned place. The review step does not show the pin or its coordinates. The listing is submitted hidden, and it stays out of search until an admin publishes it.
 Unit: `src/lib/geocoding/address.test.ts`, `src/lib/pinRestore.test.ts`
 
 **MANAGE-02b.** 🟧 Submit List Your Space for a paid listing, then for a free listing; then make the photo upload fail and tap **Continue without photo**, and make a later step fail and tap **Open listing**. **Expect:** each time the new listing's menu opens (its name, Edit, Areas, Rates, Staff, Availability, View location details), not Location details. Back from the menu does not reopen the form.
@@ -334,6 +340,9 @@ Unit: `src/lib/rates.test.ts`
 **MANAGE-21.** On List Your Space, choose Public, then check the review. **Expect:** Commercial, Residential, and Public are the choices. The review says Public.
 Unit: `src/lib/listingType.test.ts`
 
+**MANAGE-22.** Open the last step of List Your Space as an admin, then as someone who is not an admin. **Expect:** an admin sees Mark as verified, then Publish now, both off, with no note under either switch. The note still says the listing stays hidden until an admin publishes it, and the button reads Submit for review. Turning on Publish now changes the button to Publish now and says the listing will be published and stay unverified. Turning on Mark as verified says it will be verified and stay hidden until it is published. Turning on both says it will be verified and published. Someone who is not an admin does not see the switches, and the listing is submitted hidden and unverified.
+Unit: `src/lib/listingRelease.test.ts`
+
 ## Chat and notifications
 
 **CHAT-01.** Open Messages as a driver, then as staff. **Expect:** the driver sees their own conversations. Staff also see driver threads on their listings. A row shows the latest message and an unread mark. Opening a row opens that thread. A `driverId` on the chat route opens that driver's thread.
@@ -360,7 +369,7 @@ Unit: `src/lib/emailAuth.test.ts`
 **ACCOUNT-03.** Sign in with Google as a new account, then open a page that required sign-in. **Expect:** Continue with Google shows the Google logo on a white button with a gray border. A new account asks for a display name. After Google, the person returns to the `next` path when it is an in-app path. Anything else returns to Find Parking.
 Unit: `src/lib/oauthCallback.test.ts`, `src/lib/authReturn.test.ts`
 
-**ACCOUNT-04.** On Accounts, add an account, switch to it, sign out of one, and continue as a guest. **Expect:** saved accounts stay on this device. The list stores no secrets. A profile photo is kept until the account is removed.
+**ACCOUNT-04.** On Accounts, add an account, switch to it, sign out of one, and continue as a guest. **Expect:** saved accounts stay on this device. Add account opens Sign in with "Add an account: sign in with its email or Google" and no second line under the logo. The list stores no secrets. A profile photo is kept until the account is removed.
 Unit: `src/lib/accounts.test.ts`
 
 **ACCOUNT-05.** On Profile, change the display name and photo, and link Google. **Expect:** the name and photo save. The phone is shown when the account has one. The photo is the one used in chat and reviews.

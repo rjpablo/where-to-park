@@ -90,11 +90,11 @@ test('area error messages', () => {
   assert.equal(areaErrorMessage('weird'), 'weird');
 });
 
-test('map pin labels (rj t140u)', () => {
+test('map pin labels', () => {
   assert.equal(listingPinLabel(12, true), '12');
-  // available, no monitored count: empty green pin
-  assert.equal(listingPinLabel(null, true), '');
-  assert.equal(listingPinLabel(0, true), '');
+  // free spots are not tracked
+  assert.equal(listingPinLabel(null, true), 'P');
+  assert.equal(listingPinLabel(0, true), 'P');
   // full (monitored or unmonitored): grey pin with 0
   assert.equal(listingPinLabel(0, false), '0');
   assert.equal(listingPinLabel(null, false), '0');

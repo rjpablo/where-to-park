@@ -80,25 +80,36 @@ export class PinClusterer {
       return [...this.byId.values()].map((pin) => ({ kind: 'pin', key: pin.id, pin }));
     }
     const features = this.index.getClusters([-180, -85, 180, 85], Math.floor(googleZoom));
-    const out: ClusterItem[] = [];
-    for (const f of features) {
-      const [lng, lat] = f.geometry.coordinates;
-      const props = f.properties as any;
-      if (props.cluster) {
-        out.push({
-          kind: 'cluster',
-          key: `cluster-${props.cluster_id}`,
-          clusterId: props.cluster_id,
-          coordinate: { latitude: lat, longitude: lng },
-          count: props.point_count,
-          slots: props.slots ?? 0,
-        });
-      } else {
-        const pin = this.byId.get(props.id);
-        if (pin) out.push({ kind: 'pin', key: pin.id, pin });
-      }
+    return features.map((feature) => this.toItem(feature)).filter((item): item is ClusterItem => !!item);
+  }
+
+  private toItem(feature: GeoJSON.Feature<GeoJSON.Point>): ClusterItem | null {
+    const [lng, lat] = feature.geometry.coordinates;
+    const props = feature.properties as any;
+    if (props.cluster) {
+      return {
+        kind: 'cluster',
+        key: `cluster-${props.cluster_id}`,
+        clusterId: props.cluster_id,
+        coordinate: { latitude: lat, longitude: lng },
+        count: props.point_count,
+        slots: props.slots ?? 0,
+      };
     }
-    return out;
+    const pin = this.byId.get(props.id);
+    return pin ? { kind: 'pin', key: pin.id, pin } : null;
+  }
+
+  /** The pins and smaller clusters this cluster splits into. */
+  children(clusterId: number): ClusterItem[] {
+    try {
+      return this.index
+        .getChildren(clusterId)
+        .map((feature) => this.toItem(feature as GeoJSON.Feature<GeoJSON.Point>))
+        .filter((item): item is ClusterItem => !!item);
+    } catch {
+      return [];
+    }
   }
 
   /** Every listing coordinate inside a cluster, to frame them all. */
@@ -120,4 +131,49 @@ export class PinClusterer {
       return fromGoogleZoom(this.maxZoom + 1);
     }
   }
+}
+
+export type ClusterFlight = {
+  parentKey: string;
+  parent: Coordinate;
+  /** Children at the coordinates they fly to. */
+  pieces: ClusterItem[];
+  started: number;
+  duration: number;
+};
+
+/** Same ease-out as clusterBreakup.ts. Kept here so this module stays free of a runtime import. */
+function breakupProgress(elapsedMs: number, durationMs: number): number {
+  if (durationMs <= 0) return 1;
+  const t = Math.max(0, Math.min(1, elapsedMs / durationMs));
+  return 1 - (1 - t) ** 3;
+}
+
+function breakupLngLat(from: LngLat, to: LngLat, progress: number): LngLat {
+  return [from[0] + (to[0] - from[0]) * progress, from[1] + (to[1] - from[1]) * progress];
+}
+
+/** Hide the tapped cluster and move its children out from that point. */
+export function itemsDuringBreakup(
+  items: ClusterItem[],
+  flight: ClusterFlight,
+  now: number
+): ClusterItem[] {
+  const progress = breakupProgress(now - flight.started, flight.duration);
+  const hidden = new Set([flight.parentKey, ...flight.pieces.map((piece) => piece.key)]);
+  const flying = flight.pieces.map((piece) => {
+    const target =
+      piece.kind === 'cluster'
+        ? [piece.coordinate.longitude, piece.coordinate.latitude]
+        : [piece.pin.coordinate.longitude, piece.pin.coordinate.latitude];
+    const [lng, lat] = breakupLngLat(
+      [flight.parent.longitude, flight.parent.latitude],
+      target as LngLat,
+      progress
+    );
+    const coordinate = { latitude: lat, longitude: lng };
+    if (piece.kind === 'cluster') return { ...piece, coordinate };
+    return { ...piece, pin: { ...piece.pin, coordinate } };
+  });
+  return [...items.filter((item) => !hidden.has(item.key)), ...flying];
 }

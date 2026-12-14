@@ -5,6 +5,7 @@ import React, {
   useImperativeHandle,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 // MapLibre React Native v11 (New Architecture only; MapLibre GL JS-style API).
@@ -29,6 +30,14 @@ import {
   NO_INSETS,
   type LngLat,
 } from './camera';
+import {
+  CLUSTER_BREAKUP_MS,
+  breakupFrame,
+  breakupPieces,
+  breakupProgress,
+  breakupZoom,
+  leafIds,
+} from './clusterBreakup';
 import {
   CLUSTER_LABEL_EXPRESSION,
   CLUSTER_PROPERTIES,
@@ -84,6 +93,10 @@ export const MapLibreMap = forwardRef<MapHandle, MapProps>(function MapLibreMap(
   const mapViewRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const sourceRef = useRef<GeoJSONSourceRef>(null);
+  const breakupRaf = useRef(0);
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [breakup, setBreakup] = useState<GeoJSON.FeatureCollection | null>(null);
+  const hidden = useMemo(() => new Set(hiddenIds), [hiddenIds]);
   const sizeRef = useRef({ width: 0, height: 0 });
   const insetsRef = useRef(overlayInsets);
   insetsRef.current = overlayInsets;
@@ -187,29 +200,54 @@ export const MapLibreMap = forwardRef<MapHandle, MapProps>(function MapLibreMap(
       // v11 cluster methods take the cluster_id, not the feature.
       const clusterId = Number(feature.properties?.cluster_id);
       if (!Number.isFinite(clusterId)) return;
-      const [leaves, expansionZoom] = await Promise.all([
+      const raw = (feature.geometry as GeoJSON.Point | undefined)?.coordinates;
+      if (!raw) return;
+      const parent: LngLat = [Number(raw[0]), Number(raw[1])];
+      const [children, leaves, expansionZoom] = await Promise.all([
+        source.getClusterChildren(clusterId),
         source.getClusterLeaves(clusterId, count, 0),
         source.getClusterExpansionZoom(clusterId).catch(() => DEFAULT_MAP_ZOOM + 2),
       ]);
-      const points = (leaves || [])
-        .map((f: any) => f?.geometry?.coordinates as LngLat | undefined)
-        .filter((c): c is LngLat => Array.isArray(c));
-      const camera = cameraForPoints(points, sizeRef.current, {
+      const pieces = breakupPieces(children);
+      const points = pieces.map((piece) => piece.to);
+      const expansion = Math.max(expansionZoom, 16);
+      const framed = cameraForPoints(points.length ? points : [parent], sizeRef.current, {
         insets: insetsRef.current,
-        fallbackZoom: Math.max(expansionZoom, 16),
+        fallbackZoom: expansion,
       });
-      if (!camera) return;
-      commandCamera(camera.center, camera.zoom, (center, zoom) => {
-        cameraRef.current?.easeTo({ center, zoom, duration: 600 });
+      if (!framed) return;
+      const zoom = breakupZoom(expansion, framed.zoom);
+      const center = framed.zoom >= expansion ? framed.center : parent;
+      cancelAnimationFrame(breakupRaf.current);
+      setHiddenIds(leafIds(leaves));
+      const started = Date.now();
+      const step = () => {
+        const progress = breakupProgress(Date.now() - started);
+        setBreakup({
+          type: 'FeatureCollection',
+          features: breakupFrame(parent, pieces, progress),
+        });
+        if (progress < 1) {
+          breakupRaf.current = requestAnimationFrame(step);
+          return;
+        }
+        setHiddenIds([]);
+        setBreakup(null);
+      };
+      breakupRaf.current = requestAnimationFrame(step);
+      commandCamera(center, zoom, (nextCenter, nextZoom) => {
+        cameraRef.current?.easeTo({ center: nextCenter, zoom: nextZoom, duration: CLUSTER_BREAKUP_MS });
       });
     } catch (err) {
       console.warn('Cluster expansion failed', err);
     }
   };
 
+  useEffect(() => () => cancelAnimationFrame(breakupRaf.current), []);
+
   const pinFeatures = useMemo(
     () =>
-      pins.map((pin) => ({
+      pins.filter((pin) => !hidden.has(pin.id)).map((pin) => ({
         type: 'Feature' as const,
         id: pin.id,
         geometry: {
@@ -227,7 +265,7 @@ export const MapLibreMap = forwardRef<MapHandle, MapProps>(function MapLibreMap(
           title: pin.title,
         },
       })),
-    [pins]
+    [pins, hidden]
   );
 
   const pinGeoJSON = useMemo(
@@ -412,6 +450,46 @@ export const MapLibreMap = forwardRef<MapHandle, MapProps>(function MapLibreMap(
             />
           </GeoJSONSource>
         )}
+        {breakup ? (
+          <GeoJSONSource id="cluster-breakup" data={breakup}>
+            <Layer
+              type="circle"
+              id="breakup-circle"
+              filter={['==', ['get', 'piece'], 'cluster']}
+              paint={{ 'circle-color': '#2563eb', 'circle-radius': 20, 'circle-opacity': 0.9 }}
+            />
+            <Layer
+              type="symbol"
+              id="breakup-count"
+              filter={['==', ['get', 'piece'], 'cluster']}
+              layout={{
+                'text-field': CLUSTER_LABEL_EXPRESSION as any,
+                'text-size': 12,
+                'text-font': MAP_LABEL_FONT,
+                'text-allow-overlap': true,
+              }}
+              paint={{ 'text-color': '#ffffff' }}
+            />
+            <Layer
+              type="symbol"
+              id="breakup-pin"
+              filter={['==', ['get', 'piece'], 'pin']}
+              layout={{
+                'icon-image': PIN_IMAGE_EXPRESSION as any,
+                'icon-anchor': 'bottom',
+                'icon-allow-overlap': true,
+                'icon-ignore-placement': true,
+                'text-field': ['get', 'pinLabel'],
+                'text-size': PIN_LABEL_SIZE,
+                'text-font': MAP_LABEL_FONT,
+                'text-offset': PIN_LABEL_OFFSET,
+                'text-allow-overlap': true,
+                'text-ignore-placement': true,
+              }}
+              paint={{ 'text-color': '#ffffff' }}
+            />
+          </GeoJSONSource>
+        ) : null}
       </MLMap>
     </View>
   );

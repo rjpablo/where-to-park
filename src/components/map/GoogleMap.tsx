@@ -19,7 +19,15 @@ import {
   NO_INSETS,
 } from './camera';
 import { PIN_HEIGHT, PIN_LABEL_SIZE, PIN_WIDTH, pinImageName, pinLabelText } from './pins';
-import { PinClusterer, fromGoogleZoom, toGoogleZoom, type ClusterItem } from './googleClusters';
+import {
+  PinClusterer,
+  fromGoogleZoom,
+  itemsDuringBreakup,
+  toGoogleZoom,
+  type ClusterFlight,
+  type ClusterItem,
+} from './googleClusters';
+import { CLUSTER_BREAKUP_MS, breakupZoom } from './clusterBreakup';
 
 /**
  * PAD-17: Google Maps on Android (react-native-maps, PROVIDER_GOOGLE). Same props and
@@ -78,12 +86,34 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
     clusterer.load(pins, clusterPins);
     return clusterer.items(googleZoom);
   }, [clusterer, pins, clusterPins, googleZoom]);
+  const [flight, setFlight] = useState<ClusterFlight | null>(null);
+  const [flightNow, setFlightNow] = useState(0);
+  const shown = useMemo(
+    () => (flight ? itemsDuringBreakup(items, flight, flightNow || flight.started) : items),
+    [items, flight, flightNow]
+  );
+
+  useEffect(() => {
+    if (!flight) return;
+    let raf = 0;
+    const loop = () => {
+      const now = Date.now();
+      setFlightNow(now);
+      if (now - flight.started < CLUSTER_BREAKUP_MS) raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    const done = setTimeout(() => setFlight(null), CLUSTER_BREAKUP_MS + 700);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(done);
+    };
+  }, [flight]);
 
   useEffect(() => {
     setTracks(true);
     const t = setTimeout(() => setTracks(false), 1500);
     return () => clearTimeout(t);
-  }, [items, userLocation]);
+  }, [items, userLocation, flight]);
 
   const move = useCallback((center: [number, number], zoom: number, duration: number) => {
     cameraState.current = { center: { latitude: center[1], longitude: center[0] }, zoom };
@@ -191,13 +221,32 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
     [onViewportChange]
   );
 
-  const expandCluster = (clusterId: number) => {
-    const points = clusterer.leaves(clusterId);
-    const camera = cameraForPoints(points, sizeRef.current, {
+  const expandCluster = (item: Extract<ClusterItem, { kind: 'cluster' }>) => {
+    const kids = clusterer.children(item.clusterId);
+    const points = kids.map((kid) =>
+      kid.kind === 'cluster'
+        ? ([kid.coordinate.longitude, kid.coordinate.latitude] as [number, number])
+        : ([kid.pin.coordinate.longitude, kid.pin.coordinate.latitude] as [number, number])
+    );
+    const expansion = Math.max(clusterer.expansionZoom(item.clusterId), 16);
+    const framed = cameraForPoints(points.length ? points : clusterer.leaves(item.clusterId), sizeRef.current, {
       insets: insetsRef.current,
-      fallbackZoom: Math.max(clusterer.expansionZoom(clusterId), 16),
+      fallbackZoom: expansion,
     });
-    if (camera) move(camera.center, camera.zoom, 600);
+    if (!framed) return;
+    const zoom = breakupZoom(expansion, framed.zoom);
+    const center = framed.zoom >= expansion ? framed.center : [item.coordinate.longitude, item.coordinate.latitude];
+    if (kids.length > 1) {
+      setFlight({
+        parentKey: item.key,
+        parent: item.coordinate,
+        pieces: kids,
+        started: Date.now(),
+        duration: CLUSTER_BREAKUP_MS,
+      });
+      setFlightNow(Date.now());
+    }
+    move(center as [number, number], zoom, CLUSTER_BREAKUP_MS);
   };
 
   return (
@@ -240,18 +289,18 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
             zIndex={1}
           />
         ) : null}
-        {items.map((item) =>
+        {shown.map((item) =>
           item.kind === 'cluster' ? (
             <Marker
               key={item.key}
               coordinate={item.coordinate}
               anchor={{ x: 0.5, y: 0.5 }}
               image={CLUSTER_IMAGE}
-              tracksViewChanges={tracks}
+              tracksViewChanges={tracks || !!flight}
               zIndex={2}
               onPress={(e) => {
                 e.stopPropagation?.();
-                expandCluster(item.clusterId);
+                expandCluster(item);
               }}
             >
               <View collapsable={false} style={styles.clusterLabel}>
@@ -266,7 +315,7 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
               coordinate={item.pin.coordinate}
               anchor={{ x: 0.5, y: 1 }}
               image={PIN_IMAGES[pinImageName(item.pin) as keyof typeof PIN_IMAGES]}
-              tracksViewChanges={tracks}
+              tracksViewChanges={tracks || !!flight}
               zIndex={3}
               onPress={(e) => {
                 e.stopPropagation?.();
