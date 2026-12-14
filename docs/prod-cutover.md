@@ -221,3 +221,13 @@ Versions and builds: see the release below.
 ## Parkaboo rename on prod (Dec 15, 2026) 🟧
 
 Web moved to https://parkaboo.expo.app; https://where-to-park.expo.app 301-redirects there (assetlinks.json and app-ads.txt served directly). Prod Auth: Site URL now https://parkaboo.expo.app (was https://where-to-park.expo.app); allow-list gained https://parkaboo.expo.app/**. Migration 0112 applied on prod (email sender name "Parkaboo"); send-email redeployed. Backup before: /workspace/prod-backups/20261215-032223/. Rollback ids and verification: [parkaboo-rename.md](./parkaboo-rename.md).
+
+## Release 1.1.5 (26), 15 Dec 2026 (rj t318u) 🟧
+- Pulled `origin/develop` (`bcd75b7`, fast-forward) into `cursor/where-to-park-android-50c5`. It brought in the search fixes `0ae5153`.
+- **Duplicate migration number fixed:** develop had rj's `20241029000112_admin_listing_release.sql`, the same number as `20241029000112_parkaboo_email_from_name.sql`, which is already on prod as 0112. rj's file was renamed to `20241029000113_admin_listing_release.sql`. Staging already records it under its CLI timestamp version `20261213092506`, so it was not re-applied there. No other duplicate numbers.
+- **Backup first:** `/workspace/prod-backups/20261215-062242/` (box only; made with `/workspace/prod-backup.py`).
+- **Review of 0113:** replaces `create_location` (drops the old 13-argument signature and creates a 15-argument one with `p_publish` and `p_verify`, both default false). The new flags only count when the caller is an admin. Older app versions that call the 13-argument form still work through the defaults. No table, column or data changes. EXECUTE stays with authenticated and service_role, not anon.
+- **Applied** with `/workspace/apply-mig-prod.sh`. Prod history: 113 rows, latest `20241029000113 admin_listing_release`; 0007 is recorded but was never run. Checked after: only the 15-argument `create_location` exists, SECURITY DEFINER, anon cannot execute it, authenticated can; `map_provider` = `"maplibre"` and `get_map_provider()` returns `maplibre`.
+- Edge functions: `send-email` was redeployed on prod on Dec 15 at 03:25 PHT with the Parkaboo texts, after its last change (`afd7cd1`). Nothing else changed. Nothing redeployed for this release.
+- Version bump: `app.json` 1.1.4 (25) -> 1.1.5 (26).
+
