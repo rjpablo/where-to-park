@@ -64,6 +64,9 @@ Unit: `src/lib/distance.test.ts`
 **SEARCH-07.** Pick a place in the search box. **Expect:** the keyboard closes, the results sheet minimizes, the map moves to that place, and a parking search runs for it. Search this area is not required. ◎ recenters on the device location at zoom 15 and offers Search this area without searching. Denying location permission shows a short message and does not search another city. A place search still moves the map and searches that place.
 Unit: `src/lib/placeSearch.test.ts`, `src/lib/userLocation.test.ts`, `src/lib/geocoding/photonParse.test.ts`, `src/lib/searchLink.test.ts`
 
+**SEARCH-28.** 🟧 Pick 4 different places from the location search suggestions, clear the field, and tap it while it is empty. **Expect:** exactly 3 recent places below the field, newest first (the first pick is gone), each with a clock icon. Tapping one works like picking that suggestion and moves it to the top. Typing hides them and the normal suggestions take over. They stay after a reload. The same list shows in the pin picker's address search (List your parking space, Edit listing). With no history, nothing shows.
+Unit: `src/lib/recentPlaceSearches.test.ts`
+
 **SEARCH-08.** As a guest, open the vehicle filter. **Expect:** it starts at All vehicles. Signed in, with a default saved vehicle, it starts at that vehicle type.
 Unit: `src/lib/searchFilters.test.ts`
 
