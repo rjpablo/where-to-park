@@ -8,7 +8,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { getGeocoder, type PlaceSuggestion } from '../lib/geocoding';
+import {
+  loadRecentPlaceSearches,
+  saveRecentPlaceSearch,
+} from '../lib/recentPlaceSearches';
 import type { Coordinate } from './map/types';
 import { theme } from '../lib/theme';
 
@@ -50,6 +55,21 @@ export function PlaceSearchBox({
   // While true the field cannot take focus, which is what actually hides the
   // Android keyboard after a suggestion tap (blur alone leaves it focused).
   const [lockInput, setLockInput] = useState(false);
+  // Recent picks on this device, shown while the empty field has focus.
+  const [focused, setFocused] = useState(false);
+  const [recent, setRecent] = useState<PlaceSuggestion[]>([]);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void loadRecentPlaceSearches().then((list) => {
+      if (alive) setRecent(list);
+    });
+    return () => {
+      alive = false;
+      if (blurTimer.current) clearTimeout(blurTimer.current);
+    };
+  }, []);
   const releaseFocus = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -120,6 +140,9 @@ export function PlaceSearchBox({
   }, [label]);
 
   const pick = (place: PlaceSuggestion) => {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    setFocused(false);
+    void saveRecentPlaceSearch(place).then(setRecent);
     setLockInput(true);
     skipNext.current = true;
     setQuery(place.name);
@@ -146,9 +169,10 @@ export function PlaceSearchBox({
 
   const showList = open && query.trim().length >= geocoder.minQueryLength;
   const listVisible = showList && (suggestions.length > 0 || !!error || !loading);
+  const recentVisible = focused && !showList && query.trim() === '' && recent.length > 0;
   useEffect(() => {
-    onSuggestionsVisibleChange?.(listVisible);
-  }, [listVisible, onSuggestionsVisibleChange]);
+    onSuggestionsVisibleChange?.(listVisible || recentVisible);
+  }, [listVisible, recentVisible, onSuggestionsVisibleChange]);
 
   return (
     <View style={styles.wrap} testID="place-search">
@@ -164,7 +188,17 @@ export function PlaceSearchBox({
             setQuery(text);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            if (blurTimer.current) clearTimeout(blurTimer.current);
+            setOpen(true);
+            setFocused(true);
+            void loadRecentPlaceSearches().then(setRecent);
+          }}
+          onBlur={() => {
+            // A short delay lets a tap on a recent row land before the list goes.
+            if (blurTimer.current) clearTimeout(blurTimer.current);
+            blurTimer.current = setTimeout(() => setFocused(false), 150);
+          }}
           placeholder="Search a place or address"
           placeholderTextColor={theme.colors.text.tertiary}
           returnKeyType="search"
@@ -184,6 +218,38 @@ export function PlaceSearchBox({
           </TouchableOpacity>
         ) : null}
       </View>
+
+      {recentVisible ? (
+        <View style={styles.list} testID="place-recent">
+          {recent.map((s, i) => (
+            <TouchableOpacity
+              key={s.id}
+              style={[styles.item, styles.recentItem, i > 0 && styles.itemBorder]}
+              onPress={() => pick(s)}
+              accessibilityRole="button"
+              accessibilityLabel={'Recent search: ' + s.name}
+              testID={'place-recent-' + i}
+            >
+              <Ionicons
+                name="time-outline"
+                size={20}
+                color={theme.colors.text.secondary}
+                style={styles.recentIcon}
+              />
+              <View style={styles.recentText}>
+                <Text style={styles.itemName} numberOfLines={1}>
+                  {s.name}
+                </Text>
+                {s.detail ? (
+                  <Text style={styles.itemDetail} numberOfLines={1}>
+                    {s.detail}
+                  </Text>
+                ) : null}
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
 
       {listVisible ? (
         <View style={styles.list} testID="place-suggestions">
@@ -243,6 +309,9 @@ const styles = StyleSheet.create({
     ...theme.shadows.md,
   },
   item: { paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
+  recentItem: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  recentIcon: { width: 22, textAlign: 'center' },
+  recentText: { flex: 1 },
   itemBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border },
   itemName: { ...theme.typography.body, fontWeight: '600' },
   itemDetail: { ...theme.typography.caption, color: theme.colors.text.secondary },
