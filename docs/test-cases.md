@@ -286,8 +286,8 @@ Unit: `src/lib/searchFilters.test.ts`, `src/lib/searchLink.test.ts`
 
 **MANAGE-02d.** 🟧 On Edit listing, toggle **EV Charging** and save, then reopen Edit. **Expect:** the switch shows the saved value; Listing details and the EV search filter follow it. A staff member (not owner/manager) cannot change it.
 
-**MANAGE-03.** On the capacity step, leave both switches off, then turn Track capacity on, enter a number, and turn it off. Try 0 while it is on. Turn Free parking on, then turn it off. **Expect:** Track capacity starts off and the capacity field is hidden. Its note reads "Control the number of spots are free" whether the switch is on or off. The review does not show the spot count. Turning tracking on shows the field and the count on the review. 0 is refused. A whole number of at least 1 is kept when tracking is turned off again. Free parking hides the rate fields, and a rate is not required. Step 4 has no Cash only note. Turning free parking off turns tracking off again. Place search and ◎ work on the pin map. Dragging the map pans the map rather than the form. There is no restore-pin button, because a new listing has no saved pin.
-Unit: `src/lib/listingCapacity.test.ts`, `src/lib/pinRestore.test.ts`
+**MANAGE-03.** On the Areas step, leave Track capacity off, then turn it on, enter a number, and turn it off. Try 0 while it is on. On the Rates step, turn Free parking on, then turn it off. **Expect:** the Areas step starts with Main and a note about separate vehicle areas and valet. Track capacity starts off and the capacity field is hidden. Its note reads "Control the number of spots are free" whether the switch is on or off. The review does not show the spot count. Turning tracking on shows the field and the count on the review. 0 is refused, and Next stays on Areas. A whole number of at least 1 is kept when tracking is turned off again. Deleting the last area is refused. The Rates step has no Track capacity and no Total capacity. Free parking hides the rate fields, and a rate is not required. The Rules step has no Cash only note. Place search and ◎ work on the pin map. Dragging the map pans the map rather than the form. There is no restore-pin button, because a new listing has no saved pin.
+Unit: `src/lib/listingAreas.test.ts`, `src/lib/listingCapacity.test.ts`, `src/lib/pinRestore.test.ts`
 
 **MANAGE-04.** Open a listing hub as an owner or manager, then as staff. **Expect:** each button has an icon. Owners and managers see Availability, then View listing, then Areas, Rates, Fee presets, and Staff, then Messages, then Edit details. Staff see Availability, View listing, and Messages. Fee presets are hidden when the listing is free, and Rates stays. Delete listing stays last for an owner or manager.
 
@@ -306,7 +306,7 @@ Unit: `src/lib/areas.test.ts`
 **MANAGE-09.** On Rates, open Edit rate, and use a rate row. **Expect:** Free parking is not on this screen. 🟧 Neither Rates nor New/Edit rate has Track capacity (it is on Areas). The preview uses the same price function as a real stay, including a flat-rate split and an overnight line when the sample hours fall in the window. A row can be edited, activated, deactivated, archived or restored (🟧 no Set as default).
 Unit: `src/lib/listingCapacity.test.ts`, `src/lib/quotePreview.test.ts`, `src/lib/rates.test.ts`
 
-**MANAGE-10.** Create a rate and edit one. **Expect:** the form has type, amounts, an optional vehicle, days of the week, and effective dates. Dates are Manila days, and the end date covers that whole day. Saving returns to the list. The default rate's edit does not send a vehicle, an area, or an inactive flag.
+**MANAGE-10.** Create a rate and edit one. **Expect:** the form has type, amounts, days of the week, and effective dates, and no Vehicle field. Dates are Manila days, and the end date covers that whole day. Saving returns to the list. The default rate's edit does not send a vehicle, an area, or an inactive flag.
 Unit: `src/lib/rateForm.test.ts`
 
 **MANAGE-11.** Add a fee preset, then edit one. **Expect:** the list has no form. **+ New preset** opens a sheet with the name and amount. Edit opens that same sheet. It is a named extra charge that staff can later apply on Add fee.
@@ -326,10 +326,10 @@ Unit: `src/lib/listingForm.test.ts`, `src/lib/rates.test.ts`
 **MANAGE-16.** On List Your Space and on Edit listing, press the header back button or the system back button, then press it again from a later step. **Expect:** a dialog asks "Leave this form?" and says what was entered will not be saved. Stay keeps the form. Leave closes it. The step Back button moves to the previous step without asking. After a successful submit, the form closes without asking.
 Unit: `src/lib/listingLeave.test.ts`
 
-**MANAGE-17.** On List Your Space step 4 and on Edit listing, enter Rules and save. **Expect:** the field is labeled Rules. The review shows that text, or None when it is blank. Reopening Edit shows the same text.
+**MANAGE-17.** On List Your Space's Rules step and on Edit listing, enter Rules and save. **Expect:** the field is labeled Rules. The review shows that text, or None when it is blank. Reopening Edit shows the same text.
 
-**MANAGE-18.** On List Your Space and on Edit listing, try to continue with no vehicle type, then pick Car and Motorcycle, then pick every type. **Expect:** none selected is refused. The default area allows only the picked types. Every type selected allows all vehicles. Other areas are unchanged. The review says Car, Motorcycle, or All vehicles. Edit starts with every type on when the area has no restriction.
-Unit: `src/lib/areas.test.ts`
+**MANAGE-18.** On List Your Space's Areas step and on Edit listing, try to continue with no vehicle type, then pick Car and Motorcycle, then pick every type. **Expect:** none selected is refused. That area allows only the picked types. Every type selected allows all vehicles. Other areas are unchanged. The review says Car, Motorcycle, or All vehicles. Edit starts with every type on when the area has no restriction. Step 1 of List Your Space has no Allowed vehicles field.
+Unit: `src/lib/listingAreas.test.ts`, `src/lib/areas.test.ts`
 
 **MANAGE-19.** On List Your Space and on Edit listing, leave Open all day off and try to continue without times, then pick an opening and closing time with the system time picker. Turn Open all day on and save. **Expect:** the time fields are shown first, with no Business hours heading and no note under Open all day. Missing times are outlined. The review and Listing details show the times in 12-hour form, such as 8:00 AM, or Open all day. Reopening Edit shows the saved choice.
 Unit: `src/lib/listingHours.test.ts`
@@ -341,6 +341,7 @@ Unit: `src/lib/rates.test.ts`
 Unit: `src/lib/listingType.test.ts`
 
 **MANAGE-22.** Open the last step of List Your Space as an admin, then as someone who is not an admin. **Expect:** an admin sees Mark as verified, then Publish now, both off, with no note under either switch. The note still says the listing stays hidden until an admin publishes it, and the button reads Submit for review. Turning on Publish now changes the button to Publish now and says the listing will be published and stay unverified. Turning on Mark as verified says it will be verified and stay hidden until it is published. Turning on both says it will be verified and published. Someone who is not an admin does not see the switches, and the listing is submitted hidden and unverified.
+
 Unit: `src/lib/listingRelease.test.ts`
 
 ## Chat and notifications
