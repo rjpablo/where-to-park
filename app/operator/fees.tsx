@@ -35,7 +35,6 @@ export default function FeePresetsScreen() {
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [locationName, setLocationName] = React.useState('Listing');
 
   const load = React.useCallback(async () => {
     setError(null);
@@ -49,19 +48,11 @@ export default function FeePresetsScreen() {
       if (!opId) {
         const { data: loc } = await supabase
           .from('locations')
-          .select('operator_id, name')
+          .select('operator_id')
           .eq('id', locationId)
           .single();
         opId = loc?.operator_id || '';
-        if (loc?.name) setLocationName(loc.name);
         setOperatorId(opId);
-      } else {
-        const { data: loc } = await supabase
-          .from('locations')
-          .select('name')
-          .eq('id', locationId)
-          .single();
-        if (loc?.name) setLocationName(loc.name);
       }
       const [{ data: presetRows, error: pErr }, { data: sessionRows, error: sErr }] =
         await Promise.all([
@@ -165,7 +156,6 @@ export default function FeePresetsScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="fees-ready">
       <View style={styles.head}>
-        <Text style={styles.subtitle}>{locationName}</Text>
         <Button title="+ New preset" onPress={openNew} testID="preset-add-open" />
       </View>
 
@@ -291,11 +281,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: theme.spacing.sm,
     marginBottom: theme.spacing.lg,
-  },
-  subtitle: {
-    ...theme.typography.body,
-    color: theme.colors.text.secondary,
-    flex: 1,
   },
   heading: { ...theme.typography.h3, marginTop: theme.spacing.lg, marginBottom: theme.spacing.sm },
   label: { ...theme.typography.bodySmall, fontWeight: '600', marginTop: theme.spacing.sm },

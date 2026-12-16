@@ -8,8 +8,7 @@ import { firstParam } from '../../src/lib/params';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { rateErrorMessage } from '../../src/lib/rates';
-import { VEHICLE_TYPE_LABELS } from '../../src/lib/searchFilters';
-import { vehicleTypesLabel, type Area } from '../../src/lib/areas';
+import { type Area } from '../../src/lib/areas';
 import {
   NEW_RATE,
   formFromRate,
@@ -36,17 +35,12 @@ export default function RateEditScreen() {
   const rateId = firstParam(params.rateId);
   // PAD-6: a new rate is for the area it was added to; an existing one keeps its own.
   const areaParam = firstParam(params.areaId);
-  const [area, setArea] = React.useState<Pick<
-    Area,
-    'id' | 'name' | 'is_main' | 'vehicle_types'
-  > | null>(null);
-  const [areaCount, setAreaCount] = React.useState(0);
+  const [area, setArea] = React.useState<Pick<Area, 'id' | 'name' | 'is_main'> | null>(null);
   const [v, setV] = React.useState<RateFormValues>(NEW_RATE);
   const [existing, setExisting] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(!!rateId);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [locationName, setLocationName] = React.useState('');
 
   const set = <K extends keyof RateFormValues>(k: K, x: RateFormValues[K]) =>
     setV((cur) => ({ ...cur, [k]: x }));
@@ -63,19 +57,15 @@ export default function RateEditScreen() {
     }
     let cancelled = false;
     (async () => {
-      const [loc, rate] = await Promise.all([
-        supabase.from('locations').select('name').eq('id', locationId).single(),
-        rateId
-          ? supabase
-              .from('rates')
-              .select('*')
-              .eq('id', rateId)
-              .eq('location_id', locationId)
-              .single()
-          : Promise.resolve({ data: null, error: null }),
-      ]);
+      const rate = rateId
+        ? await supabase
+            .from('rates')
+            .select('*')
+            .eq('id', rateId)
+            .eq('location_id', locationId)
+            .single()
+        : { data: null, error: null };
       if (cancelled) return;
-      if (loc.data?.name) setLocationName(loc.data.name);
       if (rateId) {
         if (rate.error || !rate.data) setError('Rate not found');
         else {
@@ -86,10 +76,9 @@ export default function RateEditScreen() {
       const areaId = rate.data ? rate.data.area_id : areaParam;
       const { data: areaRows } = await supabase
         .from('areas')
-        .select('id, name, is_main, vehicle_types')
+        .select('id, name, is_main')
         .eq('location_id', locationId);
       if (cancelled) return;
-      setAreaCount(areaRows?.length ?? 0);
       const found = (areaRows || []).find((a: any) => a.id === areaId) ?? null;
       setArea(found);
       if (!rate.data?.is_default && !found) setError('Pick an area on the Rates page first.');
@@ -137,14 +126,8 @@ export default function RateEditScreen() {
       contentContainerStyle={bottomInset}
       testID="rate-edit-ready"
     >
-      {locationName ? <Text style={styles.subtitle}>{locationName}</Text> : null}
       {existing?.is_default ? (
         <Text style={styles.meta}>This is the listing's default rate.</Text>
-      ) : area ? (
-        <Text style={styles.meta} testID="rate-edit-area">
-          {areaCount >= 2 ? `Area: ${area.name}. ` : ''}Applies to sessions in this area (
-          {vehicleTypesLabel(area.vehicle_types, VEHICLE_TYPE_LABELS as Record<string, string>)}).
-        </Text>
       ) : null}
       <Text style={styles.label}>Name</Text>
       <TextInput
@@ -303,11 +286,6 @@ const styles = StyleSheet.create({
     paddingTop: theme.spacing.lg,
   },
   centered: { justifyContent: 'center', alignItems: 'center' },
-  subtitle: {
-    ...theme.typography.body,
-    color: theme.colors.text.secondary,
-    marginBottom: theme.spacing.lg,
-  },
   label: { ...theme.typography.bodySmall, fontWeight: '600', marginTop: theme.spacing.sm },
   input: {
     borderWidth: 1,

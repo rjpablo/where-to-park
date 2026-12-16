@@ -6,8 +6,10 @@ import {
   TextInput,
   ScrollView,
   TouchableOpacity,
+  Pressable,
   Modal,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { DateTimeField } from '../../src/components/DateTimeField';
@@ -72,13 +74,9 @@ export default function RatesScreen() {
   const [quotedFor, setQuotedFor] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [confirmArchive, setConfirmArchive] = React.useState<string | null>(null);
-  const [showArchived, setShowArchived] = React.useState(false);
-  const [archived, setArchived] = React.useState<any[]>([]);
   // Deactivate/archive errors show on the rate's own row.
   const [rowError, setRowError] = React.useState<{ id: string; message: string } | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [locationName, setLocationName] = React.useState('Listing');
-
   const load = React.useCallback(async () => {
     setError(null);
     if (!locationId) {
@@ -87,7 +85,7 @@ export default function RatesScreen() {
       return;
     }
     try {
-      const [{ data: rateRows, error: rateErr }, loc, areaRes] = await Promise.all([
+      const [{ data: rateRows, error: rateErr }, areaRes] = await Promise.all([
         supabase
           .from('rates')
           .select('*')
@@ -98,7 +96,6 @@ export default function RatesScreen() {
           .is('deleted_at', null)
           .order('is_default', { ascending: false })
           .order('created_at', { ascending: true }),
-        supabase.from('locations').select('name').eq('id', locationId).single(),
         supabase
           .from('areas')
           .select('id, name, is_main, sort_order, vehicle_types')
@@ -108,7 +105,6 @@ export default function RatesScreen() {
       const areaRows = (areaRes.data || []) as RateArea[];
       setAreas(areaRows);
       setQuoteAreaId((cur) => defaultAreaId(areaRows, cur));
-      if (loc.data?.name) setLocationName(loc.data.name);
       if (rateErr) throw rateErr;
       setRates(rateRows || []);
     } catch (err: any) {
@@ -117,35 +113,6 @@ export default function RatesScreen() {
       setLoading(false);
     }
   }, [locationId]);
-
-  // Archived rates (0051): listed only when asked for, each with Restore.
-  const loadArchived = React.useCallback(async () => {
-    if (!locationId) return;
-    const { data } = await supabase
-      .from('rates')
-      .select('*')
-      .eq('location_id', locationId)
-      .not('archived_at', 'is', null)
-      .is('deleted_at', null)
-      .order('archived_at', { ascending: false });
-    setArchived(data || []);
-  }, [locationId]);
-
-  React.useEffect(() => {
-    if (showArchived) loadArchived();
-  }, [showArchived, loadArchived, rates]);
-
-  const restore = async (rate: any) => {
-    setError(null);
-    setRowError(null);
-    const { data, error: rpcError } = await supabase.rpc('unarchive_rate', { p_rate_id: rate.id });
-    if (rpcError || data?.error) {
-      setRowError({ id: rate.id, message: rpcError?.message || rateStatusErrorMessage(data) });
-      return;
-    }
-    showToast(`'${rate.name}' restored (inactive). Activate it to use it again.`, 'success');
-    await load();
-  };
 
   // Reload whenever the list is shown again (e.g. back from New/Edit rate).
   useFocusEffect(
@@ -264,6 +231,15 @@ export default function RatesScreen() {
             Inactive
           </Text>
         ) : null}
+        <Pressable
+          onPress={() => openForm(rate)}
+          accessibilityRole="button"
+          accessibilityLabel={`Edit ${rate.name}`}
+          hitSlop={8}
+          testID={`edit-rate-${rate.name}`}
+        >
+          <Ionicons name="pencil" size={22} color={theme.colors.primary} />
+        </Pressable>
       </View>
       <Text style={styles.meta}>
         {rate.rate_type} · {summary(rate)}
@@ -315,57 +291,52 @@ export default function RatesScreen() {
           </View>
         </View>
       ) : null}
-      <View style={styles.row}>
-        <Button
-          title="Edit"
-          size="small"
-          variant="outline"
-          onPress={() => openForm(rate)}
-          testID={`edit-rate-${rate.name}`}
-        />
-        {/* The default can't be deactivated or archived (server-enforced too). Archive
-              replaces Delete so past sessions keep their rate (0048). */}
-        {rate.is_default ? null : rate.active === false ? (
-          <>
+      {/* The default can't be deactivated or archived (server-enforced too). Archive
+          replaces Delete so past sessions keep their rate (0048). */}
+      {rate.is_default ? null : (
+        <View style={styles.row}>
+          {rate.active === false ? (
+            <>
+              <Button
+                title="Activate"
+                size="small"
+                variant="outline"
+                onPress={() => setActive(rate, true)}
+                testID={`activate-rate-${rate.name}`}
+              />
+              <Button
+                title="Archive"
+                size="small"
+                variant="danger"
+                onPress={() => {
+                  const block = assignedRateBlock(rate, areaName(rate.area_id));
+                  if (block) {
+                    setRowError({ id: rate.id, message: block });
+                    return;
+                  }
+                  setConfirmArchive(rate.id);
+                }}
+                testID={`archive-rate-${rate.name}`}
+              />
+            </>
+          ) : (
             <Button
-              title="Activate"
+              title="Deactivate"
               size="small"
               variant="outline"
-              onPress={() => setActive(rate, true)}
-              testID={`activate-rate-${rate.name}`}
-            />
-            <Button
-              title="Archive"
-              size="small"
-              variant="danger"
               onPress={() => {
                 const block = assignedRateBlock(rate, areaName(rate.area_id));
                 if (block) {
                   setRowError({ id: rate.id, message: block });
                   return;
                 }
-                setConfirmArchive(rate.id);
+                setActive(rate, false);
               }}
-              testID={`archive-rate-${rate.name}`}
+              testID={`deactivate-rate-${rate.name}`}
             />
-          </>
-        ) : (
-          <Button
-            title="Deactivate"
-            size="small"
-            variant="outline"
-            onPress={() => {
-              const block = assignedRateBlock(rate, areaName(rate.area_id));
-              if (block) {
-                setRowError({ id: rate.id, message: block });
-                return;
-              }
-              setActive(rate, false);
-            }}
-            testID={`deactivate-rate-${rate.name}`}
-          />
-        )}
-      </View>
+          )}
+        </View>
+      )}
     </View>
   );
 
@@ -379,17 +350,6 @@ export default function RatesScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="rates-ready">
-      <Text style={styles.subtitle}>{locationName}</Text>
-
-      <Button
-        title="Price preview"
-        variant="outline"
-        onPress={() => setPreviewOpen(true)}
-        disabled={!locationId}
-        style={styles.addButton}
-        testID="quote-preview-open"
-      />
-
       {grouped.defaults.length ? (
         <>
           <Text style={styles.heading}>Default rate</Text>
@@ -402,19 +362,18 @@ export default function RatesScreen() {
 
       {grouped.sections.map(({ area, rates: areaRates }) => (
         <View key={area.id} testID={`rates-area-${area.name}`}>
-          <Text style={styles.heading}>{multiArea ? area.name : 'Rates'}</Text>
-          <Text style={styles.meta}>
-            {vehicleTypesLabel(area.vehicle_types, VEHICLE_TYPE_LABELS as Record<string, string>)}
-            {multiArea ? ` · for sessions in ${area.name}` : ''}
-          </Text>
-          <Button
-            title={multiArea ? `Add rate to ${area.name}` : 'Add rate'}
-            size="small"
-            onPress={() => openForm(undefined, area.id)}
-            disabled={!locationId}
-            style={styles.addButton}
-            testID={multiArea ? `rate-add-${area.name}` : 'rate-add'}
-          />
+          {multiArea ? (
+            <>
+              <Text style={styles.heading}>{area.name}</Text>
+              <Text style={styles.meta}>
+                {vehicleTypesLabel(
+                  area.vehicle_types,
+                  VEHICLE_TYPE_LABELS as Record<string, string>
+                )}
+                {` · for sessions in ${area.name}`}
+              </Text>
+            </>
+          ) : null}
           {areaRates.length ? (
             areaRates.map(renderRate)
           ) : (
@@ -422,44 +381,26 @@ export default function RatesScreen() {
               No rates here yet. The default rate applies.
             </Text>
           )}
+          <Button
+            title={multiArea ? `Add rate to ${area.name}` : 'Add rate'}
+            icon="add"
+            size="small"
+            onPress={() => openForm(undefined, area.id)}
+            disabled={!locationId}
+            style={styles.addButton}
+            testID={multiArea ? `rate-add-${area.name}` : 'rate-add'}
+          />
         </View>
       ))}
 
       <Button
-        title={showArchived ? 'Hide archived' : 'Show archived'}
-        size="small"
+        title="Price preview"
         variant="outline"
-        onPress={() => setShowArchived((v) => !v)}
-        style={styles.addButton}
-        testID="rates-archived-toggle"
+        onPress={() => setPreviewOpen(true)}
+        disabled={!locationId}
+        style={styles.previewButton}
+        testID="quote-preview-open"
       />
-      {showArchived ? (
-        archived.length ? (
-          archived.map((rate) => (
-            <View key={rate.id} style={styles.card} testID={`archived-row-${rate.name}`}>
-              <Text style={styles.rowTitle}>{rate.name}</Text>
-              <Text style={styles.meta}>
-                {multiArea && areaName(rate.area_id) ? `${areaName(rate.area_id)} · ` : ''}
-                {rate.rate_type} · {summary(rate)} · archived {formatLocalDate(rate.archived_at)}
-              </Text>
-              {rowError?.id === rate.id ? (
-                <Text style={styles.error}>{rowError?.message}</Text>
-              ) : null}
-              <Button
-                title="Restore"
-                size="small"
-                variant="outline"
-                onPress={() => restore(rate)}
-                testID={`restore-rate-${rate.name}`}
-              />
-            </View>
-          ))
-        ) : (
-          <Text style={styles.meta} testID="rates-archived-empty">
-            No archived rates.
-          </Text>
-        )
-      ) : null}
 
       {error ? (
         <Text style={styles.error} testID="rates-error">
@@ -480,8 +421,8 @@ export default function RatesScreen() {
             accessibilityLabel="Close price preview"
           />
           <View style={styles.sheet} testID="quote-preview">
-            <View style={styles.titleRow}>
-              <Text style={styles.heading}>Price preview</Text>
+            <View style={styles.sheetTitleRow}>
+              <Text style={styles.sheetHeading}>Price preview</Text>
               <TouchableOpacity
                 onPress={() => setPreviewOpen(false)}
                 accessibilityRole="button"
@@ -620,11 +561,6 @@ const styles = StyleSheet.create({
     paddingTop: theme.spacing.lg,
   },
   centered: { justifyContent: 'center', alignItems: 'center' },
-  subtitle: {
-    ...theme.typography.body,
-    color: theme.colors.text.secondary,
-    marginBottom: theme.spacing.sm,
-  },
   heading: { ...theme.typography.h3, marginTop: theme.spacing.lg, marginBottom: theme.spacing.sm },
   label: { ...theme.typography.bodySmall, fontWeight: '600', marginTop: theme.spacing.sm },
   input: {
@@ -690,6 +626,7 @@ const styles = StyleSheet.create({
   chipText: { ...theme.typography.caption, color: theme.colors.text.primary },
   chipTextOn: { color: '#fff' },
   addButton: { marginBottom: theme.spacing.md },
+  previewButton: { marginTop: theme.spacing.md, marginBottom: theme.spacing.md },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   backdropTap: { flex: 1 },
   sheet: {
@@ -700,6 +637,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: theme.borderRadius.lg,
     borderTopRightRadius: theme.borderRadius.lg,
   },
+  sheetTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  sheetHeading: { ...theme.typography.h3, flex: 1 },
   close: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
   quoteAmount: { ...theme.typography.h3, color: theme.colors.primary, marginTop: theme.spacing.md },
   error: { ...theme.typography.body, color: theme.colors.danger, marginTop: theme.spacing.md },
