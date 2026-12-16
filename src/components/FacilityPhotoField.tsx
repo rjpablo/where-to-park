@@ -1,5 +1,6 @@
 import React from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import {
   MAX_LISTING_PHOTOS,
   appendListingPhotos,
@@ -87,18 +88,14 @@ export function FacilityPhotoField({
                 style={styles.preview}
                 testID={index === 0 ? `${testID}-preview` : `${testID}-preview-${index}`}
               />
-              {index === 0 ? (
-                <Text style={styles.cover} testID={`${testID}-cover`}>
-                  Cover
-                </Text>
-              ) : null}
               <Pressable
                 onPress={() => onChange(removeListingPhoto(photos, photo.key))}
                 accessibilityRole="button"
-                accessibilityLabel={index === 0 ? 'Remove cover photo' : 'Remove photo'}
+                accessibilityLabel="Delete photo"
+                style={styles.delete}
                 testID={`${testID}-remove-${index}`}
               >
-                <Text style={styles.remove}>Remove</Text>
+                <Ionicons name="trash" size={14} color="#fff" />
               </Pressable>
             </View>
           ))}
@@ -121,6 +118,7 @@ export function FacilityPhotoField({
       ) : (
         <Button
           title={photos.length ? 'Add photos' : 'Choose photos'}
+          icon="add"
           variant="outline"
           onPress={pickNative}
           loading={busy}
@@ -149,6 +147,7 @@ const styles = StyleSheet.create({
     width: 160,
     marginRight: theme.spacing.sm,
     marginBottom: theme.spacing.sm,
+    position: 'relative',
   },
   preview: {
     width: 160,
@@ -156,16 +155,16 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.md,
     backgroundColor: theme.colors.surfaceDark,
   },
-  cover: {
-    ...theme.typography.bodySmall,
-    fontWeight: '600',
-    color: theme.colors.primary,
-    marginTop: theme.spacing.xs,
-  },
-  remove: {
-    ...theme.typography.bodySmall,
-    color: theme.colors.danger,
-    marginTop: theme.spacing.xs,
+  delete: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   placeholder: {
     width: '100%',

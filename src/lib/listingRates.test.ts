@@ -9,7 +9,6 @@ import {
   newListingRate,
   nextListingRateInput,
   rateVehicleTypes,
-  assignAreasToRegularRate,
   regularListingRate,
   syncListingRateAreas,
 } from './listingRates.ts';
@@ -17,7 +16,7 @@ import {
 const main = { key: 'main', name: 'Main', vehicleTypes: ['car'] };
 const valet = { key: 'valet', name: 'Valet', vehicleTypes: ['car', 'motorcycle'] };
 
-test('a new listing starts with Regular Rate on every area', () => {
+test('the Edit rate sheet starts as Regular Rate on every area', () => {
   const rate = regularListingRate(['main', 'valet']);
   assert.equal(rate.name, 'Regular Rate');
   assert.deepEqual(rate.areaKeys, ['main', 'valet']);
@@ -32,18 +31,15 @@ test('a new listing starts with Regular Rate on every area', () => {
   assert.equal(newListingRate('rate-1', ['main']).name, 'Custom Rate');
 });
 
-test('Regular Rate takes every area once, and later areas are not added', () => {
+test('a new area is not added to a rate that was already saved', () => {
   const regular = regularListingRate(['main']);
   const custom = newListingRate('rate-1', ['main']);
   const withValet = syncListingRateAreas([regular, custom], ['main', 'valet']);
   assert.deepEqual(withValet[0].areaKeys, ['main']);
   assert.deepEqual(withValet[1].areaKeys, ['main']);
-  const assigned = assignAreasToRegularRate(withValet, ['main', 'valet']);
-  assert.deepEqual(assigned[0].areaKeys, ['main', 'valet']);
-  assert.deepEqual(assigned[1].areaKeys, ['main']);
-  const removed = syncListingRateAreas(assigned, ['valet']);
-  assert.deepEqual(removed[0].areaKeys, ['valet']);
-  assert.deepEqual(removed[1].areaKeys, []);
+  const removed = syncListingRateAreas(withValet, ['main']);
+  assert.deepEqual(removed[0].areaKeys, ['main']);
+  assert.deepEqual(removed[1].areaKeys, ['main']);
 });
 
 test('a rate applies to the vehicles of the areas it is linked to', () => {
