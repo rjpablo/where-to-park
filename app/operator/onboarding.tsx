@@ -1,11 +1,23 @@
 import React from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView, Image, Switch } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  ScrollView,
+  Image,
+  Switch,
+  Pressable,
+  Modal,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { FacilityPhotoField } from '../../src/components/FacilityPhotoField';
 import { ListingHoursFields } from '../../src/components/ListingHoursFields';
 import { VehicleTypeChips } from '../../src/components/VehicleTypeChips';
 import { ListingLeaveDialog } from '../../src/components/ListingLeaveDialog';
+import { ListingRateSheet } from '../../src/components/ListingRateSheet';
 import { EvChargersSwitch } from '../../src/components/EvChargersSwitch';
 import { MapPinPicker } from '../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../src/lib/geocoding';
@@ -34,14 +46,19 @@ import { applyListingPhotos } from '../../src/lib/storageUpload';
 import { theme } from '../../src/lib/theme';
 import { showToast } from '../../src/stores/toastStore';
 import {
-  LISTING_RATE_TYPES,
-  RATE_TYPE_LABELS,
-  defaultRateParams,
-  describeDefaultRate,
-  invalidDefaultRateField,
-  validateDefaultRate,
-  type RateType,
-} from '../../src/lib/rates';
+  RATES_FEES_NOTE,
+  RATES_STEP_NOTE,
+  assignAreasToRegularRate,
+  listingRateDaysLabel,
+  listingRateIssues,
+  newListingRate,
+  rateVehicleTypes,
+  regularListingRate,
+  syncListingRateAreas,
+  type ListingRateDraft,
+} from '../../src/lib/listingRates';
+import { normalizeDays } from '../../src/lib/rateForm';
+import { defaultRateParams, describeDefaultRate, rateErrorMessage } from '../../src/lib/rates';
 import type { Coordinate } from '../../src/components/map/types';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { useConfirmLeave } from '../../src/hooks/useConfirmLeave';
@@ -79,7 +96,17 @@ export default function OnboardingScreen() {
   const [areas, setAreas] = React.useState<ListingAreaDraft[]>(defaultListingAreas);
   const areaKey = React.useRef(1);
   const areaIdsRef = React.useRef<Record<string, string>>({});
+  const [rates, setRates] = React.useState<ListingRateDraft[]>(() => [
+    regularListingRate(defaultListingAreas().map((area) => area.key)),
+  ]);
+  const rateKey = React.useRef(1);
+  const [sheetRate, setSheetRate] = React.useState<ListingRateDraft | null>(null);
+  const [rateToDelete, setRateToDelete] = React.useState<ListingRateDraft | null>(null);
+  const openedStarterRate = React.useRef(false);
+  const assignedStarterAreas = React.useRef(false);
   const defaultRateIdRef = React.useRef<string | null>(null);
+  const defaultRateSaved = React.useRef(false);
+  const savedRateIds = React.useRef<Record<string, string>>({});
   const [openAllDay, setOpenAllDay] = React.useState(false);
   const [opens, setOpens] = React.useState('');
   const [closes, setCloses] = React.useState('');
@@ -94,14 +121,6 @@ export default function OnboardingScreen() {
   const release = listingReleaseForSubmit(isAdmin, publishNow, verifyNow);
   const [allowReservations, setAllowReservations] = React.useState(false);
   const [reservationNote, setReservationNote] = React.useState('');
-  const [rateType, setRateType] = React.useState<RateType>('flat_then_hourly');
-  const [rate, setRate] = React.useState('50.00');
-  const [dailyRate, setDailyRate] = React.useState('');
-  const [monthlyRate, setMonthlyRate] = React.useState('');
-  const [firstHours, setFirstHours] = React.useState('3');
-  const [firstAmount, setFirstAmount] = React.useState('');
-  const [succeedingRate, setSucceedingRate] = React.useState('');
-  const [rateSaved, setRateSaved] = React.useState(false);
   const [rules, setRules] = React.useState('');
   const [photos, setPhotos] = React.useState<ListingPhotoDraft[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
@@ -112,6 +131,12 @@ export default function OnboardingScreen() {
   const leave = useConfirmLeave();
 
   const updateAreas = (next: ListingAreaDraft[]) => {
+    setRates((current) =>
+      syncListingRateAreas(
+        current,
+        next.map((area) => area.key)
+      )
+    );
     setAreas(next);
   };
 
@@ -119,14 +144,29 @@ export default function OnboardingScreen() {
     updateAreas(areas.map((area) => (area.key === key ? { ...area, ...patch } : area)));
   };
 
-  const rateInput = {
-    rateType,
-    hourly: rate,
-    daily: dailyRate,
-    monthly: monthlyRate,
-    firstHours,
-    firstAmount,
-    succeeding: succeedingRate,
+  const openRate = (rate: ListingRateDraft) => {
+    setSheetRate({ ...rate, days: [...rate.days], areaKeys: [...rate.areaKeys] });
+  };
+
+  React.useEffect(() => {
+    if (step !== 4 || freeParking) setSheetRate(null);
+  }, [step, freeParking]);
+
+  React.useEffect(() => {
+    if (step !== 4 || freeParking || openedStarterRate.current) return;
+    const starter = rates.find((rate) => rate.key === 'regular') ?? rates[0];
+    if (!starter) return;
+    openedStarterRate.current = true;
+    setSheetRate({ ...starter, days: [...starter.days], areaKeys: [...starter.areaKeys] });
+  }, [step, freeParking, rates]);
+
+  const saveRate = (rate: ListingRateDraft) => {
+    setRates((current) =>
+      current.some((item) => item.key === rate.key)
+        ? current.map((item) => (item.key === rate.key ? rate : item))
+        : [...current, rate]
+    );
+    setSheetRate(null);
   };
 
   const reject = (issues: ReturnType<typeof listingIssues>, jump = false) => {
@@ -144,7 +184,7 @@ export default function OnboardingScreen() {
     setError(null);
     const hoursIssue = listingHoursIssue(openAllDay, opens, closes);
     const areaIssue = listingAreaIssues(areas)[0];
-    const rateField = invalidDefaultRateField(rateInput);
+    const rateIssues = freeParking ? [] : listingRateIssues(rates, areas);
     const issues = listingIssues(
       step === 1
         ? [
@@ -154,16 +194,17 @@ export default function OnboardingScreen() {
         : step === 3
           ? [areaIssue ? messageListingIssue(areaIssue.field, areaIssue.message) : null]
           : step === 4
-            ? [
-                freeParking
-                  ? null
-                  : messageListingIssue(rateField ?? 'hourly', validateDefaultRate(rateInput)),
-              ]
+            ? rateIssues.map((issue) => messageListingIssue(issue.field, issue.message))
             : step === 5
               ? [messageListingIssue('reservationNote', reservationNoteError(reservationNote))]
               : []
     );
     if (reject(issues)) return;
+    if (step === 3 && !assignedStarterAreas.current) {
+      assignedStarterAreas.current = true;
+      const keys = areas.map((area) => area.key);
+      setRates((current) => assignAreasToRegularRate(current, keys));
+    }
     if (step < LISTING_STEP_COUNT) setStep(step + 1);
   };
 
@@ -194,14 +235,15 @@ export default function OnboardingScreen() {
   const handleFinish = async () => {
     const hoursIssue = listingHoursIssue(openAllDay, opens, closes);
     const areaIssue = listingAreaIssues(areas)[0];
-    const rateField = invalidDefaultRateField(rateInput);
     const issues = listingIssues([
       messageListingIssue(hoursIssue?.field ?? 'opens', hoursIssue?.message ?? null),
       messageListingIssue('reservationNote', reservationNoteError(reservationNote)),
       areaIssue ? messageListingIssue(areaIssue.field, areaIssue.message) : null,
-      freeParking
-        ? null
-        : messageListingIssue(rateField ?? 'hourly', validateDefaultRate(rateInput)),
+      ...(freeParking
+        ? []
+        : listingRateIssues(rates, areas).map((issue) =>
+            messageListingIssue(issue.field, issue.message)
+          )),
     ]);
     if (reject(issues, true)) return;
     if (submitLock.current) return;
@@ -224,8 +266,10 @@ export default function OnboardingScreen() {
           p_lat: pin.latitude,
           p_lng: pin.longitude,
           p_capacity: created.capacity,
-          // create_location seeds an hourly default. A free listing, or another rate type, is saved below.
-          p_hourly_amount: freeParking || rateType !== 'hourly' ? 0 : Number(rate),
+          // create_location seeds an hourly default. Area rates, and this
+          // default's amounts, are saved below.
+          p_hourly_amount:
+            freeParking || rates[0]?.rateType !== 'hourly' ? 0 : Number(rates[0].hourly),
           p_is_free: freeParking,
           p_has_ev_chargers: hasEvChargers,
           p_monitored: created.monitored,
@@ -305,23 +349,54 @@ export default function OnboardingScreen() {
         hoursApplied.current = true;
       }
 
-      if (!freeParking && rateType !== 'hourly' && !rateSaved && locationId) {
-        const { data: rateData, error: rateError } = await supabase.rpc('upsert_rate', {
-          p_location_id: locationId,
-          p_name: 'Standard Rate',
-          p_rate_id: defaultRateIdRef.current,
-          p_is_default: true,
-          ...defaultRateParams(rateInput),
-        });
-        if (rateError || rateData?.error) {
-          setError(
-            `Listing created, but the ${RATE_TYPE_LABELS[rateType].toLowerCase()} rate was not saved: ${
-              rateError?.message || String(rateData?.error)
-            }. Tap Retry to save it.`
-          );
-          return;
+      if (!freeParking && locationId) {
+        const fallback = rates.find((rate) => rate.days.length >= 7) ?? rates[0];
+        if (fallback && defaultRateIdRef.current && !defaultRateSaved.current) {
+          const { data: rateData, error: rateError } = await supabase.rpc('upsert_rate', {
+            p_location_id: locationId,
+            p_name: 'Standard Rate',
+            p_rate_id: defaultRateIdRef.current,
+            p_is_default: true,
+            ...defaultRateParams(fallback),
+          });
+          if (rateError || rateData?.error) {
+            setError(
+              `Listing created, but the rates were not saved: ${
+                rateError?.message || rateErrorMessage(rateData?.error)
+              }. Tap Retry to save them.`
+            );
+            return;
+          }
+          defaultRateSaved.current = true;
         }
-        setRateSaved(true);
+        for (const draft of rates) {
+          for (const areaKey of draft.areaKeys) {
+            const savedKey = `${draft.key}:${areaKey}`;
+            if (savedRateIds.current[savedKey]) continue;
+            const areaId = areaIdsRef.current[areaKey];
+            if (!areaId) {
+              setError('Listing created, but the rates were not saved. Tap Retry.');
+              return;
+            }
+            const { data: rateData, error: rateError } = await supabase.rpc('upsert_rate', {
+              p_location_id: locationId,
+              p_name: draft.name.trim(),
+              p_is_default: false,
+              p_area_id: areaId,
+              p_days_of_week: draft.days.length ? normalizeDays(draft.days) : null,
+              ...defaultRateParams(draft),
+            });
+            if (rateError || rateData?.error) {
+              setError(
+                `Listing created, but the rates were not saved: ${
+                  rateError?.message || rateErrorMessage(rateData?.error)
+                }. Tap Retry to save them.`
+              );
+              return;
+            }
+            savedRateIds.current[savedKey] = String(rateData?.rate_id ?? savedKey);
+          }
+        }
       }
 
       if (user && user.account_type !== 'operator') {
@@ -601,6 +676,12 @@ export default function OnboardingScreen() {
           {step === 4 && (
             <View style={styles.stepContent} testID="onboarding-step-4">
               <Text style={styles.stepHeading}>Rates</Text>
+              <Text style={styles.help} testID="onboarding-rates-note">
+                {RATES_STEP_NOTE}
+              </Text>
+              <Text style={styles.help} testID="onboarding-rates-fees">
+                {RATES_FEES_NOTE}
+              </Text>
               <View style={styles.switchRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.switchLabel}>Free parking</Text>
@@ -615,129 +696,75 @@ export default function OnboardingScreen() {
                   testID="onboarding-free"
                 />
               </View>
+              {freeParking
+                ? null
+                : rates.map((rate) => {
+                    const linked = areas.filter((area) => rate.areaKeys.includes(area.key));
+                    return (
+                      <View
+                        key={rate.key}
+                        style={styles.areaCard}
+                        testID={`onboarding-rate-${rate.key}`}
+                      >
+                        <View style={styles.rateTitleRow}>
+                          <Text style={styles.rateName}>{rate.name}</Text>
+                          <Pressable
+                            onPress={() => openRate(rate)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Edit ${rate.name}`}
+                            hitSlop={8}
+                            testID={`onboarding-rate-edit-${rate.key}`}
+                          >
+                            <Ionicons name="pencil" size={22} color={theme.colors.primary} />
+                          </Pressable>
+                          <Pressable
+                            onPress={() => setRateToDelete(rate)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Delete ${rate.name}`}
+                            hitSlop={8}
+                            testID={`onboarding-rate-delete-${rate.key}`}
+                          >
+                            <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
+                          </Pressable>
+                        </View>
+                        <View style={styles.rateFields}>
+                          <Text style={styles.rateField}>{describeDefaultRate(rate)}</Text>
+                          <Text style={styles.rateField}>
+                            <Text style={styles.rateFieldLabel}>Days: </Text>
+                            {listingRateDaysLabel(rate.days)}
+                          </Text>
+                          <Text style={styles.rateField}>
+                            <Text style={styles.rateFieldLabel}>
+                              {linked.length > 1 ? 'Areas' : 'Area'}:{' '}
+                            </Text>
+                            {linked.map((area) => area.name).join(', ') || 'None'}
+                          </Text>
+                          <Text style={styles.rateField}>
+                            <Text style={styles.rateFieldLabel}>Vehicles: </Text>
+                            {vehicleTypesLabel(
+                              rateVehicleTypes(rate.areaKeys, areas),
+                              VEHICLE_TYPE_LABELS,
+                              VEHICLE_TYPES.length
+                            )}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
               {freeParking ? null : (
-                <>
-                  <Text style={styles.label}>Default rate type *</Text>
-                  <View style={styles.chips}>
-                    {LISTING_RATE_TYPES.map((type) => (
-                      <Button
-                        key={type}
-                        title={RATE_TYPE_LABELS[type]}
-                        variant={rateType === type ? 'primary' : 'outline'}
-                        size="small"
-                        onPress={() => setRateType(type)}
-                        testID={`onboarding-rate-type-${type}`}
-                      />
-                    ))}
-                  </View>
-                  {rateType === 'hourly' && (
-                    <View ref={fields.bindBox('hourly')} collapsable={false}>
-                      <Text style={styles.label}>Hourly Rate (₱) *</Text>
-                      <TextInput
-                        ref={fields.bindInput('hourly')}
-                        style={fields.inputStyle('hourly', styles.input)}
-                        value={rate}
-                        onChangeText={(value) => {
-                          setRate(value);
-                          fields.clear('hourly');
-                        }}
-                        placeholder="50.00"
-                        keyboardType="decimal-pad"
-                        testID="onboarding-rate"
-                      />
-                    </View>
-                  )}
-                  {rateType === 'daily' && (
-                    <View ref={fields.bindBox('daily')} collapsable={false}>
-                      <Text style={styles.label}>Daily Rate (₱) *</Text>
-                      <TextInput
-                        ref={fields.bindInput('daily')}
-                        style={fields.inputStyle('daily', styles.input)}
-                        value={dailyRate}
-                        onChangeText={(value) => {
-                          setDailyRate(value);
-                          fields.clear('daily');
-                        }}
-                        placeholder="300.00"
-                        keyboardType="decimal-pad"
-                        testID="onboarding-rate-daily"
-                      />
-                    </View>
-                  )}
-                  {rateType === 'monthly' && (
-                    <View ref={fields.bindBox('monthly')} collapsable={false}>
-                      <Text style={styles.label}>Monthly Rate (₱) *</Text>
-                      <TextInput
-                        ref={fields.bindInput('monthly')}
-                        style={fields.inputStyle('monthly', styles.input)}
-                        value={monthlyRate}
-                        onChangeText={(value) => {
-                          setMonthlyRate(value);
-                          fields.clear('monthly');
-                        }}
-                        placeholder="3500.00"
-                        keyboardType="decimal-pad"
-                        testID="onboarding-rate-monthly"
-                      />
-                    </View>
-                  )}
-                  {rateType === 'flat_then_hourly' && (
-                    <>
-                      <View ref={fields.bindBox('firstHours')} collapsable={false}>
-                        <Text style={styles.label}>First N hours *</Text>
-                        <TextInput
-                          ref={fields.bindInput('firstHours')}
-                          style={fields.inputStyle('firstHours', styles.input)}
-                          value={firstHours}
-                          onChangeText={(value) => {
-                            setFirstHours(value);
-                            fields.clear('firstHours');
-                          }}
-                          placeholder="3"
-                          keyboardType="numeric"
-                          testID="onboarding-rate-first-hours"
-                        />
-                      </View>
-                      <View ref={fields.bindBox('firstAmount')} collapsable={false}>
-                        <Text style={styles.label}>Flat amount for the first N hours (₱) *</Text>
-                        <TextInput
-                          ref={fields.bindInput('firstAmount')}
-                          style={fields.inputStyle('firstAmount', styles.input)}
-                          value={firstAmount}
-                          onChangeText={(value) => {
-                            setFirstAmount(value);
-                            fields.clear('firstAmount');
-                          }}
-                          placeholder="100.00"
-                          keyboardType="decimal-pad"
-                          testID="onboarding-rate-first-amount"
-                        />
-                      </View>
-                      <View ref={fields.bindBox('succeeding')} collapsable={false}>
-                        <Text style={styles.label}>Succeeding hourly rate (₱) *</Text>
-                        <TextInput
-                          ref={fields.bindInput('succeeding')}
-                          style={fields.inputStyle('succeeding', styles.input)}
-                          value={succeedingRate}
-                          onChangeText={(value) => {
-                            setSucceedingRate(value);
-                            fields.clear('succeeding');
-                          }}
-                          placeholder="30.00"
-                          keyboardType="decimal-pad"
-                          testID="onboarding-rate-succeeding"
-                        />
-                      </View>
-                    </>
-                  )}
-                  <View style={styles.info}>
-                    <Text style={styles.infoText}>✓ Default rate type: {RATE_TYPE_LABELS[rateType]}</Text>
-                    <Text style={styles.infoText}>✓ You can add more rates later under Rates</Text>
-                    {rateType === 'hourly' || rateType === 'flat_then_hourly' ? (
-                      <Text style={styles.infoText}>✓ Billing is per started hour</Text>
-                    ) : null}
-                  </View>
-                </>
+                <Button
+                  title="Add rate"
+                  variant="outline"
+                  onPress={() =>
+                    openRate(
+                      newListingRate(
+                        `rate-${rateKey.current++}`,
+                        areas.map((area) => area.key)
+                      )
+                    )
+                  }
+                  testID="onboarding-rate-add"
+                />
               )}
             </View>
           )}
@@ -846,12 +873,34 @@ export default function OnboardingScreen() {
                   </Text>
                 </View>
               ))}
-              <View style={styles.reviewItem}>
-                <Text style={styles.reviewLabel}>Price</Text>
-                <Text style={styles.reviewValue} testID="onboarding-review-price">
-                  {freeParking ? 'Free' : describeDefaultRate(rateInput)}
-                </Text>
-              </View>
+              {freeParking ? (
+                <View style={styles.reviewItem}>
+                  <Text style={styles.reviewLabel}>Price</Text>
+                  <Text style={styles.reviewValue} testID="onboarding-review-price">
+                    Free
+                  </Text>
+                </View>
+              ) : (
+                rates.map((rate) => (
+                  <View
+                    key={rate.key}
+                    style={styles.reviewItem}
+                    testID={`onboarding-review-rate-${rate.key}`}
+                  >
+                    <Text style={styles.reviewLabel}>{rate.name}</Text>
+                    <Text
+                      style={styles.reviewValue}
+                      testID={rate.key === 'regular' ? 'onboarding-review-price' : undefined}
+                    >
+                      {describeDefaultRate(rate)} · {listingRateDaysLabel(rate.days)} ·{' '}
+                      {areas
+                        .filter((area) => rate.areaKeys.includes(area.key))
+                        .map((area) => area.name)
+                        .join(', ') || 'No area'}
+                    </Text>
+                  </View>
+                ))
+              )}
               <View style={styles.reviewItem}>
                 <Text style={styles.reviewLabel}>EV Charging</Text>
                 <Text style={styles.reviewValue} testID="onboarding-review-ev">
@@ -1006,6 +1055,42 @@ export default function OnboardingScreen() {
           </View>
         </View>
       </ScrollView>
+      <ListingRateSheet
+        rate={sheetRate}
+        areas={areas}
+        onClose={() => setSheetRate(null)}
+        onSave={saveRate}
+      />
+      <Modal
+        visible={!!rateToDelete}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRateToDelete(null)}
+      >
+        <View style={styles.dialogBackdrop}>
+          <View style={styles.dialog} testID="onboarding-rate-delete-dialog">
+            <Text style={styles.dialogTitle}>Delete '{rateToDelete?.name}'?</Text>
+            <Text style={styles.dialogBody}>This removes the rate from the listing.</Text>
+            <Button
+              title="Delete"
+              variant="danger"
+              onPress={() => {
+                if (!rateToDelete) return;
+                setRates((current) => current.filter((item) => item.key !== rateToDelete.key));
+                if (sheetRate?.key === rateToDelete.key) setSheetRate(null);
+                setRateToDelete(null);
+              }}
+              testID="onboarding-rate-delete-confirm"
+            />
+            <Button
+              title="Cancel"
+              variant="outline"
+              onPress={() => setRateToDelete(null)}
+              testID="onboarding-rate-delete-cancel"
+            />
+          </View>
+        </View>
+      </Modal>
       <ListingLeaveDialog visible={leave.visible} onStay={leave.stay} onLeave={leave.leave} />
     </>
   );
@@ -1042,6 +1127,36 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: theme.spacing.xl,
   },
+  dialogBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    padding: theme.spacing.lg,
+  },
+  dialog: {
+    backgroundColor: theme.colors.background,
+    borderRadius: 16,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+  },
+  dialogTitle: { ...theme.typography.h3 },
+  dialogBody: { ...theme.typography.body, color: theme.colors.text.secondary },
+  rateTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  rateName: { ...theme.typography.body, fontWeight: '600', flex: 1 },
+  rateFields: { gap: 2 },
+  rateField: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.text.secondary,
+    lineHeight: 18,
+  },
+  rateFieldLabel: { fontWeight: '600', color: theme.colors.text.primary },
   areaCard: {
     borderWidth: 1,
     borderColor: theme.colors.border,

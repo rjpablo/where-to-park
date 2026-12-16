@@ -38,7 +38,7 @@ import {
   vehicleTypesLabel,
   type Area,
 } from '../../src/lib/areas';
-import { groupRatesByArea, showAreaHeadings } from '../../src/lib/areaRates';
+import { groupRatesByArea, ratesForListing, showAreaHeadings } from '../../src/lib/areaRates';
 
 type RateArea = Pick<Area, 'id' | 'name' | 'is_main' | 'vehicle_types'> & {
   sort_order?: number | null;
@@ -249,7 +249,7 @@ export default function RatesScreen() {
     });
 
   const multiArea = showAreaHeadings(areas);
-  const grouped = groupRatesByArea(rates, areas);
+  const grouped = groupRatesByArea(ratesForListing(rates, areas), areas);
   const areaName = (id: string | null | undefined) => areas.find((a) => a.id === id)?.name;
 
   const renderRate = (rate: any) => (
@@ -375,11 +375,15 @@ export default function RatesScreen() {
         testID="quote-preview-open"
       />
 
-      <Text style={styles.heading}>Default rate</Text>
-      <Text style={styles.meta}>
-        Applies to every area, day and vehicle when no area rate applies.
-      </Text>
-      {grouped.defaults.map(renderRate)}
+      {grouped.defaults.length ? (
+        <>
+          <Text style={styles.heading}>Default rate</Text>
+          <Text style={styles.meta}>
+            Applies to every area, day and vehicle when no area rate applies.
+          </Text>
+          {grouped.defaults.map(renderRate)}
+        </>
+      ) : null}
 
       {grouped.sections.map(({ area, rates: areaRates }) => (
         <View key={area.id} testID={`rates-area-${area.name}`}>
