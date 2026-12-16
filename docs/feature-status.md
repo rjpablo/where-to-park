@@ -120,6 +120,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | 🟢     | Every listing has a Main area. It cannot be renamed or deleted. Adding an area starts from + New area, and the name form opens in a sheet |
 | 🟢     | An area can monitor a spot count and can limit vehicle types. No types selected means every type                                          |
+| 🟢     | The Area screen lists the rates assigned to it. Edit opens Area rates to select an existing rate or add one with the List Your Space rate form. Saving the area requires a rate on every day, except Free parking. Closing the area asks first only after a change. A rate assigned to an area cannot be deactivated or archived from Rates. A rate that is not selected is not archived |
 | 🟢     | Free spots are total minus started open sessions, minus Reserved, minus Unavailable, 🟧 plus the manual Free Spots −/+ adjustment, and never below zero (may be above the total)                                 |
 | 🟢     | The Full switch makes drivers see zero spots. A listing is full only when every relevant area is full                                     |
 | 🟢     | A future reservation does not take a spot until it starts                                                                                 |

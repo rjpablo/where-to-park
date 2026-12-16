@@ -39,6 +39,7 @@ import {
   type Area,
 } from '../../src/lib/areas';
 import { groupRatesByArea, ratesForListing, showAreaHeadings } from '../../src/lib/areaRates';
+import { assignedRateBlock } from '../../src/lib/areaRateAssign';
 
 type RateArea = Pick<Area, 'id' | 'name' | 'is_main' | 'vehicle_types'> & {
   sort_order?: number | null;
@@ -337,7 +338,14 @@ export default function RatesScreen() {
               title="Archive"
               size="small"
               variant="danger"
-              onPress={() => setConfirmArchive(rate.id)}
+              onPress={() => {
+                const block = assignedRateBlock(rate, areaName(rate.area_id));
+                if (block) {
+                  setRowError({ id: rate.id, message: block });
+                  return;
+                }
+                setConfirmArchive(rate.id);
+              }}
               testID={`archive-rate-${rate.name}`}
             />
           </>
@@ -346,7 +354,14 @@ export default function RatesScreen() {
             title="Deactivate"
             size="small"
             variant="outline"
-            onPress={() => setActive(rate, false)}
+            onPress={() => {
+              const block = assignedRateBlock(rate, areaName(rate.area_id));
+              if (block) {
+                setRowError({ id: rate.id, message: block });
+                return;
+              }
+              setActive(rate, false);
+            }}
             testID={`deactivate-rate-${rate.name}`}
           />
         )}
