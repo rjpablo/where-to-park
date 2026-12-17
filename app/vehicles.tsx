@@ -112,12 +112,14 @@ export default function VehiclesScreen() {
 
   const save = async (input: { name: string; vehicleType: VehicleType; plate: string }) => {
     if (!input.name || saving) return;
+    const editingId = sheet?.mode === 'edit' ? sheet.id : null;
     setSaving(true);
     const { data, error: rpcError } = await supabase.rpc('upsert_vehicle', {
       p_nickname: input.name,
       p_vehicle_type: input.vehicleType,
       p_plate: input.plate || null,
-      p_is_default: vehicles.length === 0,
+      p_vehicle_id: editingId,
+      p_is_default: editingId ? false : vehicles.length === 0,
     });
     setSaving(false);
     if (rpcError || data?.error) {
@@ -254,17 +256,15 @@ export default function VehiclesScreen() {
               color={theme.colors.text.primary}
             />
             <Text style={styles.rowTitle}>{v.nickname}</Text>
-            {!user ? (
-              <Pressable
-                onPress={() => openEdit(v.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`Edit ${v.nickname}`}
-                hitSlop={8}
-                testID={`vehicle-edit-${v.nickname}`}
-              >
-                <Ionicons name="pencil" size={20} color={theme.colors.primary} />
-              </Pressable>
-            ) : null}
+            <Pressable
+              onPress={() => openEdit(v.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${v.nickname}`}
+              hitSlop={8}
+              testID={`vehicle-edit-${v.nickname}`}
+            >
+              <Ionicons name="pencil" size={20} color={theme.colors.primary} />
+            </Pressable>
             <Pressable
               onPress={() => askDelete(v)}
               accessibilityRole="button"
