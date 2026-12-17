@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Alert,
   View,
   Text,
   StyleSheet,
@@ -72,15 +73,11 @@ export default function RatesScreen() {
   const [quoteError, setQuoteError] = React.useState<string | null>(null);
   // What the shown amount was quoted for (not the live inputs, which may be mid-edit).
   const [quotedFor, setQuotedFor] = React.useState('');
-  const [error, setError] = React.useState<string | null>(null);
   const [confirmArchive, setConfirmArchive] = React.useState<string | null>(null);
-  // Deactivate/archive errors show on the rate's own row.
-  const [rowError, setRowError] = React.useState<{ id: string; message: string } | null>(null);
   const [loading, setLoading] = React.useState(true);
   const load = React.useCallback(async () => {
-    setError(null);
     if (!locationId) {
-      setError('Pick a listing from My listings');
+      Alert.alert('Error', 'Pick a listing from My listings');
       setLoading(false);
       return;
     }
@@ -108,7 +105,7 @@ export default function RatesScreen() {
       if (rateErr) throw rateErr;
       setRates(rateRows || []);
     } catch (err: any) {
-      setError(err.message || 'Failed to load rates');
+      Alert.alert('Error', err.message || 'Failed to load rates');
     } finally {
       setLoading(false);
     }
@@ -179,14 +176,16 @@ export default function RatesScreen() {
   // Deactivate / re-activate a non-default rate (0048). The server refuses while an
   // open session (started or upcoming) has the rate chosen, and says how many.
   const setActive = async (rate: any, active: boolean) => {
-    setError(null);
-    setRowError(null);
     const { data, error: rpcError } = await supabase.rpc('set_rate_active', {
       p_rate_id: rate.id,
       p_active: active,
     });
+    if (data?.error === 'rate_assigned') {
+      Alert.alert('Assigned to an area', rateStatusErrorMessage(data));
+      return;
+    }
     if (rpcError || data?.error) {
-      setRowError({ id: rate.id, message: rpcError?.message || rateStatusErrorMessage(data) });
+      Alert.alert('Error', rpcError?.message || rateStatusErrorMessage(data));
       return;
     }
     showToast(`'${rate.name}' ${active ? 'is active again' : 'is now inactive'}`, 'success');
@@ -195,12 +194,14 @@ export default function RatesScreen() {
 
   // Archive = soft delete of an inactive rate: hidden here, kept for past sessions.
   const archive = async (rate: any) => {
-    setError(null);
-    setRowError(null);
     setConfirmArchive(null);
     const { data, error: rpcError } = await supabase.rpc('archive_rate', { p_rate_id: rate.id });
+    if (data?.error === 'rate_assigned') {
+      Alert.alert('Assigned to an area', rateStatusErrorMessage(data));
+      return;
+    }
     if (rpcError || data?.error) {
-      setRowError({ id: rate.id, message: rpcError?.message || rateStatusErrorMessage(data) });
+      Alert.alert('Error', rpcError?.message || rateStatusErrorMessage(data));
       return;
     }
     showToast(`'${rate.name}' archived`, 'success');
@@ -262,11 +263,6 @@ export default function RatesScreen() {
           {rate.effective_to ? formatLocalDate(rate.effective_to) : '—'}
         </Text>
       ) : null}
-      {rowError?.id === rate.id ? (
-        <Text style={styles.error} testID={`rate-error-${rate.name}`}>
-          {rowError?.message}
-        </Text>
-      ) : null}
       {confirmArchive === rate.id ? (
         <View style={styles.confirm} testID={`archive-confirm-${rate.name}`}>
           <Text style={styles.meta}>
@@ -309,12 +305,12 @@ export default function RatesScreen() {
                 size="small"
                 variant="danger"
                 onPress={() => {
-                  const block = assignedRateBlock(rate, areaName(rate.area_id));
-                  if (block) {
-                    setRowError({ id: rate.id, message: block });
-                    return;
-                  }
-                  setConfirmArchive(rate.id);
+                const block = assignedRateBlock(rate, areaName(rate.area_id));
+                if (block) {
+                  Alert.alert('Assigned to an area', block);
+                  return;
+                }
+                setConfirmArchive(rate.id);
                 }}
                 testID={`archive-rate-${rate.name}`}
               />
@@ -325,12 +321,12 @@ export default function RatesScreen() {
               size="small"
               variant="outline"
               onPress={() => {
-                const block = assignedRateBlock(rate, areaName(rate.area_id));
-                if (block) {
-                  setRowError({ id: rate.id, message: block });
-                  return;
-                }
-                setActive(rate, false);
+              const block = assignedRateBlock(rate, areaName(rate.area_id));
+              if (block) {
+                Alert.alert('Assigned to an area', block);
+                return;
+              }
+              setActive(rate, false);
               }}
               testID={`deactivate-rate-${rate.name}`}
             />
@@ -401,12 +397,6 @@ export default function RatesScreen() {
         style={styles.previewButton}
         testID="quote-preview-open"
       />
-
-      {error ? (
-        <Text style={styles.error} testID="rates-error">
-          {error}
-        </Text>
-      ) : null}
 
       <Modal
         visible={previewOpen}
@@ -641,5 +631,4 @@ const styles = StyleSheet.create({
   sheetHeading: { ...theme.typography.h3, flex: 1 },
   close: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
   quoteAmount: { ...theme.typography.h3, color: theme.colors.primary, marginTop: theme.spacing.md },
-  error: { ...theme.typography.body, color: theme.colors.danger, marginTop: theme.spacing.md },
 });

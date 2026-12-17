@@ -1,5 +1,13 @@
 import React from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity } from 'react-native';
+import {
+  Alert,
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  ScrollView,
+  TouchableOpacity,
+} from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { DateTimeField } from '../../src/components/DateTimeField';
@@ -40,7 +48,6 @@ export default function RateEditScreen() {
   const [existing, setExisting] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(!!rateId);
   const [saving, setSaving] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
 
   const set = <K extends keyof RateFormValues>(k: K, x: RateFormValues[K]) =>
     setV((cur) => ({ ...cur, [k]: x }));
@@ -51,7 +58,7 @@ export default function RateEditScreen() {
 
   React.useEffect(() => {
     if (!locationId) {
-      setError('Pick a listing from My listings');
+      Alert.alert('Error', 'Pick a listing from My listings');
       setLoading(false);
       return;
     }
@@ -66,8 +73,9 @@ export default function RateEditScreen() {
             .single()
         : { data: null, error: null };
       if (cancelled) return;
+      let message: string | null = null;
       if (rateId) {
-        if (rate.error || !rate.data) setError('Rate not found');
+        if (rate.error || !rate.data) message = 'Rate not found';
         else {
           setExisting(rate.data);
           setV(formFromRate(rate.data));
@@ -81,7 +89,10 @@ export default function RateEditScreen() {
       if (cancelled) return;
       const found = (areaRows || []).find((a: any) => a.id === areaId) ?? null;
       setArea(found);
-      if (!rate.data?.is_default && !found) setError('Pick an area on the Rates page first.');
+      if (!message && !rate.data?.is_default && !found) {
+        message = 'Pick an area on the Rates page first.';
+      }
+      if (message) Alert.alert('Error', message);
       setLoading(false);
     })();
     return () => {
@@ -96,9 +107,11 @@ export default function RateEditScreen() {
 
   const save = async () => {
     if (!locationId) return;
-    setError(null);
     const dateErr = rateDatesError(v);
-    if (dateErr) return setError(dateErr);
+    if (dateErr) {
+      Alert.alert('Error', dateErr);
+      return;
+    }
     setSaving(true);
     const { data, error: rpcError } = await supabase.rpc(
       'upsert_rate',
@@ -106,7 +119,7 @@ export default function RateEditScreen() {
     );
     setSaving(false);
     if (rpcError || data?.error) {
-      setError(rpcError?.message || rateErrorMessage(data?.error));
+      Alert.alert('Error', rpcError?.message || rateErrorMessage(data?.error));
       return;
     }
     backToRates();
@@ -268,12 +281,6 @@ export default function RateEditScreen() {
         disabled={saving}
         testID="rate-save"
       />
-
-      {error ? (
-        <Text style={styles.error} testID="rate-edit-error">
-          {error}
-        </Text>
-      ) : null}
     </ScrollView>
   );
 }
@@ -317,5 +324,4 @@ const styles = StyleSheet.create({
   typeChipOn: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   typeChipText: { ...theme.typography.caption, color: theme.colors.text.primary },
   typeChipTextOn: { color: '#fff' },
-  error: { ...theme.typography.body, color: theme.colors.danger, marginTop: theme.spacing.md },
 });
