@@ -9,7 +9,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import type { DropdownOption } from '../lib/searchFilters';
 import { theme } from '../lib/theme';
 
@@ -31,6 +31,8 @@ type Props<T extends string> = {
   testID?: string;
   /** Extra chip style (e.g. full width for long options). */
   style?: StyleProp<ViewStyle>;
+  /** Shown at the bottom of the menu. The vehicle menu uses it to open Vehicles. */
+  onEdit?: () => void;
 };
 
 /** Chip that opens a list of options (filters: 'All' = no filter; also used for settings). */
@@ -43,6 +45,7 @@ export function FilterDropdown<T extends string>({
   highlightActive = true,
   testID,
   style,
+  onEdit,
 }: Props<T>) {
   const [open, setOpen] = React.useState(false);
   // No options yet (still loading): an empty chip instead of a crash.
@@ -102,6 +105,21 @@ export function FilterDropdown<T extends string>({
                 </TouchableOpacity>
               );
             })}
+            {onEdit ? (
+              <TouchableOpacity
+                style={styles.edit}
+                onPress={() => {
+                  setOpen(false);
+                  onEdit();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Edit vehicles"
+                testID={testID ? `${testID}-edit` : undefined}
+              >
+                <Ionicons name="pencil" size={18} color={theme.colors.primary} />
+                <Text style={styles.editText}>edit vehicles</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </Pressable>
       </Modal>
@@ -154,4 +172,15 @@ const styles = StyleSheet.create({
   optionText: { ...theme.typography.body, flex: 1 },
   optionTextSelected: { fontWeight: '700', color: theme.colors.primary },
   check: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '700' },
+  edit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.colors.border,
+    marginTop: theme.spacing.xs,
+    paddingVertical: 14,
+  },
+  editText: { ...theme.typography.body, fontWeight: '600', color: theme.colors.primary },
 });

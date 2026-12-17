@@ -9,6 +9,15 @@ import { useAuthStore } from '../src/stores/authStore';
 import { showToast } from '../src/stores/toastStore';
 import { theme } from '../src/lib/theme';
 import { useBottomInset } from '../src/hooks/useBottomInset';
+import {
+  addGuestVehicle,
+  createGuestVehicleId,
+  editGuestVehicle,
+  loadGuestVehicles,
+  markGuestVehicleCurrent,
+  removeGuestVehicle,
+  storeGuestVehicles,
+} from '../src/lib/guestVehicle';
 import { isVehicleType, type VehicleType } from '../src/lib/searchFilters';
 import {
   currentVehicleDelete,
@@ -22,12 +31,14 @@ const KEEP_CURRENT =
   'Add another vehicle and mark it current before deleting this one.';
 
 type PendingDelete = { kind: 'delete' | 'choose'; id: string; name: string };
+type VehicleSheet = { mode: 'add' } | { mode: 'edit'; id: string };
+type VehicleInput = { name: string; vehicleType: VehicleType; plate: string };
 
 export default function VehiclesScreen() {
   const bottomInset = useBottomInset(theme.spacing.lg);
-  const { user, initialize } = useAuthStore();
+  const { user, initialize, initialized } = useAuthStore();
   const [vehicles, setVehicles] = React.useState<any[]>([]);
-  const [adding, setAdding] = React.useState(false);
+  const [sheet, setSheet] = React.useState<VehicleSheet | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [pendingDelete, setPendingDelete] = React.useState<PendingDelete | null>(null);
   const [deleting, setDeleting] = React.useState(false);
@@ -35,6 +46,12 @@ export default function VehiclesScreen() {
   const [loading, setLoading] = React.useState(true);
 
   const load = React.useCallback(async () => {
+    if (!initialized) return;
+    if (!user) {
+      setVehicles(orderSavedVehicles(await loadGuestVehicles()));
+      setLoading(false);
+      return;
+    }
     const { data, error: fetchError } = await supabase
       .from('vehicles')
       .select('*')
@@ -49,21 +66,55 @@ export default function VehiclesScreen() {
     }
     setVehicles(rows);
     setLoading(false);
-  }, []);
+  }, [initialized, user]);
 
   React.useEffect(() => {
-    initialize();
-    load();
-  }, [initialize, load]);
+    void initialize();
+  }, [initialize]);
+
+  React.useEffect(() => {
+    if (!initialized) return;
+    void load();
+  }, [initialized, load]);
 
   const openAdd = () => {
     setError(null);
-    setAdding(true);
+    setSheet({ mode: 'add' });
   };
 
-  const closeAdd = () => {
+  const openEdit = (id: string) => {
+    setError(null);
+    setSheet({ mode: 'edit', id });
+  };
+
+  const closeSheet = () => {
     if (saving) return;
-    setAdding(false);
+    setSheet(null);
+  };
+
+  const saveGuest = async (input: VehicleInput) => {
+    if (!input.name || saving) return;
+    setSaving(true);
+    const current = await loadGuestVehicles();
+    const next =
+      sheet?.mode === 'edit'
+        ? editGuestVehicle(current, sheet.id, input)
+        : addGuestVehicle(current, input, createGuestVehicleId());
+    if (!next || !(await storeGuestVehicles(next))) {
+      setSaving(false);
+      setError('Could not save that vehicle');
+      return;
+    }
+    if (sheet?.mode !== 'edit') {
+      logActivity('vehicle_add', {
+        source: 'vehicles',
+        metadata: { vehicle_type: input.vehicleType },
+      });
+    }
+    setSaving(false);
+    setError(null);
+    setSheet(null);
+    await load();
   };
 
   const save = async (input: { name: string; vehicleType: VehicleType; plate: string }) => {
@@ -85,12 +136,26 @@ export default function VehiclesScreen() {
       metadata: { vehicle_type: input.vehicleType },
     });
     setError(null);
-    setAdding(false);
+    setSheet(null);
     await load();
   };
 
   const makeCurrent = async (id: string) => {
     const chosen = vehicles.find((row) => row.id === id);
+    if (!user) {
+      const next = markGuestVehicleCurrent(await loadGuestVehicles(), id);
+      if (!(await storeGuestVehicles(next))) {
+        setError('Could not mark that vehicle current');
+        return;
+      }
+      logActivity('vehicle_select', {
+        source: 'vehicles',
+        metadata: chosen?.vehicle_type ? { vehicle_type: chosen.vehicle_type } : {},
+      });
+      setError(null);
+      await load();
+      return;
+    }
     const { data, error: rpcError } = await supabase.rpc('set_default_vehicle', {
       p_vehicle_id: id,
     });
@@ -121,6 +186,28 @@ export default function VehiclesScreen() {
   };
 
   const removeVehicle = async (id: string) => {
+    if (!user) {
+      setDeleting(true);
+      const next = removeGuestVehicle(await loadGuestVehicles(), id);
+      if (next === 'keep') {
+        setDeleting(false);
+        setPendingDelete(null);
+        Alert.alert('Current vehicle', KEEP_CURRENT);
+        return;
+      }
+      if (!(await storeGuestVehicles(next))) {
+        setDeleting(false);
+        setPendingDelete(null);
+        setError('Could not delete that vehicle');
+        return;
+      }
+      setDeleting(false);
+      setPendingDelete(null);
+      setError(null);
+      showToast('Vehicle deleted', 'success');
+      await load();
+      return;
+    }
     setDeleting(true);
     const { data, error: rpcError } = await supabase.rpc('delete_vehicle', { p_vehicle_id: id });
     setDeleting(false);
@@ -146,6 +233,18 @@ export default function VehiclesScreen() {
 
   const chooseCurrentAndDelete = async (nextId: string) => {
     if (!pendingDelete) return;
+    if (!user) {
+      setDeleting(true);
+      const marked = markGuestVehicleCurrent(await loadGuestVehicles(), nextId);
+      if (!(await storeGuestVehicles(marked))) {
+        setDeleting(false);
+        setError('Could not mark that vehicle current');
+        return;
+      }
+      setDeleting(false);
+      await removeVehicle(pendingDelete.id);
+      return;
+    }
     setDeleting(true);
     const marked = await supabase.rpc('set_default_vehicle', { p_vehicle_id: nextId });
     if (marked.error || marked.data?.error) {
@@ -166,8 +265,6 @@ export default function VehiclesScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="vehicles-ready">
-      {!user ? <Text style={styles.signIn}>Sign in to save vehicles</Text> : null}
-
       {vehicles.map((v) => (
         <View key={v.id} style={styles.card} testID={`vehicle-row-${v.nickname}`}>
           <View style={styles.titleRow}>
@@ -177,6 +274,17 @@ export default function VehiclesScreen() {
               color={theme.colors.text.primary}
             />
             <Text style={styles.rowTitle}>{v.nickname}</Text>
+            {!user ? (
+              <Pressable
+                onPress={() => openEdit(v.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${v.nickname}`}
+                hitSlop={8}
+                testID={`vehicle-edit-${v.nickname}`}
+              >
+                <Ionicons name="pencil" size={20} color={theme.colors.primary} />
+              </Pressable>
+            ) : null}
             <Pressable
               onPress={() => askDelete(v)}
               accessibilityRole="button"
@@ -216,20 +324,39 @@ export default function VehiclesScreen() {
         testID="vehicle-add-open"
       />
 
-      {error && !adding ? <Text style={styles.error}>{error}</Text> : null}
+      {error && !sheet ? <Text style={styles.error}>{error}</Text> : null}
 
       <VehicleDetailsSheet
-        visible={adding}
-        title="Add vehicle"
-        initialName={nextVehicleName(vehicles.map((row) => String(row.nickname ?? '')))}
+        visible={sheet != null}
+        title={sheet?.mode === 'edit' ? 'Edit vehicle' : 'Add vehicle'}
+        initialName={
+          sheet?.mode === 'edit'
+            ? String(vehicles.find((row) => row.id === sheet.id)?.nickname ?? '')
+            : nextVehicleName(vehicles.map((row) => String(row.nickname ?? '')))
+        }
+        initialPlate={
+          sheet?.mode === 'edit'
+            ? String(vehicles.find((row) => row.id === sheet.id)?.plate ?? '')
+            : ''
+        }
+        initialVehicleType={
+          sheet?.mode === 'edit' &&
+          isVehicleType(vehicles.find((row) => row.id === sheet.id)?.vehicle_type)
+            ? vehicles.find((row) => row.id === sheet.id)?.vehicle_type
+            : 'car'
+        }
         saving={saving}
-        error={adding ? error : null}
-        onClose={closeAdd}
+        error={sheet ? error : null}
+        onClose={closeSheet}
         onSave={(input) => {
           if (!isVehicleType(input.vehicleType)) return;
+          if (!user) {
+            void saveGuest(input);
+            return;
+          }
           void save(input);
         }}
-        testID="vehicle-add-sheet"
+        testID={sheet?.mode === 'edit' ? 'vehicle-edit-sheet' : 'vehicle-add-sheet'}
       />
 
       <Modal
@@ -309,11 +436,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
     paddingHorizontal: theme.spacing.lg,
     paddingTop: theme.spacing.lg,
-  },
-  signIn: {
-    ...theme.typography.bodySmall,
-    color: theme.colors.text.secondary,
-    marginBottom: theme.spacing.lg,
   },
   addButton: { alignSelf: 'center', marginTop: theme.spacing.sm },
   meta: {

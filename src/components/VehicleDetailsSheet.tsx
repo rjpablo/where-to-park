@@ -25,9 +25,13 @@ type Props = {
   visible: boolean;
   title: string;
   initialName: string;
+  initialPlate?: string;
+  initialVehicleType?: VehicleType;
   saving: boolean;
   error: string | null;
   onClose: () => void;
+  /** When false, the backdrop, Close, and the device back button leave the form open. */
+  canClose?: boolean;
   onSave: (input: { name: string; vehicleType: VehicleType; plate: string }) => void;
   testID?: string;
 };
@@ -37,9 +41,12 @@ export function VehicleDetailsSheet({
   visible,
   title,
   initialName,
+  initialPlate = '',
+  initialVehicleType = 'car',
   saving,
   error,
   onClose,
+  canClose = true,
   onSave,
   testID = 'vehicle-details',
 }: Props) {
@@ -55,6 +62,10 @@ export function VehicleDetailsSheet({
   const focused = React.useRef<Field | null>(null);
   const windowHeight = useWindowDimensions().height;
   keyboardHeightRef.current = keyboardHeight;
+  const requestClose = () => {
+    if (!canClose || saving) return;
+    onClose();
+  };
 
   React.useEffect(() => {
     if (!visible) return undefined;
@@ -116,10 +127,10 @@ export function VehicleDetailsSheet({
   React.useEffect(() => {
     if (!visible) return;
     setName(initialName);
-    setPlate('');
-    setVehicleType('car');
+    setPlate(initialPlate);
+    setVehicleType(initialVehicleType);
     setKeyboardHeight(0);
-  }, [visible, initialName]);
+  }, [visible, initialName, initialPlate, initialVehicleType]);
 
   const focusProps = (field: Field) => ({
     ref: (node: TextInput | null) => {
@@ -134,13 +145,13 @@ export function VehicleDetailsSheet({
   const sheetMax = Math.max(240, Math.min(windowHeight * 0.85, windowHeight - keyboardHeight - 8));
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={requestClose}>
       <View style={[styles.backdrop, { paddingBottom: keyboardHeight }]}>
         <TouchableOpacity
           style={styles.backdropTap}
-          onPress={onClose}
-          disabled={saving}
-          accessibilityLabel="Close vehicle details"
+          onPress={requestClose}
+          disabled={canClose && saving}
+          accessibilityLabel={canClose ? 'Close vehicle details' : undefined}
         />
         <View
           style={[styles.sheet, { maxHeight: sheetMax }, keyboardHeight > 0 && { height: sheetMax }]}
@@ -148,14 +159,16 @@ export function VehicleDetailsSheet({
         >
           <View style={styles.titleRow}>
             <Text style={styles.heading}>{title}</Text>
-            <TouchableOpacity
-              onPress={onClose}
-              disabled={saving}
-              accessibilityRole="button"
-              testID={`${testID}-close`}
-            >
-              <Text style={styles.close}>Close</Text>
-            </TouchableOpacity>
+            {canClose ? (
+              <TouchableOpacity
+                onPress={requestClose}
+                disabled={saving}
+                accessibilityRole="button"
+                testID={`${testID}-close`}
+              >
+                <Text style={styles.close}>Close</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
           <View ref={frameRef} style={keyboardHeight > 0 ? styles.formScroll : undefined}>
           <ScrollView
