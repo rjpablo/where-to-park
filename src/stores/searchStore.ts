@@ -68,8 +68,8 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     distanceKm: DEFAULT_DISTANCE_KM,
   },
   sortBy: 'distance',
-  // A parking search snaps this to Minimized. It stays here until that search.
-  sheetPosition: 'normal',
+  // Minimized until a search, and a search leaves it there.
+  sheetPosition: 'minimized',
   cameraPosition: null,
   searchOrigin: null,
   lastSearch: null,

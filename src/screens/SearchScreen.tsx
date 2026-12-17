@@ -125,6 +125,9 @@ import webHost from '../../web-host.json';
 /** The public site: shared links and the canonical address use it. */
 const SITE_ORIGIN = `https://${webHost.hosts[0]}`;
 
+const NO_SEARCH_YET =
+  'Search for a location or move the map and then select "Search this area" to search for parking spots';
+
 // Results sheet, three modes (snap points, drag the handle between them):
 // - Minimized: fits its top part (title, summary, one row of filters, distance slider);
 // - Normal: 65% of the search screen (the area below the header); every new search
@@ -670,17 +673,20 @@ export function SearchScreen() {
   const [savedVehicles, setSavedVehicles] = useState<
     { id: string; nickname: string; vehicle_type: string; is_default: boolean }[]
   >([]);
+  const [vehiclesReady, setVehiclesReady] = useState(false);
   const [vehicleFormOpen, setVehicleFormOpen] = useState(false);
   const [vehicleSaving, setVehicleSaving] = useState(false);
   const [vehicleFormError, setVehicleFormError] = useState<string | null>(null);
   const vehicleFormDismissed = useRef(false);
   useEffect(() => {
     vehicleFormDismissed.current = false;
+    setVehiclesReady(false);
   }, [authUserId]);
 
   const showVehicleRows = useCallback(
     (rows: { id: string; nickname: string; vehicle_type: string; is_default: boolean }[]) => {
       setSavedVehicles(rows);
+      setVehiclesReady(true);
       const current = currentSavedVehicle(rows);
       if (!linkSetVehicle.current) {
         setFilters({
@@ -805,6 +811,9 @@ export function SearchScreen() {
 
   useEffect(() => {
     if (!location) return;
+    // The opening search waits until a saved vehicle is selected. Saving one,
+    // or picking a place after that, runs the search.
+    if (!vehiclesReady || !currentSavedVehicle(savedVehicles)) return;
     // Each search recomputes the slider max from the visible map. The first search
     // and a chosen place start at 1.5 km. Search this area uses the visible map,
     // capped at the search limit. A filter or sort re-run keeps the user's value.
@@ -863,7 +872,16 @@ export function SearchScreen() {
     search(location.lat, location.lng, Math.round(filters.distanceKm * 1000));
     // searchNonce forces a re-run (e.g. Search this area on the same centre).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, sortBy, location?.lat, location?.lng, searchNonce, search]);
+  }, [
+    filters,
+    sortBy,
+    location?.lat,
+    location?.lng,
+    searchNonce,
+    search,
+    vehiclesReady,
+    savedVehicles,
+  ]);
 
   const renderSheetHandle = useCallback(() => {
     const minimized = sheetShowsMoreDetails(sheetPosition);
@@ -1292,12 +1310,18 @@ export function SearchScreen() {
                       Search Result
                     </Text>
                     <Text
-                      style={styles.sheetSummary}
-                      numberOfLines={1}
+                      style={[styles.sheetSummary, !lastSearch && styles.sheetPrompt]}
+                      numberOfLines={lastSearch ? 1 : undefined}
                       testID="search-summary"
                       accessibilityLiveRegion="polite"
                     >
-                      {loading ? 'Searching…' : error ? 'Search failed' : searchSummary(shown)}
+                      {loading
+                        ? 'Searching…'
+                        : !lastSearch
+                          ? NO_SEARCH_YET
+                          : error
+                            ? 'Search failed'
+                            : searchSummary(shown)}
                     </Text>
                   </View>
                   {location ? (
@@ -1447,15 +1471,17 @@ export function SearchScreen() {
               ListEmptyComponent={
                 <View style={styles.emptyState}>
                   <Text style={styles.emptyText}>
-                    {loading
-                      ? 'Searching...'
-                      : error
-                        ? `Error: ${error}`
-                        : !location
-                          ? deviceLocationPending(permission, !!userLocation)
-                            ? 'Finding your location…'
-                            : 'Location is not available. Search for a place.'
-                          : 'No listings found. Update the filters or update the search area.'}
+                    {!lastSearch
+                      ? NO_SEARCH_YET
+                      : loading
+                        ? 'Searching...'
+                        : error
+                          ? `Error: ${error}`
+                          : !location
+                            ? deviceLocationPending(permission, !!userLocation)
+                              ? 'Finding your location…'
+                              : 'Location is not available. Search for a place.'
+                            : 'No listings found. Update the filters or update the search area.'}
                   </Text>
                 </View>
               }
@@ -1470,6 +1496,7 @@ export function SearchScreen() {
           initialName={nextVehicleName(savedVehicles.map((vehicle) => vehicle.nickname))}
           saving={vehicleSaving}
           error={vehicleFormError}
+          plateLink
           canClose={savedVehicles.length > 0}
           onClose={() => {
             if (savedVehicles.length === 0) return;
@@ -1654,6 +1681,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
+  sheetPrompt: { fontWeight: '400' },
   vehicleDropdown: {
     alignSelf: 'center',
     maxWidth: 220,
