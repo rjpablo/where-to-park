@@ -114,6 +114,7 @@ test('rate status errors: in-use count, default, archive (0048)', async () => {
     /can't be deactivated/
   );
   assert.match(rateErrorMessage('archive_needs_inactive'), /Deactivate the rate/);
+  assert.match(rateErrorMessage('rate_assigned'), /assigned to an area/);
 });
 
 test('rateSummary: Rates screen wording for every type; null only when amounts are missing', () => {

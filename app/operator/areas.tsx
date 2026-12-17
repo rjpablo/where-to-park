@@ -134,7 +134,6 @@ export default function AreasScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="areas-ready">
       <View style={styles.head}>
-        <Text style={styles.subtitle}>{locationName}</Text>
         <Button title="+ New area" onPress={openAdd} testID="area-add-open" />
       </View>
 
@@ -273,11 +272,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: theme.spacing.sm,
     marginBottom: theme.spacing.lg,
-  },
-  subtitle: {
-    ...theme.typography.body,
-    color: theme.colors.text.secondary,
-    flex: 1,
   },
   input: {
     borderWidth: 1,

@@ -1,35 +1,34 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  ScrollView,
-  Modal,
-  TouchableOpacity,
-} from 'react-native';
+import { Alert, View, Text, StyleSheet, ScrollView, Modal, Pressable } from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Button } from '../src/components/Button';
+import { VehicleDetailsSheet } from '../src/components/VehicleDetailsSheet';
 import { supabase } from '../src/lib/supabase';
 import { useAuthStore } from '../src/stores/authStore';
 import { showToast } from '../src/stores/toastStore';
 import { theme } from '../src/lib/theme';
 import { useBottomInset } from '../src/hooks/useBottomInset';
+import { isVehicleType, type VehicleType } from '../src/lib/searchFilters';
+import {
+  currentVehicleDelete,
+  nextVehicleName,
+  orderSavedVehicles,
+  vehicleToMakeCurrent,
+  vehicleTypeIcon,
+} from '../src/lib/savedVehicles';
 
-const TYPES = ['car', 'suv', 'van', 'motorcycle', 'truck'] as const;
+const KEEP_CURRENT =
+  'Add another vehicle and mark it current before deleting this one.';
+
+type PendingDelete = { kind: 'delete' | 'choose'; id: string; name: string };
 
 export default function VehiclesScreen() {
-  // Edge-to-edge: the content ends just above the navigation bar (one inset).
   const bottomInset = useBottomInset(theme.spacing.lg);
   const { user, initialize } = useAuthStore();
   const [vehicles, setVehicles] = React.useState<any[]>([]);
-  const [nickname, setNickname] = React.useState('My car');
-  const [plate, setPlate] = React.useState('');
-  const [type, setType] = React.useState<(typeof TYPES)[number]>('car');
   const [adding, setAdding] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  const [pendingDelete, setPendingDelete] = React.useState<{ id: string; name: string } | null>(
-    null
-  );
+  const [pendingDelete, setPendingDelete] = React.useState<PendingDelete | null>(null);
   const [deleting, setDeleting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -39,9 +38,15 @@ export default function VehiclesScreen() {
       .from('vehicles')
       .select('*')
       .is('deleted_at', null)
-      .order('is_default', { ascending: false });
+      .order('created_at', { ascending: true });
     if (fetchError) setError(fetchError.message);
-    setVehicles(data || []);
+    let rows = orderSavedVehicles(data || []);
+    const repair = vehicleToMakeCurrent(rows);
+    if (repair) {
+      await supabase.rpc('set_default_vehicle', { p_vehicle_id: repair });
+      rows = orderSavedVehicles(rows.map((row) => ({ ...row, is_default: row.id === repair })));
+    }
+    setVehicles(rows);
     setLoading(false);
   }, []);
 
@@ -51,9 +56,6 @@ export default function VehiclesScreen() {
   }, [initialize, load]);
 
   const openAdd = () => {
-    setNickname('My car');
-    setPlate('');
-    setType('car');
     setError(null);
     setAdding(true);
   };
@@ -63,13 +65,13 @@ export default function VehiclesScreen() {
     setAdding(false);
   };
 
-  const save = async () => {
-    if (!nickname.trim() || saving) return;
+  const save = async (input: { name: string; vehicleType: VehicleType; plate: string }) => {
+    if (!input.name || saving) return;
     setSaving(true);
     const { data, error: rpcError } = await supabase.rpc('upsert_vehicle', {
-      p_nickname: nickname.trim(),
-      p_vehicle_type: type,
-      p_plate: plate.trim() || null,
+      p_nickname: input.name,
+      p_vehicle_type: input.vehicleType,
+      p_plate: input.plate || null,
       p_is_default: vehicles.length === 0,
     });
     setSaving(false);
@@ -82,15 +84,46 @@ export default function VehiclesScreen() {
     await load();
   };
 
-  const makeDefault = async (id: string) => {
-    await supabase.rpc('set_default_vehicle', { p_vehicle_id: id });
+  const makeCurrent = async (id: string) => {
+    const { data, error: rpcError } = await supabase.rpc('set_default_vehicle', {
+      p_vehicle_id: id,
+    });
+    if (rpcError || data?.error) {
+      setError(rpcError?.message || 'Could not mark that vehicle current');
+      return;
+    }
+    setError(null);
     await load();
+  };
+
+  const askDelete = (vehicle: { id: string; nickname: string; is_default?: boolean | null }) => {
+    const others = vehicles.filter((row) => row.id !== vehicle.id);
+    const choice = currentVehicleDelete(!!vehicle.is_default, others.length);
+    if (choice === 'keep') {
+      Alert.alert('Current vehicle', KEEP_CURRENT);
+      return;
+    }
+    setPendingDelete({
+      kind: choice === 'choose' ? 'choose' : 'delete',
+      id: vehicle.id,
+      name: vehicle.nickname,
+    });
   };
 
   const removeVehicle = async (id: string) => {
     setDeleting(true);
     const { data, error: rpcError } = await supabase.rpc('delete_vehicle', { p_vehicle_id: id });
     setDeleting(false);
+    if (data?.error === 'choose_current') {
+      const name = vehicles.find((row) => row.id === id)?.nickname ?? 'this vehicle';
+      setPendingDelete({ kind: 'choose', id, name });
+      return;
+    }
+    if (data?.error === 'keep_current') {
+      setPendingDelete(null);
+      Alert.alert('Current vehicle', KEEP_CURRENT);
+      return;
+    }
     setPendingDelete(null);
     if (rpcError || data?.error) {
       setError(rpcError?.message || 'Could not delete that vehicle');
@@ -99,6 +132,18 @@ export default function VehiclesScreen() {
     setError(null);
     showToast('Vehicle deleted', 'success');
     await load();
+  };
+
+  const chooseCurrentAndDelete = async (nextId: string) => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    const marked = await supabase.rpc('set_default_vehicle', { p_vehicle_id: nextId });
+    if (marked.error || marked.data?.error) {
+      setDeleting(false);
+      setError(marked.error?.message || 'Could not mark that vehicle current');
+      return;
+    }
+    await removeVehicle(pendingDelete.id);
   };
 
   if (loading) {
@@ -110,102 +155,75 @@ export default function VehiclesScreen() {
   }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={bottomInset}
-      testID="vehicles-ready"
-    >
-      <View style={styles.head}>
-        {!user ? <Text style={styles.signIn}>Sign in to save vehicles</Text> : null}
-        <Button title="+ New vehicle" onPress={openAdd} testID="vehicle-add-open" />
-      </View>
+    <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="vehicles-ready">
+      {!user ? <Text style={styles.signIn}>Sign in to save vehicles</Text> : null}
 
       {vehicles.map((v) => (
         <View key={v.id} style={styles.card} testID={`vehicle-row-${v.nickname}`}>
-          <Text style={styles.rowTitle}>
-            {v.nickname} {v.is_default ? '(default)' : ''}
-          </Text>
+          <View style={styles.titleRow}>
+            <MaterialCommunityIcons
+              name={vehicleTypeIcon(String(v.vehicle_type ?? ''))}
+              size={22}
+              color={theme.colors.text.primary}
+            />
+            <Text style={styles.rowTitle}>{v.nickname}</Text>
+            <Pressable
+              onPress={() => askDelete(v)}
+              accessibilityRole="button"
+              accessibilityLabel={`Delete ${v.nickname}`}
+              hitSlop={8}
+              testID={`vehicle-delete-${v.nickname}`}
+            >
+              <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
+            </Pressable>
+          </View>
           <Text style={styles.meta}>
             {v.vehicle_type}
             {v.plate ? ` · ${v.plate}` : ''}
           </Text>
-          <View style={styles.actions}>
-            {!v.is_default ? (
-              <Button title="Make default" size="small" onPress={() => makeDefault(v.id)} />
-            ) : null}
+          {v.is_default ? (
+            <Text style={styles.current} testID={`vehicle-current-${v.nickname}`}>
+              (current vehicle)
+            </Text>
+          ) : null}
+          {!v.is_default ? (
             <Button
-              title="Delete"
+              title="Mark as current"
               size="small"
               variant="outline"
-              onPress={() => setPendingDelete({ id: v.id, name: v.nickname })}
-              testID={`vehicle-delete-${v.nickname}`}
+              onPress={() => makeCurrent(v.id)}
+              testID={`vehicle-make-current-${v.nickname}`}
             />
-          </View>
+          ) : null}
         </View>
       ))}
 
+      <Button
+        title="New vehicle"
+        icon="add"
+        onPress={openAdd}
+        style={styles.addButton}
+        testID="vehicle-add-open"
+      />
+
       {error && !adding ? <Text style={styles.error}>{error}</Text> : null}
 
-      <Modal visible={adding} transparent animationType="slide" onRequestClose={closeAdd}>
-        <View style={styles.sheetBackdrop}>
-          <TouchableOpacity
-            style={styles.backdropTap}
-            onPress={closeAdd}
-            accessibilityLabel="Close add vehicle"
-          />
-          <View style={[styles.sheet, bottomInset]} testID="vehicle-add-sheet">
-            <View style={styles.sheetTitleRow}>
-              <Text style={styles.sheetHeading}>Add vehicle</Text>
-              <TouchableOpacity
-                onPress={closeAdd}
-                disabled={saving}
-                accessibilityRole="button"
-                testID="vehicle-add-close"
-              >
-                <Text style={styles.close}>Close</Text>
-              </TouchableOpacity>
-            </View>
-            <ScrollView keyboardShouldPersistTaps="handled">
-              <TextInput
-                style={styles.input}
-                value={nickname}
-                onChangeText={setNickname}
-                placeholder="Nickname"
-                testID="vehicle-nickname"
-              />
-              <TextInput
-                style={styles.input}
-                value={plate}
-                onChangeText={setPlate}
-                placeholder="Plate"
-                testID="vehicle-plate"
-              />
-              <View style={styles.row}>
-                {TYPES.map((t) => (
-                  <Button
-                    key={t}
-                    title={t}
-                    size="small"
-                    variant={type === t ? 'primary' : 'outline'}
-                    onPress={() => setType(t)}
-                  />
-                ))}
-              </View>
-              {error ? <Text style={styles.error}>{error}</Text> : null}
-              <Button
-                title="Save vehicle"
-                onPress={save}
-                loading={saving}
-                disabled={!nickname.trim()}
-                testID="vehicle-save"
-              />
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      <VehicleDetailsSheet
+        visible={adding}
+        title="Add vehicle"
+        initialName={nextVehicleName(vehicles.map((row) => String(row.nickname ?? '')))}
+        saving={saving}
+        error={adding ? error : null}
+        onClose={closeAdd}
+        onSave={(input) => {
+          if (!isVehicleType(input.vehicleType)) return;
+          void save(input);
+        }}
+        testID="vehicle-add-sheet"
+      />
 
       <Modal
-        visible={!!pendingDelete}
+        visible={pendingDelete?.kind === 'delete'}
         transparent
         animationType="fade"
         onRequestClose={() => !deleting && setPendingDelete(null)}
@@ -224,14 +242,50 @@ export default function VehiclesScreen() {
               disabled={deleting}
               testID="vehicle-delete-confirm"
             />
-            <TouchableOpacity
+            <Pressable
               onPress={() => setPendingDelete(null)}
               disabled={deleting}
               style={styles.cancel}
               testID="vehicle-delete-cancel"
             >
               <Text style={styles.cancelText}>Cancel</Text>
-            </TouchableOpacity>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={pendingDelete?.kind === 'choose'}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !deleting && setPendingDelete(null)}
+      >
+        <View style={styles.dialogBackdrop}>
+          <View style={styles.dialog} testID="vehicle-choose-current">
+            <Text style={styles.dialogTitle}>Choose a current vehicle</Text>
+            <Text style={styles.dialogBody}>
+              Delete '{pendingDelete?.name}' after you choose which vehicle becomes current.
+            </Text>
+            {vehicles
+              .filter((row) => row.id !== pendingDelete?.id)
+              .map((row) => (
+                <Button
+                  key={row.id}
+                  title={row.nickname}
+                  variant="outline"
+                  onPress={() => chooseCurrentAndDelete(row.id)}
+                  disabled={deleting}
+                  testID={`vehicle-choose-${row.nickname}`}
+                />
+              ))}
+            <Pressable
+              onPress={() => setPendingDelete(null)}
+              disabled={deleting}
+              style={styles.cancel}
+              testID="vehicle-choose-cancel"
+            >
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
           </View>
         </View>
       </Modal>
@@ -246,16 +300,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.lg,
     paddingTop: theme.spacing.lg,
   },
-  head: {
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    marginBottom: theme.spacing.lg,
-  },
   signIn: {
     ...theme.typography.bodySmall,
     color: theme.colors.text.secondary,
-    alignSelf: 'stretch',
+    marginBottom: theme.spacing.lg,
   },
+  addButton: { alignSelf: 'center', marginTop: theme.spacing.sm },
   meta: {
     ...theme.typography.bodySmall,
     color: theme.colors.text.secondary,
@@ -267,39 +317,10 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.md,
     marginBottom: theme.spacing.sm,
   },
-  rowTitle: { ...theme.typography.body, fontWeight: '600' },
-  input: {
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius.md,
-    padding: theme.spacing.md,
-    marginBottom: theme.spacing.sm,
-  },
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
-  },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  rowTitle: { ...theme.typography.body, fontWeight: '600', flex: 1 },
+  current: { fontWeight: '600', color: theme.colors.primary },
   error: { color: theme.colors.danger, marginTop: theme.spacing.md },
-  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  backdropTap: { flex: 1 },
-  sheet: {
-    maxHeight: '85%',
-    padding: theme.spacing.md,
-    backgroundColor: theme.colors.background,
-    borderTopLeftRadius: theme.borderRadius.lg,
-    borderTopRightRadius: theme.borderRadius.lg,
-  },
-  sheetTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-  sheetHeading: { ...theme.typography.h3, flex: 1 },
-  close: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing.sm,
-    marginTop: theme.spacing.sm,
-  },
   dialogBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',

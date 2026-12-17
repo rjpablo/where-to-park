@@ -56,6 +56,14 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
     const id = one(p, 'locationId');
     return id ? `/operator/areas?locationId=${encodeURIComponent(id)}` : LISTINGS;
   },
+  'operator/area-rates': (p) => {
+    const id = one(p, 'locationId');
+    const area = one(p, 'areaId');
+    if (!id) return LISTINGS;
+    return `/operator/area-edit?locationId=${encodeURIComponent(id)}${
+      area ? `&areaId=${encodeURIComponent(area)}` : ''
+    }`;
+  },
   'operator/rates': (p) => listingParent(p),
   // New / Edit rate: back to that listing's Rates list.
   'operator/rate-edit': (p) => {
