@@ -449,6 +449,7 @@ Next.js web dashboard, Google Maps adapter (optional), iOS/App Store (if decided
 - Writes go only through `log_user_activity()` (`SECURITY DEFINER`, allowlisted `activity_type`, 120 events/minute per user or device rate limit, 4 KB metadata cap, and 10-minute per-actor deduplication for `listing_view`).
 - Tracks listing engagement (`listing_view`, `listing_navigate`, `listing_shortcut_add`, `listing_shortcut_remove`, `listing_tab_view`, `listing_photo_open`, `listing_review_submit`, `listing_report_submit`, `listing_reserve_start`, `listing_reservation_request`, `listing_chat_open`, `listing_chat_message`), discovery (`parking_search`, `search_filter_change`, `search_share`), account/vehicles (`sign_up`, `sign_in`, `sign_out`, `onboarding_complete`, `onboarding_skip`, `vehicle_add`, `vehicle_select`), and platform actions (`push_opt_in`, `web_open_in_app_tap`).
 - Internal activity (admins and listing staff) is logged as-is so reports can exclude or include it on demand. Raw rows are admin-only via RLS; disclosed in `/privacy`.
+- 🟧 **Admin Activity Reports (`migration 0118`, `/admin/activity` & `/admin/activity/[locationId]`):** admin-only 3-tab report (Overview, Listings + per-listing detail, Recent Log) powered by four `SECURITY DEFINER` RPCs (`admin_activity_overview`, `admin_listing_activity_summary`, `admin_listing_activity_detail`, `admin_activity_feed`) with Manila-time date presets, platform filter, and a toggle to exclude admins and listing staff (on by default).
 
 ## Risks and Mitigations
 

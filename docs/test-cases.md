@@ -451,3 +451,11 @@ Unit: `src/lib/ads.test.ts`
 
 **ADS-06.** In a development build, check the banner. **Expect:** it is labeled "Test Ad". A release build requests the real Where To Park unit.
 Unit: `src/lib/ads.test.ts`
+
+## User activity logging and Admin Activity reports
+
+**ACT-01.** Open a listing as a guest or signed-in user, tap Navigate, switch tabs, and reload within 10 minutes. **Expect:** `listing_view` is recorded once (second view within 10 minutes is deduplicated), `listing_navigate` and `listing_tab_view` are recorded, and direct client inserts to `user_activities` are blocked by RLS.
+Unit: `src/lib/activity.test.ts`
+
+**ACT-02.** Sign in as an admin and open Sidebar → Activity (`/admin/activity`). **Expect:** Overview, Listings, and Recent Log tabs load with date range, platform, and "Exclude admins & listing staff" filters; tapping a listing opens `/admin/activity/[locationId]` with engagement counts, traffic sources, nav apps, and daily views/navigations. Non-admin accounts are denied both in UI and RPCs.
+Unit: `src/lib/adminActivity.test.ts`

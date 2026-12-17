@@ -105,6 +105,8 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   'admin/contact': () => SEARCH,
   'admin/contact-item': () => '/admin/contact',
   'admin/push': () => SEARCH,
+  'admin/activity/index': () => SEARCH,
+  'admin/activity/[locationId]': () => '/admin/activity',
   'admin/settings': () => SEARCH,
 };
 

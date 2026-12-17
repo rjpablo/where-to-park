@@ -137,6 +137,8 @@ export default function RootLayout() {
           <Stack.Screen name="admin/contact" options={{ title: 'Contact messages' }} />
           <Stack.Screen name="admin/contact-item" options={{ title: 'Contact message' }} />
           <Stack.Screen name="admin/push" options={{ title: 'Push notifications' }} />
+          <Stack.Screen name="admin/activity/index" options={{ title: 'Activity' }} />
+          <Stack.Screen name="admin/activity/[locationId]" options={{ title: 'Listing activity' }} />
           <Stack.Screen name="admin/settings" options={{ title: 'System Settings' }} />
           <Stack.Screen name="contact" options={{ title: 'Contact Us' }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />

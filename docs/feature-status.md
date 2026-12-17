@@ -320,3 +320,10 @@ Candidates for a Reports screen for an owner or a manager, covering only that op
 - Occupancy reports and analytics. The candidate reports are listed under Admin reports and Operator reports
 - Gate or sensor integrations
 - A second map provider (Google Maps) behind the current map
+
+## Activity and analytics
+
+| Status | Feature |
+| ------ | ------- |
+| 🟢 | User activity logging (`user_activities`, 24 events, guest device ID, 10-min `listing_view` dedupe, `/privacy` notice) |
+| 🟢 | Admin Activity reports (`/admin/activity`: Overview, Listings + per-listing detail, Recent Log) |

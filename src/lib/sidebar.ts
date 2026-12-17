@@ -60,6 +60,7 @@ export type SidebarItemKey =
   | 'contact'
   | 'contact_admin'
   | 'push_admin'
+  | 'activity_admin'
   | 'system_settings'
   | 'sign_out';
 
@@ -205,6 +206,15 @@ export function buildSidebarItems(user: SidebarUser, counts: SidebarCounts): Sid
         'push_admin',
         'Push notifications',
         '/admin/push',
+        counts,
+        undefined,
+        undefined,
+        'admin'
+      ),
+      item(
+        'activity_admin',
+        'Activity',
+        '/admin/activity',
         counts,
         undefined,
         undefined,
