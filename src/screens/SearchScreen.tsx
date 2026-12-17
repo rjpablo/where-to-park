@@ -99,6 +99,7 @@ import {
 import { formatListingRating } from '../lib/rating';
 import { useAuthStore } from '../stores/authStore';
 import { supabase } from '../lib/supabase';
+import { loadGuestVehicle, saveGuestVehicle } from '../lib/guestVehicle';
 import {
   currentSavedVehicle,
   nextVehicleName,
@@ -671,11 +672,40 @@ export function SearchScreen() {
     vehicleFormDismissed.current = false;
   }, [authUserId]);
 
+  const showVehicleRows = useCallback(
+    (rows: { id: string; nickname: string; vehicle_type: string; is_default: boolean }[]) => {
+      setSavedVehicles(rows);
+      const current = currentSavedVehicle(rows);
+      if (!linkSetVehicle.current) {
+        setFilters({
+          vehicleType:
+            current && isVehicleType(current.vehicle_type) ? current.vehicle_type : null,
+        });
+      }
+      if (rows.length === 0 && !vehicleFormDismissed.current) setVehicleFormOpen(true);
+      if (rows.length > 0) {
+        vehicleFormDismissed.current = false;
+        setVehicleFormOpen(false);
+      }
+    },
+    [setFilters]
+  );
+
   const loadSavedVehicles = useCallback(async () => {
     if (!authUserId) {
-      setSavedVehicles([]);
-      setVehicleFormOpen(false);
-      if (!linkSetVehicle.current) setFilters({ vehicleType: null });
+      const guest = await loadGuestVehicle();
+      showVehicleRows(
+        guest
+          ? [
+              {
+                id: guest.id,
+                nickname: guest.nickname,
+                vehicle_type: guest.vehicle_type,
+                is_default: true,
+              },
+            ]
+          : []
+      );
       return;
     }
     const { data } = await supabase
@@ -690,20 +720,8 @@ export function SearchScreen() {
       await supabase.rpc('set_default_vehicle', { p_vehicle_id: repair });
       rows = orderSavedVehicles(rows.map((row) => ({ ...row, is_default: row.id === repair })));
     }
-    setSavedVehicles(rows);
-    const current = currentSavedVehicle(rows);
-    if (!linkSetVehicle.current) {
-      setFilters({
-        vehicleType:
-          current && isVehicleType(current.vehicle_type) ? current.vehicle_type : null,
-      });
-    }
-    if (rows.length === 0 && !vehicleFormDismissed.current) setVehicleFormOpen(true);
-    if (rows.length > 0) {
-      vehicleFormDismissed.current = false;
-      setVehicleFormOpen(false);
-    }
-  }, [authUserId, setFilters]);
+    showVehicleRows(rows);
+  }, [authUserId, showVehicleRows]);
 
   useFocusEffect(
     useCallback(() => {
@@ -715,7 +733,7 @@ export function SearchScreen() {
     const vehicle = savedVehicles.find((row) => row.id === id);
     if (!vehicle) return;
     linkSetVehicle.current = false;
-    await supabase.rpc('set_default_vehicle', { p_vehicle_id: id });
+    if (authUserId) await supabase.rpc('set_default_vehicle', { p_vehicle_id: id });
     setSavedVehicles((prev) =>
       orderSavedVehicles(prev.map((row) => ({ ...row, is_default: row.id === id })))
     );
@@ -727,10 +745,28 @@ export function SearchScreen() {
     vehicleType: string;
     plate: string;
   }) => {
-    if (!authUserId || !input.name || vehicleSaving) return;
+    if (!input.name || vehicleSaving) return;
     if (!isVehicleType(input.vehicleType)) return;
     setVehicleSaving(true);
     setVehicleFormError(null);
+    if (!authUserId) {
+      const saved = await saveGuestVehicle(input);
+      setVehicleSaving(false);
+      if (!saved) {
+        setVehicleFormError('Could not save that vehicle');
+        return;
+      }
+      linkSetVehicle.current = false;
+      showVehicleRows([
+        {
+          id: saved.id,
+          nickname: saved.nickname,
+          vehicle_type: saved.vehicle_type,
+          is_default: true,
+        },
+      ]);
+      return;
+    }
     const { data, error: rpcError } = await supabase.rpc('upsert_vehicle', {
       p_nickname: input.name,
       p_vehicle_type: input.vehicleType,
@@ -1164,7 +1200,7 @@ export function SearchScreen() {
               pickedName.current = null;
             }}
           />
-          {authUserId && savedVehicles.length > 0 ? (
+          {savedVehicles.length > 0 ? (
             <FilterDropdown
               label="Vehicle"
               showLabel={false}
@@ -1181,7 +1217,7 @@ export function SearchScreen() {
               testID="search-vehicle"
               style={styles.vehicleDropdown}
             />
-          ) : authUserId ? (
+          ) : (
             <TouchableOpacity
               onPress={() => setVehicleFormOpen(true)}
               accessibilityRole="button"
@@ -1190,7 +1226,7 @@ export function SearchScreen() {
             >
               <Text style={styles.vehicleAddText}>Enter vehicle details</Text>
             </TouchableOpacity>
-          ) : null}
+          )}
           {movedViewport ? (
             <TouchableOpacity
               style={styles.searchAreaButton}
@@ -1435,12 +1471,14 @@ export function SearchScreen() {
 
         <Sidebar hasWorkspace={hasWorkspace} canReport={canReport} />
         <VehicleDetailsSheet
-          visible={!!authUserId && vehicleFormOpen}
-          title="Enter Vehicle Details"
+          visible={vehicleFormOpen}
+          title="Enter vehicle details"
           initialName={nextVehicleName(savedVehicles.map((vehicle) => vehicle.nickname))}
           saving={vehicleSaving}
           error={vehicleFormError}
+          canClose={savedVehicles.length > 0}
           onClose={() => {
+            if (savedVehicles.length === 0) return;
             vehicleFormDismissed.current = true;
             setVehicleFormOpen(false);
           }}
