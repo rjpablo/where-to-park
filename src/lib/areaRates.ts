@@ -65,6 +65,28 @@ export function showAreaHeadings(areas: unknown[]): boolean {
 }
 
 /**
+ * Listing details and the Rates screen leave out the listing default once every
+ * area has an active rate of its own. The default stays in the database and still
+ * prices a stay when no area rate applies. An area with no such rate keeps it listed.
+ */
+export function ratesForListing<R extends RateLike & { active?: boolean | null }>(
+  rates: R[],
+  areas: readonly { id: string }[]
+): R[] {
+  if (areas.length === 0) return rates;
+  const covered = areas.every((area) =>
+    rates.some(
+      (rate) =>
+        !rate.is_default &&
+        !rate.deleted_at &&
+        rate.active !== false &&
+        rate.area_id === area.id
+    )
+  );
+  return covered ? rates.filter((rate) => !rate.is_default) : rates;
+}
+
+/**
  * Whether a rate applies to a vehicle (rate_fits_vehicle, 0098): an area rate takes
  * exactly its area's vehicle types (rj t239u); the default takes every vehicle. No
  * vehicle chosen: every rate counts.

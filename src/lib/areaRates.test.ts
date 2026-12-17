@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupRatesByArea, rateFitsVehicle, showAreaHeadings } from './areaRates.ts';
+import {
+  groupRatesByArea,
+  rateFitsVehicle,
+  ratesForListing,
+  showAreaHeadings,
+} from './areaRates.ts';
 
 const main = { id: 'm', name: 'Main', is_main: true, sort_order: 0, vehicle_types: null };
 const moto = {
@@ -33,6 +38,26 @@ test('PAD-6: default first, then each area (Main first); deleted rates left out'
       ['Basement', ['1']],
     ]
   );
+});
+
+test('the default is hidden once every area has its own active rate', () => {
+  const standard = { id: 'd', is_default: true, area_id: null, active: true };
+  const weekday = { id: 'w', is_default: false, area_id: 'm', active: true };
+  const weekend = { id: 'e', is_default: false, area_id: 'm', active: true };
+  const areas = [main];
+  assert.deepEqual(
+    ratesForListing([standard, weekday, weekend], areas).map((rate) => rate.id),
+    ['w', 'e']
+  );
+  assert.deepEqual(
+    ratesForListing([standard, weekday], [main, moto]).map((rate) => rate.id),
+    ['d', 'w']
+  );
+  const inactive = { ...weekday, active: false };
+  assert.deepEqual(ratesForListing([standard, inactive], areas).map((rate) => rate.id), [
+    'd',
+    'w',
+  ]);
 });
 
 test('PAD-6: area headings only with 2+ areas', () => {

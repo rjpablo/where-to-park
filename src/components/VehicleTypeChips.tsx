@@ -7,10 +7,12 @@ export function VehicleTypeChips({
   value,
   onChange,
   testID,
+  hint = 'Choose at least one. The default area allows these types.',
 }: {
   value: VehicleType[];
   onChange: (next: VehicleType[]) => void;
   testID: string;
+  hint?: string;
 }) {
   const toggle = (type: VehicleType) => {
     onChange(value.includes(type) ? value.filter((item) => item !== type) : [...value, type]);
@@ -19,7 +21,7 @@ export function VehicleTypeChips({
   return (
     <View>
       <Text style={styles.hint} testID={`${testID}-hint`}>
-        Choose at least one. The default area allows these types.
+        {hint}
       </Text>
       <View style={styles.chips}>
         {VEHICLE_TYPES.map((type) => {

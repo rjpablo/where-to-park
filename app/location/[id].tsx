@@ -20,7 +20,7 @@ import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
 import { formatPeso } from '../../src/utils/formatters';
 import { rateSummary } from '../../src/lib/rates';
-import { groupRatesByArea, showAreaHeadings } from '../../src/lib/areaRates';
+import { groupRatesByArea, ratesForListing, showAreaHeadings } from '../../src/lib/areaRates';
 import { reservationsAllowed } from '../../src/lib/reservations';
 import { OvernightSetting } from '../../src/components/OvernightSetting';
 import {
@@ -887,31 +887,35 @@ export default function LocationDetailScreen() {
                   <Text style={styles.placeholderText} testID="rates-free">
                     Free parking
                   </Text>
-                ) : location.rates?.filter((r: any) => r.active && !r.deleted_at).length > 0 ? (
-                  showAreaHeadings(location.areas || []) ? (
-                    // PAD-6: 2+ areas: the default first, then each area's rates.
-                    (() => {
-                      const g = groupRatesByArea(
-                        location.rates.filter((r: any) => r.active),
-                        location.areas || []
-                      );
+                ) : (location.rates || []).some((r: any) => r.active && !r.deleted_at) ? (
+                  // The seeded default is left out once every area has a rate of its own.
+                  (() => {
+                    const areas = location.areas || [];
+                    const listed = ratesForListing(
+                      (location.rates || []).filter((r: any) => r.active && !r.deleted_at),
+                      areas
+                    );
+                    if (!listed.length) {
                       return (
-                        <>
-                          {g.defaults.map(renderRateItem)}
-                          {g.sections
-                            .filter((sec) => sec.rates.length > 0)
-                            .map((sec) => (
-                              <View key={sec.area.id} testID={`rates-area-${sec.area.name}`}>
-                                <Text style={styles.rateAreaTitle}>{sec.area.name}</Text>
-                                {sec.rates.map(renderRateItem)}
-                              </View>
-                            ))}
-                        </>
+                        <Text style={styles.placeholderText}>Contact the listing for rates</Text>
                       );
-                    })()
-                  ) : (
-                    location.rates.filter((r: any) => r.active && !r.deleted_at).map(renderRateItem)
-                  )
+                    }
+                    if (!showAreaHeadings(areas)) return listed.map(renderRateItem);
+                    const g = groupRatesByArea(listed, areas);
+                    return (
+                      <>
+                        {g.defaults.map(renderRateItem)}
+                        {g.sections
+                          .filter((sec) => sec.rates.length > 0)
+                          .map((sec) => (
+                            <View key={sec.area.id} testID={`rates-area-${sec.area.name}`}>
+                              <Text style={styles.rateAreaTitle}>{sec.area.name}</Text>
+                              {sec.rates.map(renderRateItem)}
+                            </View>
+                          ))}
+                      </>
+                    );
+                  })()
                 ) : (
                   <Text style={styles.placeholderText}>Contact the listing for rates</Text>
                 )}

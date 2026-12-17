@@ -11,7 +11,10 @@ export type ListingFieldId =
   | 'reservationNote'
   | 'opens'
   | 'closes'
-  | 'vehicles';
+  | 'vehicles'
+  | 'areas'
+  | 'areaName'
+  | 'rateName';
 
 export type ListingIssue = { field: ListingFieldId; message: string };
 
@@ -32,9 +35,14 @@ export function listingIssues(candidates: (ListingIssue | null)[]): ListingIssue
   return candidates.filter((issue): issue is ListingIssue => issue != null);
 }
 
-/** List Your Space step that shows this field. Rate and capacity share step 3. */
+/** List Your Space step that shows this field. Areas are step 3. Rates are step 4. */
+export const LISTING_STEP_COUNT = 6;
+
 export function stepForListingField(field: ListingFieldId): number {
-  if (field === 'name' || field === 'opens' || field === 'closes' || field === 'vehicles') return 1;
-  if (field === 'reservationNote') return 4;
-  return 3;
+  if (field === 'name' || field === 'opens' || field === 'closes') return 1;
+  if (field === 'vehicles' || field === 'capacity' || field === 'areas' || field === 'areaName') {
+    return 3;
+  }
+  if (field === 'reservationNote') return 5;
+  return 4;
 }
