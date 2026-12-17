@@ -4,6 +4,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Button } from '../src/components/Button';
 import { VehicleDetailsSheet } from '../src/components/VehicleDetailsSheet';
 import { supabase } from '../src/lib/supabase';
+import { logActivity } from '../src/lib/activityLog';
 import { useAuthStore } from '../src/stores/authStore';
 import { showToast } from '../src/stores/toastStore';
 import { theme } from '../src/lib/theme';
@@ -79,12 +80,17 @@ export default function VehiclesScreen() {
       setError(rpcError?.message || String(data?.error));
       return;
     }
+    logActivity('vehicle_add', {
+      source: 'vehicles',
+      metadata: { vehicle_type: input.vehicleType },
+    });
     setError(null);
     setAdding(false);
     await load();
   };
 
   const makeCurrent = async (id: string) => {
+    const chosen = vehicles.find((row) => row.id === id);
     const { data, error: rpcError } = await supabase.rpc('set_default_vehicle', {
       p_vehicle_id: id,
     });
@@ -92,6 +98,10 @@ export default function VehiclesScreen() {
       setError(rpcError?.message || 'Could not mark that vehicle current');
       return;
     }
+    logActivity('vehicle_select', {
+      source: 'vehicles',
+      metadata: chosen?.vehicle_type ? { vehicle_type: chosen.vehicle_type } : {},
+    });
     setError(null);
     await load();
   };

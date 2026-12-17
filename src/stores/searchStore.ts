@@ -18,7 +18,7 @@ interface SearchState {
   /** The last search, so live updates can re-run it (radius in metres). */
   lastSearch: { lat: number; lng: number; radiusM: number } | null;
 
-  search: (lat: number, lng: number, radius?: number) => Promise<void>;
+  search: (lat: number, lng: number, radius?: number) => Promise<number | null>;
   /**
    * Re-run the last search quietly (no loading state, results swapped in place) after a
    * live availability change. Skipped while a search is in flight; a failure keeps the
@@ -86,11 +86,13 @@ export const useSearchStore = create<SearchState>((set, get) => ({
 
     try {
       const results = await runSearch(lat, lng, radius, get());
-      if (seq !== searchSeq) return;
+      if (seq !== searchSeq) return null;
       set({ results, loading: false, error: null });
+      return results.length;
     } catch (error: any) {
       console.error('Search error:', error);
       set({ loading: false, error: error?.message || 'Search failed' });
+      return null;
     }
   },
 

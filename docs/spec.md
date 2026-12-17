@@ -443,6 +443,13 @@ PayMongo (GCash), webhooks, online reservation-fee checkout, manual payouts
 
 Next.js web dashboard, Google Maps adapter (optional), iOS/App Store (if decided), Filipino language, admin and operator reports (the candidate list is in feature-status.md; the operator report to build first is Collections), session QR codes, gate/sensor integrations
 
+## 🟧 User Activity Logging
+
+- Append-only `public.user_activities` table (`migration 0117`) records app and listing usage events for signed-in users (`auth.uid()`) and guests (via the shared `wtp-device-id` stored on the device).
+- Writes go only through `log_user_activity()` (`SECURITY DEFINER`, allowlisted `activity_type`, 120 events/minute per user or device rate limit, 4 KB metadata cap, and 10-minute per-actor deduplication for `listing_view`).
+- Tracks listing engagement (`listing_view`, `listing_navigate`, `listing_shortcut_add`, `listing_shortcut_remove`, `listing_tab_view`, `listing_photo_open`, `listing_review_submit`, `listing_report_submit`, `listing_reserve_start`, `listing_reservation_request`, `listing_chat_open`, `listing_chat_message`), discovery (`parking_search`, `search_filter_change`, `search_share`), account/vehicles (`sign_up`, `sign_in`, `sign_out`, `onboarding_complete`, `onboarding_skip`, `vehicle_add`, `vehicle_select`), and platform actions (`push_opt_in`, `web_open_in_app_tap`).
+- Internal activity (admins and listing staff) is logged as-is so reports can exclude or include it on demand. Raw rows are admin-only via RLS; disclosed in `/privacy`.
+
 ## Risks and Mitigations
 
 | Risk                                           | Mitigation                                                                                                                                                                                                 |

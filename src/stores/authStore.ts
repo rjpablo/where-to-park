@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import Constants from 'expo-constants';
 import { supabase } from '../lib/supabase';
+import { logActivity } from '../lib/activityLog';
 import type { Profile } from '../lib/supabase';
 import { getSupabaseUrl } from '../lib/env';
 import type { SavedAccount } from '../lib/accounts';
@@ -288,7 +289,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
       if (!data.user || !data.session) throw new Error('No session');
-      return { isNew: await adoptSession(data.session) };
+      const isNew = await adoptSession(data.session);
+      logActivity('sign_in', { metadata: { method: 'email' } });
+      return { isNew };
     } finally {
       set({ loading: false });
     }
@@ -301,10 +304,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { data, error } = await supabase.auth.signUp({ email, password });
       if (error) throw error;
       // Email confirmation on (prod later): no session until the mail link is opened.
-      if (!data.session) return { isNew: true, needsConfirmation: true };
+      if (!data.session) {
+        logActivity('sign_up', { metadata: { method: 'email', needs_confirmation: true } });
+        return { isNew: true, needsConfirmation: true };
+      }
       // Supabase answers an existing, confirmed email with a fake user that has no
       // identities (no session either, so handled above); a session means a new account.
-      return { isNew: await adoptSession(data.session) };
+      const isNew = await adoptSession(data.session);
+      logActivity('sign_up', { metadata: { method: 'email' } });
+      return { isNew };
     } finally {
       set({ loading: false });
     }
@@ -351,13 +359,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const profile = await loadProfile(session.user.id);
       set({ user: profile });
       resetPerAccount(session.user.id);
-      return {
-        isNew: isNewOnboardingProfile(
-          profile,
-          '',
-          session.user.user_metadata as Record<string, unknown> | null
-        ),
-      };
+      const isNew = isNewOnboardingProfile(
+        profile,
+        '',
+        session.user.user_metadata as Record<string, unknown> | null
+      );
+      logActivity(isNew ? 'sign_up' : 'sign_in', { metadata: { method: 'google' } });
+      return { isNew };
     } finally {
       set({ loading: false });
     }
@@ -365,6 +373,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   signOut: async () => {
     const id = get().user?.id ?? currentAuthUserId;
+    logActivity('sign_out');
     await unregisterPushToken();
     await supabase.auth.signOut({ scope: 'local' });
     currentAuthUserId = null;

@@ -50,6 +50,7 @@ import { etaText } from '../lib/listingEta';
 import { listingPoint } from '../lib/geog';
 import { navigateLabel, preferredNavApp } from '../lib/navigation';
 import { openNavigation } from '../lib/openNavigation';
+import { logActivity } from '../lib/activityLog';
 import {
   MAX_DISTANCE_KM,
   SEARCH_START_ZOOM,
@@ -212,6 +213,10 @@ export function SearchScreen() {
   // Identifies the current search (centre + 'Search this area' nonce) so the
   // effect can tell a new search from a filter/sort re-run.
   const lastSearchKey = useRef<string | null>(null);
+  const searchSourceRef = useRef<'initial' | 'shared_link' | 'place_pick' | 'recent_pick' | 'search_area' | 'recenter'>(
+    openingLink ? 'shared_link' : 'initial'
+  );
+  const pendingSearchLog = useRef(false);
   // A new search wider than the cap: zoom the map in to that cap once results show.
   const limitToCap = useRef(false);
   const latestViewport = useRef<MapViewport | null>(null);
@@ -370,6 +375,7 @@ export function SearchScreen() {
 
   // Current-location puck + recenter button.
   const recenter = useCallback((coordinate: { latitude: number; longitude: number }) => {
+    searchSourceRef.current = 'recenter';
     pickedName.current = null;
     offerSearchAfterMove.current = true;
     // The centre cursor marks the map centre, so the puck is placed there.
@@ -382,7 +388,8 @@ export function SearchScreen() {
     locate: handleRecenter,
   } = useLocateMe(recenter);
 
-  const handlePlaceSelect = useCallback((place: PlaceSuggestion) => {
+  const handlePlaceSelect = useCallback((place: PlaceSuggestion, fromRecent = false) => {
+    searchSourceRef.current = fromRecent ? 'recent_pick' : 'place_pick';
     userPlaced.current = true;
     pickedName.current = place.name;
     searchAfterPlace.current = true;
@@ -581,6 +588,7 @@ export function SearchScreen() {
     // The live camera, not the viewport from when the button appeared.
     const view = mapRef.current?.readViewport() ?? latestViewport.current;
     if (!view) return;
+    searchSourceRef.current = 'search_area';
     visibleAreaSearch.current = true;
     beginAreaSearch(
       { lat: view.center.latitude, lng: view.center.longitude },
@@ -620,7 +628,7 @@ export function SearchScreen() {
   );
 
   const handlePinPress = (locationId: string) => {
-    router.push(`/location/${locationId}`);
+    router.push(`/location/${locationId}?from=map_pin` as never);
   };
 
   useEffect(() => {
@@ -719,6 +727,10 @@ export function SearchScreen() {
     setSavedVehicles((prev) =>
       orderSavedVehicles(prev.map((row) => ({ ...row, is_default: row.id === id })))
     );
+    logActivity('vehicle_select', {
+      source: 'search',
+      metadata: { vehicle_type: vehicle.vehicle_type },
+    });
     if (isVehicleType(vehicle.vehicle_type)) setFilters({ vehicleType: vehicle.vehicle_type });
   };
 
@@ -742,6 +754,10 @@ export function SearchScreen() {
       setVehicleFormError(rpcError?.message || 'Could not save that vehicle');
       return;
     }
+    logActivity('vehicle_add', {
+      source: 'search',
+      metadata: { vehicle_type: input.vehicleType },
+    });
     linkSetVehicle.current = false;
     setVehicleFormOpen(false);
     await loadSavedVehicles();
@@ -788,6 +804,7 @@ export function SearchScreen() {
       visibleAreaSearch.current = false;
     }
     if (isNewSearch) {
+      pendingSearchLog.current = true;
       pendingFit.current = true;
       compactFiltersRef.current = false;
       listOffsetRef.current = 0;
@@ -831,7 +848,27 @@ export function SearchScreen() {
       pendingFit.current = false;
       fitToken.current += 1;
     }
-    search(location.lat, location.lng, Math.round(filters.distanceKm * 1000));
+    const shouldLog = pendingSearchLog.current;
+    pendingSearchLog.current = false;
+    const logSource = searchSourceRef.current;
+    const logMeta = {
+      vehicle_type: filters.vehicleType,
+      rate_type: filters.rateType,
+      free_only: filters.freeOnly,
+      ev_only: filters.evOnly,
+      show_full: filters.showFull,
+      radius_km: filters.distanceKm,
+    };
+    void search(location.lat, location.lng, Math.round(filters.distanceKm * 1000)).then(
+      (resultCount) => {
+        if (shouldLog && resultCount !== null) {
+          logActivity('parking_search', {
+            source: logSource,
+            metadata: { ...logMeta, result_count: resultCount },
+          });
+        }
+      }
+    );
     // searchNonce forces a re-run (e.g. Search this area on the same centre).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, sortBy, location?.lat, location?.lng, searchNonce, search]);
@@ -994,7 +1031,10 @@ export function SearchScreen() {
   );
   const renderListItem = useCallback(
     ({ item }: { item: (typeof results)[0] }) => (
-      <TouchableOpacity style={styles.listItem} onPress={() => router.push(`/location/${item.id}`)}>
+      <TouchableOpacity
+        style={styles.listItem}
+        onPress={() => router.push(`/location/${item.id}?from=list_row` as never)}
+      >
         <View style={styles.listItemHeader}>
           <Text style={styles.listItemTitle} numberOfLines={2}>
             {item.name}
@@ -1059,7 +1099,14 @@ export function SearchScreen() {
             onPress={(e) => {
               e?.stopPropagation?.();
               const point = listingPoint(item);
-              if (point) openNavigation(navApp, { ...point, name: item.name });
+              if (point) {
+                logActivity('listing_navigate', {
+                  locationId: item.id,
+                  source: 'list_navigate',
+                  metadata: { nav_app: navApp },
+                });
+                openNavigation(navApp, { ...point, name: item.name });
+              }
             }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
@@ -1090,6 +1137,7 @@ export function SearchScreen() {
       showFull: filters.showFull,
       sortBy,
     });
+    logActivity('search_share', { source: 'search' });
     void shareLink(url, seo.title);
   };
 
@@ -1311,12 +1359,25 @@ export function SearchScreen() {
                     showLabel={false}
                     value={isRateType(filters.rateType) ? filters.rateType : null}
                     options={RATE_FILTER_OPTIONS}
-                    onChange={(rateType) => setFilters({ rateType })}
+                    onChange={(rateType) => {
+                      setFilters({ rateType });
+                      logActivity('search_filter_change', {
+                        source: 'search',
+                        metadata: { filter: 'rate_type', value: rateType ?? 'all' },
+                      });
+                    }}
                     testID="filter-rate-type"
                   />
                   <TouchableOpacity
                     style={[styles.filterChip, filters.freeOnly && styles.filterChipActive]}
-                    onPress={() => setFilters({ freeOnly: !filters.freeOnly })}
+                    onPress={() => {
+                      const next = !filters.freeOnly;
+                      setFilters({ freeOnly: next });
+                      logActivity('search_filter_change', {
+                        source: 'search',
+                        metadata: { filter: 'free_only', value: next },
+                      });
+                    }}
                     accessibilityState={{ selected: filters.freeOnly }}
                     accessibilityLabel="Free parking"
                     testID="filter-free"
@@ -1330,7 +1391,14 @@ export function SearchScreen() {
                       styles.filterChipIcon,
                       filters.evOnly && styles.filterChipActive,
                     ]}
-                    onPress={() => setFilters({ evOnly: !filters.evOnly })}
+                    onPress={() => {
+                      const next = !filters.evOnly;
+                      setFilters({ evOnly: next });
+                      logActivity('search_filter_change', {
+                        source: 'search',
+                        metadata: { filter: 'ev_only', value: next },
+                      });
+                    }}
                     accessibilityState={{ selected: filters.evOnly }}
                     accessibilityLabel="EV chargers"
                     testID="filter-ev"
@@ -1344,7 +1412,14 @@ export function SearchScreen() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.filterChip, filters.showFull && styles.filterChipActive]}
-                    onPress={() => setFilters({ showFull: !filters.showFull })}
+                    onPress={() => {
+                      const next = !filters.showFull;
+                      setFilters({ showFull: next });
+                      logActivity('search_filter_change', {
+                        source: 'search',
+                        metadata: { filter: 'show_full', value: next },
+                      });
+                    }}
                     accessibilityState={{ selected: filters.showFull }}
                     testID="filter-show-full"
                   >
@@ -1359,6 +1434,10 @@ export function SearchScreen() {
                   maxKm={distanceMaxKm}
                   onChangeKm={(km) => {
                     setFilters({ distanceKm: km });
+                    logActivity('search_filter_change', {
+                      source: 'search',
+                      metadata: { filter: 'radius_km', value: km },
+                    });
                   }}
                   testID="filter-distance"
                 />
@@ -1375,7 +1454,13 @@ export function SearchScreen() {
                   <TouchableOpacity
                     key={sort}
                     style={[styles.sortChip, sortBy === sort && styles.sortChipActive]}
-                    onPress={() => setSortBy(sort)}
+                    onPress={() => {
+                      setSortBy(sort);
+                      logActivity('search_filter_change', {
+                        source: 'search',
+                        metadata: { filter: 'sort', value: sort },
+                      });
+                    }}
                     testID={`sort-${sort}`}
                   >
                     <Text

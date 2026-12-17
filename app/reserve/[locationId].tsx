@@ -30,6 +30,7 @@ import {
   type VehicleType,
 } from '../../src/lib/searchFilters';
 import { supabase } from '../../src/lib/supabase';
+import { logActivity } from '../../src/lib/activityLog';
 import { theme } from '../../src/lib/theme';
 import { showToast } from '../../src/stores/toastStore';
 import { useAuthStore } from '../../src/stores/authStore';
@@ -258,6 +259,12 @@ export default function ReserveScreen() {
     if (rpcError || data?.error) {
       setError(reservationErrorMessage(data?.error || rpcError?.message));
       return;
+    }
+    if (!sessionId && locationId) {
+      logActivity('listing_reservation_request', {
+        locationId: String(locationId),
+        source: 'reserve',
+      });
     }
     const openSession = () => router.replace(`/sessions/${data.session_id}` as never);
     const note = sessionId ? null : reservationDriverNote(data?.driver_note);

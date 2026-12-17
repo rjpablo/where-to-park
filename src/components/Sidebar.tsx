@@ -207,7 +207,7 @@ export function Sidebar({ hasWorkspace, canReport }: Props) {
             <TouchableOpacity
               key={sc.locationId}
               style={styles.row}
-              onPress={() => go(`/location/${encodeURIComponent(sc.locationId)}`)}
+              onPress={() => go(`/location/${encodeURIComponent(sc.locationId)}?from=shortcut`)}
               accessibilityRole="button"
               accessibilityLabel={`Shortcut: ${shortcutLabel(sc)}`}
               testID={`sidebar-shortcut-${sc.locationId}`}

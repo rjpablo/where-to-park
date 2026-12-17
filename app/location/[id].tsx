@@ -55,6 +55,8 @@ import { LIVE_REFRESH_DEBOUNCE_MS } from '../../src/lib/liveAvailability';
 import { viewersLabel } from '../../src/lib/viewerPresence';
 import { parseGeogPoint } from '../../src/lib/geog';
 import { openNavigation } from '../../src/lib/openNavigation';
+import { listingViewSource } from '../../src/lib/activity';
+import { logActivity } from '../../src/lib/activityLog';
 import { ImageCarousel, type CarouselImage } from '../../src/components/ImageCarousel';
 import { DETAIL_TABS, gridCellSize, tabLabel, type DetailTab } from '../../src/lib/detailTabs';
 import { formatListingRating } from '../../src/lib/rating';
@@ -102,7 +104,8 @@ export default function LocationDetailScreen() {
   const { contentInset: bottomInset, onBannerShownChange } = useBannerSlot(0, theme.spacing.lg);
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { id } = useLocalSearchParams();
+  const { id, from } = useLocalSearchParams<{ id?: string; from?: string | string[] }>();
+  const loggedViewIdRef = useRef<string | null>(null);
   const { user, initialize } = useAuthStore();
   const shortcutItems = useShortcutsStore((s) => s.items);
   const addShortcut = useShortcutsStore((s) => s.add);
@@ -230,6 +233,10 @@ export default function LocationDetailScreen() {
         }
       }
       setStagedPhotos(left);
+      logActivity('listing_review_submit', {
+        locationId: typeof id === 'string' ? id : null,
+        metadata: { rating, photos: stagedPhotos.length },
+      });
       const saved = data.booked_via_app ? 'Review saved · Booked via app' : 'Review saved';
       showToast(saved, 'success');
       setReviewNotice(photoError);
@@ -289,6 +296,10 @@ export default function LocationDetailScreen() {
       setReportNotice(rpcError?.message || String(data?.error));
       return;
     }
+    logActivity('listing_report_submit', {
+      locationId: typeof id === 'string' ? id : null,
+      metadata: { target: reportTarget.type === 'location' ? 'listing' : 'review' },
+    });
     showToast('Report sent', 'success');
     setReportTarget(null);
   };
@@ -362,6 +373,14 @@ export default function LocationDetailScreen() {
       setOwner(ownerRow ?? null);
       // Deleted (or never existing) listings: show 'Listing not found', not an error.
       setLocation(data || null);
+      if (data?.id && loggedViewIdRef.current !== data.id) {
+        loggedViewIdRef.current = data.id;
+        const fallback = Platform.OS === 'web' && !from ? 'shared_link' : 'direct';
+        logActivity('listing_view', {
+          locationId: data.id,
+          source: listingViewSource(from, fallback),
+        });
+      }
     } catch (err: any) {
       console.error('Load location error:', err);
       setError(err.message || 'Failed to load the listing');
@@ -412,6 +431,10 @@ export default function LocationDetailScreen() {
       if (err) setShortcutNotice(err);
       else {
         setShortcutNotice(null);
+        logActivity(hasShortcut ? 'listing_shortcut_remove' : 'listing_shortcut_add', {
+          locationId: location.id,
+          source: 'details',
+        });
         showToast(hasShortcut ? 'Shortcut removed' : 'Added to Shortcuts in the menu', 'success');
       }
     } finally {
@@ -638,7 +661,40 @@ export default function LocationDetailScreen() {
   const navApp = preferredNavApp(user?.preferred_nav_app);
   const openNav = async () => {
     const { lat, lng } = coords();
+    if (location?.id) {
+      logActivity('listing_navigate', {
+        locationId: location.id,
+        source: 'details',
+        metadata: { nav_app: navApp },
+      });
+    }
     await openNavigation(navApp, { lat, lng, name: location?.name });
+  };
+
+  const selectTab = (next: DetailTab) => {
+    setTab(next);
+    if ((next === 'reviews' || next === 'photos') && location?.id) {
+      logActivity('listing_tab_view', {
+        locationId: location.id,
+        source: 'details',
+        metadata: { tab: next },
+      });
+    }
+  };
+
+  const openPhotoViewer = (
+    images: CarouselImage[],
+    start: number,
+    source: 'gallery' | 'reviews' | 'photos'
+  ) => {
+    setCarousel({ images, start });
+    if (location?.id) {
+      logActivity('listing_photo_open', {
+        locationId: location.id,
+        source,
+        metadata: { index: start, count: images.length },
+      });
+    }
   };
 
   const renderRateItem = (rate: any) => (
@@ -689,7 +745,7 @@ export default function LocationDetailScreen() {
             {galleryImages.map((img, i) => (
               <TouchableOpacity
                 key={img.key}
-                onPress={() => setCarousel({ images: galleryImages, start: i })}
+                onPress={() => openPhotoViewer(galleryImages, i, 'gallery')}
                 accessibilityRole="imagebutton"
                 accessibilityLabel={`Photo ${i + 1} of ${galleryImages.length}`}
                 testID={`listing-photo-${i}`}
@@ -746,7 +802,7 @@ export default function LocationDetailScreen() {
               </Text>
             </View>
             <TouchableOpacity
-              onPress={() => setTab('reviews')}
+              onPress={() => selectTab('reviews')}
               accessibilityRole="button"
               accessibilityLabel={`${ratingText}. Show reviews`}
               style={styles.headerRating}
@@ -816,6 +872,12 @@ export default function LocationDetailScreen() {
                 title="Reserve a spot"
                 variant="outline"
                 onPress={() => {
+                  if (location?.id) {
+                    logActivity('listing_reserve_start', {
+                      locationId: location.id,
+                      source: 'details',
+                    });
+                  }
                   const path = `/reserve/${id}`;
                   if (!user) router.push(`/auth?next=${encodeURIComponent(path)}` as never);
                   else router.push(path as never);
@@ -838,7 +900,7 @@ export default function LocationDetailScreen() {
               <TouchableOpacity
                 key={t.key}
                 style={[styles.tab, tab === t.key && styles.tabActive]}
-                onPress={() => setTab(t.key)}
+                onPress={() => selectTab(t.key)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: tab === t.key }}
                 testID={`tab-${t.key}`}
@@ -1128,7 +1190,7 @@ export default function LocationDetailScreen() {
                           {images.map((img, i) => (
                             <TouchableOpacity
                               key={img.key}
-                              onPress={() => setCarousel({ images, start: i })}
+                              onPress={() => openPhotoViewer(images, i, 'reviews')}
                               accessibilityRole="imagebutton"
                               accessibilityLabel={`Review photo ${i + 1} of ${images.length}`}
                               testID={`review-photo-${review.id}-${i}`}
@@ -1210,7 +1272,7 @@ export default function LocationDetailScreen() {
                   columns={3}
                   canManage={canManagePhotos}
                   busy={photoBusy}
-                  onOpen={(index) => setCarousel({ images: galleryImages, start: index })}
+                  onOpen={(index) => openPhotoViewer(galleryImages, index, 'photos')}
                   onDelete={setPendingDelete}
                   onReorder={(from, to) => void reorderPhotos(from, to)}
                   onDraggingChange={setPhotoDragging}

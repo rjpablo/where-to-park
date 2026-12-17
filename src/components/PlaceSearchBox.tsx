@@ -25,7 +25,7 @@ type Props = {
    * Search this area). Undefined leaves the field alone. Null clears it.
    */
   label?: string | null;
-  onSelect: (place: PlaceSuggestion) => void;
+  onSelect: (place: PlaceSuggestion, fromRecent?: boolean) => void;
   onClear?: () => void;
   /** Called when the suggestions list opens or closes (the search screen lifts the box
    *  above the results sheet while it is open). */
@@ -139,7 +139,7 @@ export function PlaceSearchBox({
     setError(null);
   }, [label]);
 
-  const pick = (place: PlaceSuggestion) => {
+  const pick = (place: PlaceSuggestion, fromRecent = false) => {
     if (blurTimer.current) clearTimeout(blurTimer.current);
     setFocused(false);
     void saveRecentPlaceSearch(place).then(setRecent);
@@ -148,7 +148,7 @@ export function PlaceSearchBox({
     setQuery(place.name);
     setSuggestions([]);
     setOpen(false);
-    onSelect(place);
+    onSelect(place, fromRecent);
     closeKeyboard();
     // The name update can focus the field again. Blur after that paint, then
     // let the field be typed in once the keyboard is gone.
@@ -233,7 +233,7 @@ export function PlaceSearchBox({
             <TouchableOpacity
               key={s.id}
               style={[styles.item, styles.recentItem, i > 0 && styles.itemBorder]}
-              onPress={() => pick(s)}
+              onPress={() => pick(s, true)}
               accessibilityRole="button"
               accessibilityLabel={'Recent search: ' + s.name}
               testID={'place-recent-' + i}
