@@ -84,10 +84,10 @@ import { formatPeso, formatDistance, formatDuration } from '../utils/formatters'
 import { theme } from '../lib/theme';
 import { EV_COLOR, EV_ICON, EV_LABEL } from '../lib/ev';
 import { FilterDropdown } from '../components/FilterDropdown';
+import { VehicleDetailsSheet } from '../components/VehicleDetailsSheet';
 import { cardRateText, isRateType, RATE_FILTER_OPTIONS } from '../lib/rates';
 import {
   compactFiltersOnScroll,
-  defaultVehicleFilter,
   isVehicleType,
   optionLabel,
   readonlyFilterSummary,
@@ -99,6 +99,13 @@ import {
 import { formatListingRating } from '../lib/rating';
 import { useAuthStore } from '../stores/authStore';
 import { supabase } from '../lib/supabase';
+import {
+  currentSavedVehicle,
+  nextVehicleName,
+  orderSavedVehicles,
+  vehicleToMakeCurrent,
+  vehicleTypeIcon,
+} from '../lib/savedVehicles';
 import { loadMyMemberships } from '../lib/operatorAccess';
 import { useBannerSlot } from '../hooks/useBannerSlot';
 import { AdBanner } from '../components/AdBanner';
@@ -653,29 +660,93 @@ export function SearchScreen() {
     refreshSidebar();
   }, [authUserId, refreshSidebar]);
 
-  // Vehicle filter starts at the signed-in user's default vehicle type (All for
-  // guests or without a default vehicle); re-applied when the account changes.
+  const [savedVehicles, setSavedVehicles] = useState<
+    { id: string; nickname: string; vehicle_type: string; is_default: boolean }[]
+  >([]);
+  const [vehicleFormOpen, setVehicleFormOpen] = useState(false);
+  const [vehicleSaving, setVehicleSaving] = useState(false);
+  const [vehicleFormError, setVehicleFormError] = useState<string | null>(null);
+  const vehicleFormDismissed = useRef(false);
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      let type: string | null = null;
-      if (authUserId) {
-        const { data: vehicle } = await supabase
-          .from('vehicles')
-          .select('vehicle_type')
-          .eq('driver_id', authUserId)
-          .eq('is_default', true)
-          .is('deleted_at', null)
-          .maybeSingle();
-        type = vehicle?.vehicle_type ?? null;
-      }
-      if (cancelled || linkSetVehicle.current) return;
-      setFilters({ vehicleType: defaultVehicleFilter(!!authUserId, type) });
-    })();
-    return () => {
-      cancelled = true;
-    };
+    vehicleFormDismissed.current = false;
+  }, [authUserId]);
+
+  const loadSavedVehicles = useCallback(async () => {
+    if (!authUserId) {
+      setSavedVehicles([]);
+      setVehicleFormOpen(false);
+      if (!linkSetVehicle.current) setFilters({ vehicleType: null });
+      return;
+    }
+    const { data } = await supabase
+      .from('vehicles')
+      .select('id, nickname, vehicle_type, is_default')
+      .eq('driver_id', authUserId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: true });
+    let rows = orderSavedVehicles(data || []);
+    const repair = vehicleToMakeCurrent(rows);
+    if (repair) {
+      await supabase.rpc('set_default_vehicle', { p_vehicle_id: repair });
+      rows = orderSavedVehicles(rows.map((row) => ({ ...row, is_default: row.id === repair })));
+    }
+    setSavedVehicles(rows);
+    const current = currentSavedVehicle(rows);
+    if (!linkSetVehicle.current) {
+      setFilters({
+        vehicleType:
+          current && isVehicleType(current.vehicle_type) ? current.vehicle_type : null,
+      });
+    }
+    if (rows.length === 0 && !vehicleFormDismissed.current) setVehicleFormOpen(true);
+    if (rows.length > 0) {
+      vehicleFormDismissed.current = false;
+      setVehicleFormOpen(false);
+    }
   }, [authUserId, setFilters]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadSavedVehicles();
+    }, [loadSavedVehicles])
+  );
+
+  const selectSavedVehicle = async (id: string) => {
+    const vehicle = savedVehicles.find((row) => row.id === id);
+    if (!vehicle) return;
+    linkSetVehicle.current = false;
+    await supabase.rpc('set_default_vehicle', { p_vehicle_id: id });
+    setSavedVehicles((prev) =>
+      orderSavedVehicles(prev.map((row) => ({ ...row, is_default: row.id === id })))
+    );
+    if (isVehicleType(vehicle.vehicle_type)) setFilters({ vehicleType: vehicle.vehicle_type });
+  };
+
+  const saveSearchVehicle = async (input: {
+    name: string;
+    vehicleType: string;
+    plate: string;
+  }) => {
+    if (!authUserId || !input.name || vehicleSaving) return;
+    if (!isVehicleType(input.vehicleType)) return;
+    setVehicleSaving(true);
+    setVehicleFormError(null);
+    const { data, error: rpcError } = await supabase.rpc('upsert_vehicle', {
+      p_nickname: input.name,
+      p_vehicle_type: input.vehicleType,
+      p_plate: input.plate || null,
+      p_is_default: true,
+    });
+    setVehicleSaving(false);
+    if (rpcError || data?.error) {
+      setVehicleFormError(rpcError?.message || 'Could not save that vehicle');
+      return;
+    }
+    linkSetVehicle.current = false;
+    setVehicleFormOpen(false);
+    await loadSavedVehicles();
+    setFilters({ vehicleType: input.vehicleType });
+  };
 
   // The first search, when this screen did not open from a link, is the device location.
   useEffect(() => {
@@ -805,11 +876,15 @@ export function SearchScreen() {
     setCompactFilters(next);
   }, []);
 
+  const selectedVehicle = currentSavedVehicle(savedVehicles);
   const filterSummary = readonlyFilterSummary({
-    vehicle: optionLabel(
-      VEHICLE_FILTER_OPTIONS,
-      isVehicleType(filters.vehicleType) ? filters.vehicleType : null
-    ),
+    vehicle:
+      selectedVehicle && filters.vehicleType === selectedVehicle.vehicle_type
+        ? selectedVehicle.nickname
+        : optionLabel(
+            VEHICLE_FILTER_OPTIONS,
+            isVehicleType(filters.vehicleType) ? filters.vehicleType : null
+          ),
     rate: optionLabel(RATE_FILTER_OPTIONS, isRateType(filters.rateType) ? filters.rateType : null),
     freeOnly: filters.freeOnly,
     evOnly: filters.evOnly,
@@ -1089,6 +1164,33 @@ export function SearchScreen() {
               pickedName.current = null;
             }}
           />
+          {authUserId && savedVehicles.length > 0 ? (
+            <FilterDropdown
+              label="Vehicle"
+              showLabel={false}
+              highlightActive={false}
+              value={selectedVehicle?.id ?? null}
+              options={savedVehicles.map((vehicle) => ({
+                value: vehicle.id,
+                label: vehicle.nickname,
+                icon: vehicleTypeIcon(vehicle.vehicle_type),
+              }))}
+              onChange={(id) => {
+                if (id) void selectSavedVehicle(id);
+              }}
+              testID="search-vehicle"
+              style={styles.vehicleDropdown}
+            />
+          ) : authUserId ? (
+            <TouchableOpacity
+              onPress={() => setVehicleFormOpen(true)}
+              accessibilityRole="button"
+              testID="search-vehicle-add"
+              style={styles.vehicleAdd}
+            >
+              <Text style={styles.vehicleAddText}>Enter vehicle details</Text>
+            </TouchableOpacity>
+          ) : null}
           {movedViewport ? (
             <TouchableOpacity
               style={styles.searchAreaButton}
@@ -1187,7 +1289,7 @@ export function SearchScreen() {
                   ) : null}
                 </View>
 
-                {/* Vehicle, Rate, Free parking, EV chargers, then Show Full. The row scrolls sideways on
+                {/* Rate, Free parking, EV chargers, then Show Full. The row scrolls sideways on
                   narrow screens. Gesture-handler ScrollView so it cooperates with the
                   sheet's pan gesture (the sheet only takes vertical drags: activeOffsetY / failOffsetX).
                   Scrolling down the results replaces this row and the slider with one read-only line. */}
@@ -1204,14 +1306,6 @@ export function SearchScreen() {
                   keyboardShouldPersistTaps="handled"
                   testID="filter-row"
                 >
-                  <FilterDropdown
-                    label="Vehicle"
-                    showLabel={false}
-                    value={isVehicleType(filters.vehicleType) ? filters.vehicleType : null}
-                    options={VEHICLE_FILTER_OPTIONS}
-                    onChange={(vehicleType) => setFilters({ vehicleType })}
-                    testID="search-vehicle-filter"
-                  />
                   <FilterDropdown
                     label="Rate type"
                     showLabel={false}
@@ -1340,6 +1434,21 @@ export function SearchScreen() {
         </BottomSheet>
 
         <Sidebar hasWorkspace={hasWorkspace} canReport={canReport} />
+        <VehicleDetailsSheet
+          visible={!!authUserId && vehicleFormOpen}
+          title="Enter Vehicle Details"
+          initialName={nextVehicleName(savedVehicles.map((vehicle) => vehicle.nickname))}
+          saving={vehicleSaving}
+          error={vehicleFormError}
+          onClose={() => {
+            vehicleFormDismissed.current = true;
+            setVehicleFormOpen(false);
+          }}
+          onSave={(input) => {
+            void saveSearchVehicle(input);
+          }}
+          testID="search-vehicle-form"
+        />
       </View>
       {/* Bottom of the screen, below the map and the results sheet (rj t196u). */}
       <AdBanner onShownChange={onBannerShownChange} testID="search-ad" />
@@ -1512,6 +1621,25 @@ const styles = StyleSheet.create({
     color: theme.colors.text.secondary,
     fontWeight: '600',
     marginTop: 2,
+  },
+  vehicleDropdown: {
+    alignSelf: 'center',
+    maxWidth: 220,
+    backgroundColor: theme.colors.surface,
+    ...theme.shadows.md,
+  },
+  vehicleAdd: {
+    alignSelf: 'center',
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.full,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.xs,
+    ...theme.shadows.md,
+  },
+  vehicleAddText: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.primary,
+    fontWeight: '600',
   },
   filterScroll: {
     flexGrow: 0,

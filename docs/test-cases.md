@@ -67,8 +67,8 @@ Unit: `src/lib/placeSearch.test.ts`, `src/lib/userLocation.test.ts`, `src/lib/ge
 **SEARCH-29.** 🟧 Pick 4 different places from the location search suggestions, clear the field, and tap it while it is empty. **Expect:** exactly 3 recent places below the field, newest first (the first pick is gone), each with a clock icon. Tapping one works like picking that suggestion and moves it to the top. Typing hides them and the normal suggestions take over. They stay after a reload. The same list shows in the pin picker's address search (List your parking space, Edit listing). With no history, nothing shows. 🟧 After picking a place, tap the **X** in the field. **Expect:** the field is empty and still focused, and the recent places show right away; typing then goes into the field, focus stays there while the suggestions load and appear, and the recent places are replaced by the normal suggestions. Choosing a suggestion (normal or recent) takes focus away from the field and closes the keyboard.
 Unit: `src/lib/recentPlaceSearches.test.ts`
 
-**SEARCH-08.** As a guest, open the vehicle filter. **Expect:** it starts at All vehicles. Signed in, with a default saved vehicle, it starts at that vehicle type.
-Unit: `src/lib/searchFilters.test.ts`
+**SEARCH-08.** Open Find Parking as a guest, and signed in with saved vehicles, and signed in with none. **Expect:** the filter row has no Vehicle type choice. A guest searches every vehicle type. Signed in, a centered Vehicle dropdown below the location search lists saved vehicles and starts on the current one. The closed control shows that vehicle's type icon and name, with no Vehicle label. The search uses that vehicle's type. With no saved vehicles, Enter Vehicle Details asks for a name (starting at Vehicle 1) and a vehicle type. Each type choice shows its icon. Plate number is optional. The focused field stays above the keyboard. Saving selects that vehicle.
+Unit: `src/lib/savedVehicles.test.ts`, `src/lib/searchFilters.test.ts`
 
 **SEARCH-09.** Set the rate-type filter, turn on Free parking, and turn Show Full off. **Expect:** Show Full is the last filter. Free parking shows only listings marked free. Full listings are hidden until Show Full is on. A free listing's price reads Free. A listing is full only when every area that takes the vehicle is full.
 Unit: `src/lib/searchFilters.test.ts`, `src/lib/areas.test.ts`
@@ -382,9 +382,10 @@ Unit: `src/lib/accounts.test.ts`
 **ACCOUNT-05.** On Profile, change the display name and photo, and link Google. **Expect:** the name and photo save. The phone is shown when the account has one. The photo is the one used in chat and reviews.
 Unit: `src/lib/avatar.test.ts`
 
-**ACCOUNT-06.** Save two vehicles and mark one as the default. **Expect:** the list has no form. **+ New vehicle** opens a sheet with nickname, plate, and type. Each saved vehicle has a type, a plate, and an optional nickname. Find Parking starts on the default type. Reserve a spot can pick a saved vehicle.
+**ACCOUNT-06.** Save two vehicles and mark one as current. **Expect:** the list has no form. New vehicle is at the bottom of the list and opens a sheet with a name (starting at Vehicle N), a vehicle type with its icon, and an optional plate number. The focused field stays above the keyboard. The current vehicle is first and its row starts with the type icon. (current vehicle) is on its own line under the type and plate. The others have Mark as current. Find Parking uses the current vehicle's type. Reserve a spot can pick a saved vehicle.
+Unit: `src/lib/savedVehicles.test.ts`
 
-**ACCOUNT-16.** Delete a saved vehicle, including the default. **Expect:** Delete asks first. Cancel leaves it. Confirm removes it from the list, from Reserve a spot, and from the default used by Find Parking. The row stays in the database. A reservation that already used it keeps its plate and vehicle type.
+**ACCOUNT-16.** Delete a saved vehicle that is not current, then try to delete the current one, including when it is the only vehicle. **Expect:** Delete is a trash icon and asks first. Cancel leaves it. Confirm removes a non-current vehicle from the list, from Reserve a spot, and from Find Parking. The row stays in the database. A reservation that already used it keeps its plate and vehicle type. Deleting the current vehicle asks which other vehicle becomes current. The only vehicle cannot be deleted.
 
 **ACCOUNT-07.** On Shortcuts, hold a row and drag it, then delete one. **Expect:** the order changes. Delete asks first. The sidebar shows the first three.
 Unit: `src/lib/shortcuts.test.ts`
