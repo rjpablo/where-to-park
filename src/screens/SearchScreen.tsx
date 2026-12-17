@@ -99,7 +99,13 @@ import {
 import { formatListingRating } from '../lib/rating';
 import { useAuthStore } from '../stores/authStore';
 import { supabase } from '../lib/supabase';
-import { loadGuestVehicle, saveGuestVehicle } from '../lib/guestVehicle';
+import {
+  addGuestVehicle,
+  createGuestVehicleId,
+  loadGuestVehicles,
+  markGuestVehicleCurrent,
+  storeGuestVehicles,
+} from '../lib/guestVehicle';
 import {
   currentSavedVehicle,
   nextVehicleName,
@@ -693,19 +699,7 @@ export function SearchScreen() {
 
   const loadSavedVehicles = useCallback(async () => {
     if (!authUserId) {
-      const guest = await loadGuestVehicle();
-      showVehicleRows(
-        guest
-          ? [
-              {
-                id: guest.id,
-                nickname: guest.nickname,
-                vehicle_type: guest.vehicle_type,
-                is_default: true,
-              },
-            ]
-          : []
-      );
+      showVehicleRows(orderSavedVehicles(await loadGuestVehicles()));
       return;
     }
     const { data } = await supabase
@@ -733,7 +727,12 @@ export function SearchScreen() {
     const vehicle = savedVehicles.find((row) => row.id === id);
     if (!vehicle) return;
     linkSetVehicle.current = false;
-    if (authUserId) await supabase.rpc('set_default_vehicle', { p_vehicle_id: id });
+    if (authUserId) {
+      await supabase.rpc('set_default_vehicle', { p_vehicle_id: id });
+    } else {
+      const stored = markGuestVehicleCurrent(await loadGuestVehicles(), id);
+      if (!(await storeGuestVehicles(stored))) return;
+    }
     setSavedVehicles((prev) =>
       orderSavedVehicles(prev.map((row) => ({ ...row, is_default: row.id === id })))
     );
@@ -750,21 +749,15 @@ export function SearchScreen() {
     setVehicleSaving(true);
     setVehicleFormError(null);
     if (!authUserId) {
-      const saved = await saveGuestVehicle(input);
-      setVehicleSaving(false);
-      if (!saved) {
+      const saved = addGuestVehicle(await loadGuestVehicles(), input, createGuestVehicleId());
+      if (!saved || !(await storeGuestVehicles(saved))) {
+        setVehicleSaving(false);
         setVehicleFormError('Could not save that vehicle');
         return;
       }
+      setVehicleSaving(false);
       linkSetVehicle.current = false;
-      showVehicleRows([
-        {
-          id: saved.id,
-          nickname: saved.nickname,
-          vehicle_type: saved.vehicle_type,
-          is_default: true,
-        },
-      ]);
+      showVehicleRows(orderSavedVehicles(saved));
       return;
     }
     const { data, error: rpcError } = await supabase.rpc('upsert_vehicle', {
@@ -1214,6 +1207,7 @@ export function SearchScreen() {
               onChange={(id) => {
                 if (id) void selectSavedVehicle(id);
               }}
+              onEdit={() => router.push('/vehicles')}
               testID="search-vehicle"
               style={styles.vehicleDropdown}
             />

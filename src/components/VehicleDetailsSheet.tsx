@@ -25,6 +25,8 @@ type Props = {
   visible: boolean;
   title: string;
   initialName: string;
+  initialPlate?: string;
+  initialVehicleType?: VehicleType;
   saving: boolean;
   error: string | null;
   onClose: () => void;
@@ -39,6 +41,8 @@ export function VehicleDetailsSheet({
   visible,
   title,
   initialName,
+  initialPlate = '',
+  initialVehicleType = 'car',
   saving,
   error,
   onClose,
@@ -123,10 +127,10 @@ export function VehicleDetailsSheet({
   React.useEffect(() => {
     if (!visible) return;
     setName(initialName);
-    setPlate('');
-    setVehicleType('car');
+    setPlate(initialPlate);
+    setVehicleType(initialVehicleType);
     setKeyboardHeight(0);
-  }, [visible, initialName]);
+  }, [visible, initialName, initialPlate, initialVehicleType]);
 
   const focusProps = (field: Field) => ({
     ref: (node: TextInput | null) => {
