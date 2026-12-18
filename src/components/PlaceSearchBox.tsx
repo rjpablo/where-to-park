@@ -27,8 +27,7 @@ type Props = {
   label?: string | null;
   onSelect: (place: PlaceSuggestion) => void;
   onClear?: () => void;
-  /** Called when the suggestions list opens or closes (the search screen lifts the box
-   *  above the results sheet while it is open). */
+  /** Called when the suggestions list opens or closes. */
   onSuggestionsVisibleChange?: (visible: boolean) => void;
 };
 
@@ -52,6 +51,13 @@ export function PlaceSearchBox({
   const skipNext = useRef(false);
   const labelApplied = useRef(false);
   const inputRef = useRef<TextInput>(null);
+  // True from focus until a real blur settles. An outside place name must not
+  // replace the text (and restart the keyboard) while the user is typing.
+  const focusedRef = useRef(false);
+  const queryRef = useRef('');
+  queryRef.current = query;
+  const labelRef = useRef(label);
+  labelRef.current = label;
   // While true the field cannot take focus, which is what actually hides the
   // Android keyboard after a suggestion tap (blur alone leaves it focused).
   const [lockInput, setLockInput] = useState(false);
@@ -131,6 +137,7 @@ export function PlaceSearchBox({
   useEffect(() => {
     if (label === undefined) return;
     if (!labelApplied.current && !label) return;
+    if (focusedRef.current) return;
     labelApplied.current = true;
     skipNext.current = true;
     setQuery(label ?? '');
@@ -164,6 +171,7 @@ export function PlaceSearchBox({
     // left the field unfocused. Put focus back so typing continues and the
     // recent searches show.
     if (blurTimer.current) clearTimeout(blurTimer.current);
+    focusedRef.current = true;
     setQuery('');
     setSuggestions([]);
     setOpen(false);
@@ -181,9 +189,11 @@ export function PlaceSearchBox({
     onSuggestionsVisibleChange?.(listVisible || recentVisible);
   }, [listVisible, recentVisible, onSuggestionsVisibleChange]);
 
+  const listOpen = listVisible || recentVisible;
+
   return (
-    <View style={styles.wrap} testID="place-search">
-      <View style={styles.box}>
+    <View style={styles.wrap} testID="place-search" collapsable={false}>
+      <View style={styles.box} collapsable={false}>
         <Text style={styles.icon}>⌕</Text>
         <TextInput
           ref={inputRef}
@@ -197,14 +207,26 @@ export function PlaceSearchBox({
           }}
           onFocus={() => {
             if (blurTimer.current) clearTimeout(blurTimer.current);
+            focusedRef.current = true;
             setOpen(true);
             setFocused(true);
             void loadRecentPlaceSearches().then(setRecent);
           }}
           onBlur={() => {
-            // A short delay lets a tap on a recent row land before the list goes.
+            // A short delay lets a tap on a suggestion land before the list goes.
+            // Closing the keyboard or tapping outside ends the edit after that.
             if (blurTimer.current) clearTimeout(blurTimer.current);
-            blurTimer.current = setTimeout(() => setFocused(false), 150);
+            blurTimer.current = setTimeout(() => {
+              focusedRef.current = false;
+              setFocused(false);
+              setOpen(false);
+              const next = labelRef.current;
+              if (next && !queryRef.current.trim() && !labelApplied.current) {
+                labelApplied.current = true;
+                skipNext.current = true;
+                setQuery(next);
+              }
+            }, 150);
           }}
           placeholder="Search a place or address"
           placeholderTextColor={theme.colors.text.tertiary}
@@ -213,22 +235,35 @@ export function PlaceSearchBox({
           autoCorrect={false}
           testID="place-search-input"
         />
-        {loading ? <ActivityIndicator size="small" color={theme.colors.primary} /> : null}
-        {query ? (
-          <TouchableOpacity
-            onPress={clear}
-            focusable={false}
-            accessibilityLabel="Clear place search"
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            testID="place-search-clear"
-          >
-            <Text style={styles.clear}>✕</Text>
-          </TouchableOpacity>
-        ) : null}
+        <ActivityIndicator
+          size="small"
+          color={theme.colors.primary}
+          animating={loading}
+          style={loading ? styles.spinner : styles.spinnerHidden}
+        />
+        <TouchableOpacity
+          onPress={clear}
+          focusable={false}
+          disabled={!query}
+          accessibilityElementsHidden={!query}
+          importantForAccessibility={query ? 'yes' : 'no-hide-descendants'}
+          accessibilityLabel="Clear place search"
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          style={query ? undefined : styles.hiddenControl}
+          testID="place-search-clear"
+        >
+          <Text style={styles.clear}>✕</Text>
+        </TouchableOpacity>
       </View>
 
+      <View
+        style={[styles.list, !listOpen && styles.listClosed]}
+        pointerEvents={listOpen ? 'auto' : 'none'}
+        testID={listVisible ? 'place-suggestions' : recentVisible ? 'place-recent' : undefined}
+        accessibilityElementsHidden={!listOpen}
+      >
       {recentVisible ? (
-        <View style={styles.list} testID="place-recent">
+        <>
           {recent.map((s, i) => (
             <TouchableOpacity
               key={s.id}
@@ -256,11 +291,11 @@ export function PlaceSearchBox({
               </View>
             </TouchableOpacity>
           ))}
-        </View>
+        </>
       ) : null}
 
       {listVisible ? (
-        <View style={styles.list} testID="place-suggestions">
+        <>
           {error ? <Text style={styles.empty}>{error}</Text> : null}
           {!error && !loading && suggestions.length === 0 ? (
             <Text style={styles.empty}>No places found</Text>
@@ -283,14 +318,17 @@ export function PlaceSearchBox({
             </TouchableOpacity>
           ))}
           <Text style={styles.attribution}>{geocoder.attribution}</Text>
-        </View>
+        </>
       ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { width: '100%' },
+  // Above the vehicle menu and Search this area. The z-index stays put: changing it
+  // while the field is focused closes the keyboard.
+  wrap: { width: '100%', zIndex: 2 },
   box: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -309,13 +347,23 @@ const styles = StyleSheet.create({
     color: theme.colors.text.primary,
   },
   clear: { fontSize: 16, color: theme.colors.text.secondary, paddingHorizontal: 4 },
+  spinner: {},
+  spinnerHidden: { width: 0, height: 0, opacity: 0 },
+  hiddenControl: { width: 0, height: 0, opacity: 0, overflow: 'hidden' },
   list: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
     marginTop: theme.spacing.xs,
     backgroundColor: theme.colors.surface,
     borderRadius: theme.borderRadius.lg,
     overflow: 'hidden',
     ...theme.shadows.md,
+    zIndex: 3,
+    elevation: 8,
   },
+  listClosed: { opacity: 0, height: 0 },
   item: { paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
   recentItem: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   recentIcon: { width: 22, textAlign: 'center' },

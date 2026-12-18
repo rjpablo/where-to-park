@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   Platform,
+  Keyboard,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -292,7 +293,6 @@ export function SearchScreen() {
   // map the driver can see. A taller sheet still covers more of that map.
   const mapHeight = mapHeightAboveSheet(screenH, peekPx, MAP_UNDER_SHEET);
   const sheetOnMap = sheetCoverOnMap(currentSheetPx, peekPx, MAP_UNDER_SHEET);
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   // Keep cluster zooms clear of the bottom sheet (collapsed or expanded height).
   const overlayInsets = useMemo(
     () => ({
@@ -1185,6 +1185,7 @@ export function SearchScreen() {
           clusterPins
           overlayInsets={overlayInsets}
           onViewportChange={handleViewportChange}
+          onMapPress={() => Keyboard.dismiss()}
         />
 
         <View
@@ -1198,14 +1199,10 @@ export function SearchScreen() {
           <View style={styles.centreCursorDot} />
         </View>
 
-        <View
-          style={[styles.topOverlay, suggestionsOpen && styles.topOverlayRaised]}
-          pointerEvents="box-none"
-        >
+        <View style={styles.topOverlay} pointerEvents="box-none">
           <PlaceSearchBox
             near={mapCenter ?? undefined}
             label={placeLabel}
-            onSuggestionsVisibleChange={setSuggestionsOpen}
             onSelect={handlePlaceSelect}
             onClear={() => {
               pickedName.current = null;
@@ -1253,21 +1250,18 @@ export function SearchScreen() {
 
         {/* ◎ button: fixed on the map overlay layer (under the sheet), at the right, RECENTER_GAP
           above the Minimized sheet. It follows the measured Minimized height, not the live
-          sheet position, so Normal and Maximized simply cover it. Hidden while place
-          suggestions are open (that layer is then lifted above the sheet). */}
-        {!suggestionsOpen ? (
-          <View
-            style={[styles.recenterWrap, { bottom: peekPx + RECENTER_GAP }]}
-            pointerEvents="box-none"
-            testID="recenter-layer"
-          >
-            <LocationNotice text={locationNotice} />
-            <LocateButton
-              active={permission === 'granted' && !!userLocation}
-              onPress={handleRecenter}
-            />
-          </View>
-        ) : null}
+          sheet position, so Normal and Maximized simply cover it. */}
+        <View
+          style={[styles.recenterWrap, { bottom: peekPx + RECENTER_GAP }]}
+          pointerEvents="box-none"
+          testID="recenter-layer"
+        >
+          <LocationNotice text={locationNotice} />
+          <LocateButton
+            active={permission === 'granted' && !!userLocation}
+            onPress={handleRecenter}
+          />
+        </View>
 
         {/* Bottom sheet: swipe up/down anywhere on it (header or list) to expand/restore. */}
         <BottomSheet
@@ -1602,11 +1596,6 @@ const styles = StyleSheet.create({
   sheetLayer: {
     zIndex: SHEET_LAYER,
     elevation: SHEET_LAYER,
-  },
-  // While place suggestions are open they must show over the sheet.
-  topOverlayRaised: {
-    zIndex: SHEET_LAYER + 1,
-    elevation: SHEET_LAYER + 1,
   },
   sheetBackground: {
     backgroundColor: theme.colors.background,
