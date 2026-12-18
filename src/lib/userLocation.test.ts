@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   deviceLocationPending,
+  locationAccessAlert,
   locationMessage,
   openingSearchCenter,
   permissionFrom,
@@ -44,4 +45,16 @@ test('permission mapping and messages', () => {
   assert.match(locationMessage('denied')!, /denied/);
   assert.match(locationMessage('blocked')!, /Settings/);
   assert.match(locationMessage('unavailable')!, /location/);
+});
+
+test('a denied location tap offers the app settings', () => {
+  const denied = locationAccessAlert('denied');
+  const blocked = locationAccessAlert('blocked');
+  assert.equal(denied?.title, 'Location access is denied');
+  assert.match(denied?.message ?? '', /Settings/);
+  assert.equal(denied?.settingsLabel, 'Open settings');
+  assert.deepEqual(blocked, denied);
+  assert.equal(locationAccessAlert('unknown'), null);
+  assert.equal(locationAccessAlert('granted'), null);
+  assert.equal(locationAccessAlert('unavailable'), null);
 });
