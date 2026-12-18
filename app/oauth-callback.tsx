@@ -4,13 +4,19 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../src/components/Button';
 import { useAuthStore } from '../src/stores/authStore';
 import { authDestination } from '../src/lib/authReturn';
-import { isNativeOAuthPending, readOAuthIntent } from '../src/lib/googleAuth';
+import {
+  isNativeOAuthPending,
+  nativeOAuthSnapshot,
+  readOAuthIntent,
+  subscribeNativeOAuth,
+} from '../src/lib/googleAuth';
+import { nativeCallbackAction, oauthErrorMessage, parseOAuthCallback } from '../src/lib/oauthCallback';
 import { theme } from '../src/lib/theme';
 
 /**
  * Google redirects back here: https://…/oauth-callback on the web, wheretopark://oauth-callback
- * on Android. Web (and a native cold start) finish the sign-in here; when the native auth
- * session is still open it finishes it, and this screen just waits.
+ * on Android. Web (and a native cold start) finish the sign-in here. When Android's
+ * browser session finishes it, a failure is shown here and a success leaves this screen.
  */
 export default function OAuthCallbackScreen() {
   const router = useRouter();
@@ -22,13 +28,48 @@ export default function OAuthCallbackScreen() {
   React.useEffect(() => {
     if (started.current) return;
     started.current = true;
-    if (Platform.OS !== 'web' && isNativeOAuthPending()) return; // the sign-in screen finishes it
     const url =
       Platform.OS === 'web' && typeof window !== 'undefined'
         ? window.location.href
         : `wheretopark://oauth-callback?${new URLSearchParams(
             Object.entries(params).map(([k, v]) => [k, String(Array.isArray(v) ? v[0] : v)])
           ).toString()}`;
+    const returned = parseOAuthCallback(url);
+    if (returned.error) {
+      setError(oauthErrorMessage(returned.error, returned.errorDescription));
+      return;
+    }
+    // Android also opens this screen while the sign-in screen's browser session
+    // finishes the attempt. Waiting here used to hide that screen's error.
+    const nativeBusy =
+      Platform.OS !== 'web' && (isNativeOAuthPending() || nativeOAuthSnapshot().state !== 'idle');
+    if (nativeBusy) {
+      const apply = () => {
+        const snap = nativeOAuthSnapshot();
+        const action = nativeCallbackAction(snap.state, snap.message);
+        if (action === 'wait') return false;
+        if (typeof action === 'object') setError(action.error);
+        else if (action === 'leave') {
+          if (router.canGoBack()) router.back();
+          else router.replace('/auth');
+        } else if (router.canGoBack()) {
+          // The sign-in screen underneath continues (profile step, or the return path).
+          router.back();
+        } else if (snap.intent === 'link') {
+          router.replace('/profile?googleLinked=1' as never);
+        } else if (snap.isNew) {
+          router.replace('/auth?complete=1' as never);
+        } else {
+          router.replace(authDestination(null) as never);
+        }
+        return true;
+      };
+      if (apply()) return;
+      const stop = subscribeNativeOAuth(() => {
+        if (apply()) stop();
+      });
+      return stop;
+    }
     (async () => {
       try {
         const intent = await readOAuthIntent();

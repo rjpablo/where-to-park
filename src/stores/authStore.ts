@@ -13,7 +13,7 @@ import {
   saveAccountInfo,
   saveTokens,
 } from '../lib/accountVault';
-import { finishOAuthRedirect, startGoogleOAuth } from '../lib/googleAuth';
+import { finishOAuthRedirect, noteNativeOAuthFinished, startGoogleOAuth } from '../lib/googleAuth';
 import type { OAuthIntent } from '../lib/oauthCallback';
 import { exchangeRecoveryLink, passwordResetRedirect } from '../lib/passwordRecovery';
 import { useSidebarStore } from './sidebarStore';
@@ -321,11 +321,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signInWithGoogle: async (intent = 'signin') => {
     // Adding another account: keep the current one's session for switching back.
     if (intent === 'signin') await saveCurrentSession().catch(() => {});
-    const res = await startGoogleOAuth(intent);
-    if (res.kind === 'redirected') return { status: 'redirected' };
-    if (res.kind === 'cancelled') return { status: 'cancelled' };
-    const done = await get().completeOAuth(res.url);
-    return { status: 'done', isNew: done?.isNew };
+    try {
+      const res = await startGoogleOAuth(intent);
+      if (res.kind === 'redirected') return { status: 'redirected' };
+      if (res.kind === 'cancelled') return { status: 'cancelled' };
+      const done = await get().completeOAuth(res.url);
+      noteNativeOAuthFinished('done', undefined, { isNew: !!done?.isNew, intent });
+      return { status: 'done', isNew: done?.isNew };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Google sign-in failed';
+      noteNativeOAuthFinished('error', message);
+      throw error;
+    }
   },
 
   requestPasswordReset: async (email) => {

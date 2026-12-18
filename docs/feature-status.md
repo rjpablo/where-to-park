@@ -163,7 +163,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 
 | Status | Feature                                                                                                                                                                   |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🟢     | Email and password sign-in and create account. Continue with Google uses the Google logo on a white button. Phone sign-in is off unless the flag is on |
+| 🟢     | Email and password sign-in and create account. Continue with Google uses the Google logo on a white button. A failed Google sign-in shows the error on the signing-in screen, with Back to sign in. A successful one leaves that screen. Phone sign-in is off unless the flag is on |
 | 🟢     | 🟧 Forgot password: reset link by email, set a new password (PAD-8). Same answer for unknown emails. Another link waits 3 minutes |
 | 🟡     | 🟧 Reset and verification emails: the sender is one database row, currently Gmail SMTP. The row is on and the Send Email hook is connected on staging. The Auth email rate limit still caps how many go out. Production setup is in email-delivery.md |
 | 🟢     | 🟧 First-launch onboarding with two paths (PAD-20): choice screen, 3 driver and 3 owner screens, Skip, location priming, shown once per device on Android and web. Not built: a way to see it again (dropped) |

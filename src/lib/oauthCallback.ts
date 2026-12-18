@@ -41,6 +41,23 @@ export function parseOAuthCallback(url: string): OAuthCallback {
   };
 }
 
+export type NativeOAuthState = 'idle' | 'pending' | 'done' | 'cancelled' | 'error';
+
+/**
+ * While Android's browser session is still finishing Google sign-in, the
+ * signing-in screen waits. A failure is shown there. Cancelling returns to
+ * sign-in. Success leaves that screen so sign-in can continue.
+ */
+export function nativeCallbackAction(
+  state: NativeOAuthState,
+  message?: string | null
+): 'wait' | 'leave' | 'continue' | { error: string } {
+  if (state === 'error') return { error: message || 'Google sign-in failed' };
+  if (state === 'cancelled') return 'leave';
+  if (state === 'done') return 'continue';
+  return 'wait';
+}
+
 /** What the user sees for a failed Google sign-in or link. */
 export function oauthErrorMessage(error: string | null, description: string | null): string {
   const d = `${error || ''} ${description || ''}`.toLowerCase();

@@ -375,8 +375,11 @@ Unit: `src/lib/emailAuth.test.ts`
 **ACCOUNT-02.** Look for phone sign-in. **Expect:** it is hidden unless `PHONE_SIGN_IN_ENABLED` is on.
 Unit: `src/lib/emailAuth.test.ts`
 
-**ACCOUNT-03.** Sign in with Google as a new account, then open a page that required sign-in. **Expect:** Continue with Google shows the Google logo on a white button with a gray border. A new account asks for a display name. After Google, the person returns to the `next` path when it is an in-app path. Anything else returns to Find Parking.
+**ACCOUNT-03.** Sign in with Google as a new account, then open a page that required sign-in. **Expect:** Continue with Google shows the Google logo on a white button with a gray border. The signing-in screen does not stay on "Signing in with Google…". A new account asks for a display name. After Google, the person returns to the `next` path when it is an in-app path. Anything else returns to Find Parking.
 Unit: `src/lib/oauthCallback.test.ts`, `src/lib/authReturn.test.ts`
+
+**ACCOUNT-20.** Fail a Google sign-in (cancel it, or use an account the server refuses). **Expect:** the signing-in screen replaces "Signing in with Google…" with the error and **Back to sign in**. It does not stay on the spinner until the person leaves the screen. Back to sign in opens Sign in.
+Unit: `src/lib/oauthCallback.test.ts`
 
 **ACCOUNT-04.** On Accounts, add an account, switch to it, sign out of one, and continue as a guest. **Expect:** saved accounts stay on this device. Add account opens Sign in with "Add an account: sign in with its email or Google" and no second line under the logo. The list stores no secrets. A profile photo is kept until the account is removed.
 Unit: `src/lib/accounts.test.ts`

@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { oauthErrorMessage, oauthRedirectFor, parseOAuthCallback } from './oauthCallback.ts';
+import {
+  nativeCallbackAction,
+  oauthErrorMessage,
+  oauthRedirectFor,
+  parseOAuthCallback,
+} from './oauthCallback.ts';
 
 test('reads a PKCE code', () => {
   const r = parseOAuthCallback('wheretopark://oauth-callback?code=abc-123&state=x');
@@ -45,6 +50,17 @@ test('error messages', () => {
     ),
     /expired/
   );
+});
+
+test('a native Google failure is shown on the signing-in screen', () => {
+  assert.equal(nativeCallbackAction('pending'), 'wait');
+  assert.equal(nativeCallbackAction('idle'), 'wait');
+  assert.equal(nativeCallbackAction('done'), 'continue');
+  assert.equal(nativeCallbackAction('cancelled'), 'leave');
+  assert.deepEqual(nativeCallbackAction('error', 'Google sign-in was cancelled'), {
+    error: 'Google sign-in was cancelled',
+  });
+  assert.deepEqual(nativeCallbackAction('error', ''), { error: 'Google sign-in failed' });
 });
 
 test('redirect URLs', () => {
