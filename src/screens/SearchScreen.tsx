@@ -16,6 +16,7 @@ import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import BottomSheet, { BottomSheetFlatList } from '@gorhom/bottom-sheet';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSearchStore } from '../stores/searchStore';
+import { showToast } from '../stores/toastStore';
 import { AvailabilityBadge } from '../components/AvailabilityBadge';
 import { Map } from '../components/map';
 import {
@@ -56,15 +57,14 @@ import {
   SEARCH_START_ZOOM,
   centerToCornerMeters,
   distanceAfterSearch,
-  type SearchDistanceMode,
   fitDistanceToMax,
   formatDistanceKm,
+  resultsWithinKm,
   searchCapKm,
   searchLimitMessage,
-  sliderMaxKm,
+  visibleDistanceKm,
   zoomForCornerMeters,
 } from '../lib/distance';
-import { showToast } from '../stores/toastStore';
 import { getGeocoder, type PlaceSuggestion } from '../lib/geocoding';
 import { firstParam } from '../lib/params';
 import {
@@ -173,13 +173,12 @@ export function SearchScreen() {
   const openingCenter: SearchCenter | null = openingLink
     ? { lat: openingLink.lat, lng: openingLink.lng }
     : null;
-  // A shared link's radius: new searches use it (not the visible-map max) until the
-  // driver runs a search of their own. Only with the link's coordinates.
+  // A shared link's radius sets the slider until the driver runs a search of their
+  // own. The search itself still uses the configured maximum. Only with the link's
+  // coordinates.
   const linkRadiusKm = useRef<number | null>(
     openingLink ? (parseSearchLinkFilters(routeParams).distanceKm ?? null) : null
   );
-  // Search this area uses the visible map. The first search and a chosen place stay at 1.5 km.
-  const visibleAreaSearch = useRef(false);
   // A shared link set the vehicle filter, so the account's default vehicle does not replace it.
   const linkSetVehicle = useRef(false);
   const appliedLinkFilters = useRef<string | null>(null);
@@ -217,14 +216,18 @@ export function SearchScreen() {
   const [mapCenter, setMapCenter] = useState<Coordinate | null>(
     openingCenter ? { latitude: openingCenter.lat, longitude: openingCenter.lng } : null
   );
-  // Slider max = distance from the search centre to the farthest visible corner.
+  // Slider maximum is the configured search limit, not the visible map.
   const [distanceMaxKm, setDistanceMaxKm] = useState(MAX_DISTANCE_KM);
   const [searchCap, setSearchCap] = useState(MAX_DISTANCE_KM);
   // Identifies the current search (centre + 'Search this area' nonce) so the
   // effect can tell a new search from a filter/sort re-run.
   const lastSearchKey = useRef<string | null>(null);
-  // A new search wider than the cap: zoom the map in to that cap once results show.
+  // The last search_nearby call. A slider move filters those rows and does not search again.
+  const fetchedKey = useRef<string | null>(null);
+  // A new search whose map shows more than the limit zooms in to that limit.
   const limitToCap = useRef(false);
+  const limitToastKey = useRef<string | null>(null);
+  const searchedCapM = useRef<number | null>(null);
   const latestViewport = useRef<MapViewport | null>(null);
   // After jumping to a searched place, offer "Search this area" there too.
   const offerSearchAfterMove = useRef(false);
@@ -570,7 +573,7 @@ export function SearchScreen() {
   const beginAreaSearch = useCallback(
     (center: SearchCenter, view: MapViewport | null, clearName: boolean) => {
       if (view) latestViewport.current = view;
-      // The driver's own search: back to the visible-map distance.
+      // The driver's own search: the shared link's distance no longer applies.
       linkRadiusKm.current = null;
       locationRef.current = center;
       setLocation(center);
@@ -591,7 +594,6 @@ export function SearchScreen() {
     // The live camera, not the viewport from when the button appeared.
     const view = mapRef.current?.readViewport() ?? latestViewport.current;
     if (!view) return;
-    visibleAreaSearch.current = true;
     beginAreaSearch(
       { lat: view.center.latitude, lng: view.center.longitude },
       view,
@@ -599,10 +601,11 @@ export function SearchScreen() {
     );
   };
 
-  // rj t140u: Full listings are only shown (grey pin / row) while 'Show Full' is on.
+  // Full listings stay hidden until Show Full is on. The slider then hides rows
+  // farther than its value; the search itself already used the configured maximum.
   const shown = useMemo(
-    () => visibleResults(results, filters.showFull),
-    [results, filters.showFull]
+    () => resultsWithinKm(visibleResults(results, filters.showFull), filters.distanceKm),
+    [results, filters.showFull, filters.distanceKm]
   );
 
   // Convert search results to map pins
@@ -802,7 +805,9 @@ export function SearchScreen() {
     void (async () => {
       const { data, error } = await supabase.rpc('get_search_radius_cap');
       if (cancelled || error || data == null) return;
-      setSearchCap(searchCapKm(Number(data)));
+      const cap = searchCapKm(Number(data));
+      setSearchCap(cap);
+      setDistanceMaxKm(cap);
     })();
     return () => {
       cancelled = true;
@@ -814,17 +819,13 @@ export function SearchScreen() {
     // The opening search waits until a saved vehicle is selected. Saving one,
     // or picking a place after that, runs the search.
     if (!vehiclesReady || !currentSavedVehicle(savedVehicles)) return;
-    // Each search recomputes the slider max from the visible map. The first search
-    // and a chosen place start at 1.5 km. Search this area uses the visible map,
-    // capped at the search limit. A filter or sort re-run keeps the user's value.
+    // The slider maximum and the search radius are the configured limit. A new
+    // search moves the slider to the visible map when that map is smaller.
+    // A filter or sort change keeps the slider. Moving only the slider filters
+    // the rows already returned and does not search again.
     const searchKey = `${location.lat},${location.lng},${searchNonce}`;
     const isNewSearch = lastSearchKey.current !== searchKey;
     lastSearchKey.current = searchKey;
-    let distanceMode: SearchDistanceMode = 'keep';
-    if (isNewSearch) {
-      distanceMode = visibleAreaSearch.current ? 'visible' : 'start';
-      visibleAreaSearch.current = false;
-    }
     if (isNewSearch) {
       pendingFit.current = true;
       compactFiltersRef.current = false;
@@ -837,6 +838,8 @@ export function SearchScreen() {
       setSheetPosition(mode);
       sheetRef.current?.snapToIndex(sheetModeIndex(mode));
     }
+    const capKm = searchCapKm(searchCap);
+    setDistanceMaxKm(capKm);
     const origin: [number, number] = [location.lng, location.lat];
     const viewport = latestViewport.current;
     const farthest = viewport
@@ -850,26 +853,46 @@ export function SearchScreen() {
         )
       : // Before the map reports its first viewport: estimate from the opening zoom.
         centerToCornerMeters(windowWidth, mapHeight, SEARCH_START_ZOOM, location.lat);
-    const maxKm = sliderMaxKm(farthest, searchCap);
-    setDistanceMaxKm(maxKm);
-    if (isNewSearch) {
-      const limited = searchLimitMessage(farthest, searchCap);
-      limitToCap.current = limited != null;
-      if (limited) showToast(limited, 'info');
+    const visibleKm = visibleDistanceKm(farthest, capKm);
+    const capM = Math.round(capKm * 1000);
+    const capChanged = searchedCapM.current != null && searchedCapM.current !== capM;
+    const limited = isNewSearch || capChanged ? searchLimitMessage(farthest, capKm) : null;
+    if (limited) {
+      limitToCap.current = true;
+      const toastKey = `${location.lat},${location.lng},${searchNonce},${capM}`;
+      if (limitToastKey.current !== toastKey) {
+        limitToastKey.current = toastKey;
+        showToast(limited, 'info');
+      }
     }
     const next =
       isNewSearch && linkRadiusKm.current != null
-        ? fitDistanceToMax(linkRadiusKm.current, maxKm)
-        : distanceAfterSearch(distanceMode, filters.distanceKm, maxKm);
+        ? fitDistanceToMax(linkRadiusKm.current, capKm)
+        : distanceAfterSearch(isNewSearch ? 'area' : 'keep', filters.distanceKm, visibleKm, capKm);
     if (next !== filters.distanceKm) {
-      setFilters({ distanceKm: next }); // re-runs this effect (same search) with the new value
+      setFilters({ distanceKm: next }); // re-runs this effect with the slider in place
       return;
     }
-    if (pendingFit.current) {
+    const queryKey = [
+      location.lat,
+      location.lng,
+      searchNonce,
+      sortBy,
+      filters.vehicleType,
+      filters.rateType,
+      filters.freeOnly,
+      filters.evOnly,
+      filters.showFull,
+      capM,
+    ].join('|');
+    if (fetchedKey.current === queryKey) return;
+    fetchedKey.current = queryKey;
+    searchedCapM.current = capM;
+    if (pendingFit.current || limitToCap.current) {
       pendingFit.current = false;
       fitToken.current += 1;
     }
-    search(location.lat, location.lng, Math.round(filters.distanceKm * 1000));
+    search(location.lat, location.lng, capM);
     // searchNonce forces a re-run (e.g. Search this area on the same centre).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -879,6 +902,7 @@ export function SearchScreen() {
     location?.lng,
     searchNonce,
     search,
+    searchCap,
     vehiclesReady,
     savedVehicles,
   ]);
@@ -940,9 +964,9 @@ export function SearchScreen() {
     sort: SORT_LABELS[sortBy],
   });
 
-  // After a new area search, zoom out when the map is too tight to show every pin.
-  // A map that already shows them stays where it is. A search that was wider than
-  // the cap zooms in so the farthest corner is that cap.
+  // After a new area search, zoom in when the map shows more than the search limit,
+  // so the farthest corner is that limit. Otherwise zoom out when a pin inside the
+  // slider is off the map. A map that already shows those pins stays where it is.
   useEffect(() => {
     if (loading || fitToken.current === fittedToken.current) return;
     const view = mapRef.current?.readViewport() ?? latestViewport.current;
@@ -956,7 +980,7 @@ export function SearchScreen() {
         searchCapKm(searchCap) * 1000,
         view.center.latitude
       );
-      if (zoom != null) {
+      if (zoom != null && zoom > view.zoom) {
         mapRef.current?.focus(
           {
             coordinate: { latitude: view.center.latitude, longitude: view.center.longitude },

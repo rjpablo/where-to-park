@@ -50,15 +50,15 @@ Unit: `src/lib/userLocation.test.ts`
 **SEARCH-02.** Drag the sheet handle, and tap the handle. **Expect:** drag moves among Minimized, Normal, and Maximized. Dragging the handle still moves the sheet after the results list has been scrolled. A tap cycles Minimized, then Normal, then Maximized, then Minimized. Maximized leaves a strip of map under the header. Minimized shows a double up arrow and the text "more details" in place of the drag bar. Normal and Maximized keep the bar.
 Unit: `src/lib/sheetLayout.test.ts`
 
-**SEARCH-03.** Search an area while the map is zoomed in far enough that a result pin is off the map. **Expect:** the map zooms out around the search centre until every pin is on screen. The centre cursor stays the search point.
+**SEARCH-03.** Search an area while the map is zoomed in far enough that a listing inside the search limit is outside the visible map. **Expect:** the slider moves to the visible area and that listing is hidden. The camera stays. A pin that is inside the slider but still off the screen because of the sheet is brought on by zooming out. The centre cursor stays the search point.
 Unit: `src/components/map/camera.test.ts` (`zoomOutToFit`)
 
-**SEARCH-04.** Search an area while every result pin is already on screen. **Expect:** the camera does not move and does not zoom in.
+**SEARCH-04.** Search an area while every result pin is already on screen and the map is within the search limit. **Expect:** the camera does not move and does not zoom in.
 
 **SEARCH-05.** After a search, change a filter or the sort, and wait for a live availability update. **Expect:** the pins and the list update. The camera and the sheet position stay put.
 Unit: `src/lib/liveAvailability.test.ts`
 
-**SEARCH-06.** Pan or zoom the map. **Expect:** Search this area appears. Tapping it searches the map centre and minimizes the sheet. The distance is the farthest visible corner, rounded up, from 0.5 km up to the search limit (50 km unless an admin changed it). A wider map uses that limit.
+**SEARCH-06.** Pan or zoom the map. **Expect:** Search this area appears. Tapping it searches the map centre out to the configured maximum (50 km unless an admin changed it) and minimizes the sheet. When the visible map is smaller than that maximum, the slider moves to the farthest visible corner, rounded up, and results farther than the slider are hidden. A wider map leaves the slider at the maximum, zooms in so the farthest visible corner is that maximum, and shows a toast that the search was limited to that distance.
 Unit: `src/lib/distance.test.ts`
 
 **SEARCH-07.** Pick a place in the search box. **Expect:** the keyboard closes, the results sheet minimizes, the map moves to that place, and a parking search runs for it. Search this area is not required. ◎ recenters on the device location at zoom 15 and offers Search this area without searching. Denying location permission shows a short message and does not search another city. Tapping ◎ again when access is denied shows an alert titled Location access is denied. Open settings opens the app settings where location can be turned on. Not now leaves the map as it is. A place search still moves the map and searches that place.
@@ -87,7 +87,7 @@ Unit: `src/lib/listingEta.test.ts`, `src/lib/availability.test.ts`, `src/lib/are
 **SEARCH-27.** Search a place or turn on filters until nothing matches. **Expect:** the list says "No listings found. Update the filters or update the search area." Sort by and the note about distance and travel time are hidden. The filters and the distance slider stay. Loading, a failed search, and a missing location keep their own messages. Before any search, the sheet instead says to search for a location or move the map and select "Search this area".
 Unit: `src/lib/searchFilters.test.ts`
 
-**SEARCH-12.** Lower the distance slider and change a filter. **Expect:** the chosen distance is kept, clamped under the current maximum. The first search and a chosen place start at 1.5 km, or at the maximum when that is under 1.5 km. Search this area sets the distance to the farthest visible corner, up to the search limit.
+**SEARCH-12.** Lower the distance slider and change a filter. **Expect:** the slider maximum stays the configured search limit. Lowering the slider hides farther results while it is still held, without searching again. Changing a filter keeps that distance, clamped under the limit. A new search, including the first search, a chosen place, and Search this area, moves the slider to the visible map when that is smaller than the limit, and to the limit when the map is wider. A shared link still opens at its own distance.
 Unit: `src/lib/distance.test.ts`
 
 **SEARCH-13.** Open Find Parking with location denied, blocked, or unavailable. **Expect:** no search runs. The sheet does not list results from another city. Choosing a place still moves the map and searches that place.
@@ -96,10 +96,10 @@ Unit: `src/lib/userLocation.test.ts`
 **SEARCH-14.** Look at the map with the results sheet minimized. **Expect:** the sheet covers only a sliver of the map's bottom edge. The centre cursor sits in the middle of the map that stays visible.
 Unit: `src/lib/sheetLayout.test.ts`
 
-**SEARCH-15.** 🟧 Search an area whose farthest corner is beyond the search limit. **Expect:** a toast at the top (same design as other toasts, on a yellow background, below the header) says the search was limited to that distance. It dismisses itself after a few seconds; there is no close button. The map zooms in so its farthest corner is the limit. The slider and the search stop at the limit. A map that already fits does not show the toast or zoom in.
+**SEARCH-15.** 🟧 Search an area whose farthest corner is beyond the search limit, and one whose map is inside the limit. **Expect:** both searches use the configured maximum. The slider maximum is that limit. The wider map leaves the slider at the limit and zooms in so the farthest corner is that limit. A toast at the top, the same design as other toasts, on a yellow background below the header, says the search was limited to that distance. It fades after a few seconds and has no close button. The smaller map does not show that toast. The smaller map moves the slider to the visible area, hides results beyond it, and does not zoom in.
 Unit: `src/lib/distance.test.ts`
 
-**SEARCH-20.** Open Find Parking with location denied, with location off, and with location allowed but before the first fix (web and Android). **Expect:** the map is always drawn: a view of the Philippines while there is no location, with no search there. Denied shows the short location message. When the fix arrives the map opens on it at the usual zoom and searches at 1.5 km. Panning the Philippines view offers Search this area.
+**SEARCH-20.** Open Find Parking with location denied, with location off, and with location allowed but before the first fix (web and Android). **Expect:** the map is always drawn: a view of the Philippines while there is no location, with no search there. Denied shows the short location message. When the fix arrives the map opens on it at the usual zoom and searches at the configured maximum, with the slider at the visible map when that is smaller. Panning the Philippines view offers Search this area.
 
 **SEARCH-16.** Run a search, set Car, Hourly, Free parking and sort by price, then tap Share on the results sheet. **Expect:** Android opens the share sheet; the web opens the browser share sheet or shows 'Link copied'. The link is `https://where-to-park.expo.app/search?lat=…&lng=…&place=…&r=…&v=car&rate=hourly&free=1&ev=0&full=0&sort=price` (🟧 `ev` added).
 Unit: `src/lib/searchLink.test.ts`
