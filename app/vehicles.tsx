@@ -119,12 +119,14 @@ export default function VehiclesScreen() {
 
   const save = async (input: { name: string; vehicleType: VehicleType; plate: string }) => {
     if (!input.name || saving) return;
+    const editingId = sheet?.mode === 'edit' ? sheet.id : null;
     setSaving(true);
     const { data, error: rpcError } = await supabase.rpc('upsert_vehicle', {
       p_nickname: input.name,
       p_vehicle_type: input.vehicleType,
       p_plate: input.plate || null,
-      p_is_default: vehicles.length === 0,
+      p_vehicle_id: editingId,
+      p_is_default: editingId ? false : vehicles.length === 0,
     });
     setSaving(false);
     if (rpcError || data?.error) {
@@ -231,30 +233,6 @@ export default function VehiclesScreen() {
     await load();
   };
 
-  const chooseCurrentAndDelete = async (nextId: string) => {
-    if (!pendingDelete) return;
-    if (!user) {
-      setDeleting(true);
-      const marked = markGuestVehicleCurrent(await loadGuestVehicles(), nextId);
-      if (!(await storeGuestVehicles(marked))) {
-        setDeleting(false);
-        setError('Could not mark that vehicle current');
-        return;
-      }
-      setDeleting(false);
-      await removeVehicle(pendingDelete.id);
-      return;
-    }
-    setDeleting(true);
-    const marked = await supabase.rpc('set_default_vehicle', { p_vehicle_id: nextId });
-    if (marked.error || marked.data?.error) {
-      setDeleting(false);
-      setError(marked.error?.message || 'Could not mark that vehicle current');
-      return;
-    }
-    await removeVehicle(pendingDelete.id);
-  };
-
   if (loading) {
     return (
       <View style={styles.container} testID="vehicles-loading">
@@ -274,17 +252,15 @@ export default function VehiclesScreen() {
               color={theme.colors.text.primary}
             />
             <Text style={styles.rowTitle}>{v.nickname}</Text>
-            {!user ? (
-              <Pressable
-                onPress={() => openEdit(v.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`Edit ${v.nickname}`}
-                hitSlop={8}
-                testID={`vehicle-edit-${v.nickname}`}
-              >
-                <Ionicons name="pencil" size={20} color={theme.colors.primary} />
-              </Pressable>
-            ) : null}
+            <Pressable
+              onPress={() => openEdit(v.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${v.nickname}`}
+              hitSlop={8}
+              testID={`vehicle-edit-${v.nickname}`}
+            >
+              <Ionicons name="pencil" size={20} color={theme.colors.primary} />
+            </Pressable>
             <Pressable
               onPress={() => askDelete(v)}
               accessibilityRole="button"
@@ -399,29 +375,17 @@ export default function VehiclesScreen() {
       >
         <View style={styles.dialogBackdrop}>
           <View style={styles.dialog} testID="vehicle-choose-current">
-            <Text style={styles.dialogTitle}>Choose a current vehicle</Text>
+            <Text style={styles.dialogTitle}>Cannot delete current vehicle</Text>
             <Text style={styles.dialogBody}>
-              Delete '{pendingDelete?.name}' after you choose which vehicle becomes current.
+              Mark another vehicle as current before deleting '{pendingDelete?.name}'.
             </Text>
-            {vehicles
-              .filter((row) => row.id !== pendingDelete?.id)
-              .map((row) => (
-                <Button
-                  key={row.id}
-                  title={row.nickname}
-                  variant="outline"
-                  onPress={() => chooseCurrentAndDelete(row.id)}
-                  disabled={deleting}
-                  testID={`vehicle-choose-${row.nickname}`}
-                />
-              ))}
             <Pressable
               onPress={() => setPendingDelete(null)}
               disabled={deleting}
               style={styles.cancel}
               testID="vehicle-choose-cancel"
             >
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>OK</Text>
             </Pressable>
           </View>
         </View>

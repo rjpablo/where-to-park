@@ -32,6 +32,8 @@ type Props = {
   onClose: () => void;
   /** When false, the backdrop, Close, and the device back button leave the form open. */
   canClose?: boolean;
+  /** Enter vehicle details starts without the plate field. Add plate number reveals it. */
+  plateLink?: boolean;
   onSave: (input: { name: string; vehicleType: VehicleType; plate: string }) => void;
   testID?: string;
 };
@@ -47,12 +49,14 @@ export function VehicleDetailsSheet({
   error,
   onClose,
   canClose = true,
+  plateLink = false,
   onSave,
   testID = 'vehicle-details',
 }: Props) {
   const [name, setName] = React.useState(initialName);
   const [plate, setPlate] = React.useState('');
   const [vehicleType, setVehicleType] = React.useState<VehicleType>('car');
+  const [showPlate, setShowPlate] = React.useState(false);
   const [keyboardHeight, setKeyboardHeight] = React.useState(0);
   const keyboardHeightRef = React.useRef(0);
   const inputs = React.useRef<Partial<Record<Field, TextInput | null>>>({});
@@ -129,8 +133,9 @@ export function VehicleDetailsSheet({
     setName(initialName);
     setPlate(initialPlate);
     setVehicleType(initialVehicleType);
+    setShowPlate(!plateLink || initialPlate.trim().length > 0);
     setKeyboardHeight(0);
-  }, [visible, initialName, initialPlate, initialVehicleType]);
+  }, [visible, initialName, initialPlate, initialVehicleType, plateLink]);
 
   const focusProps = (field: Field) => ({
     ref: (node: TextInput | null) => {
@@ -213,15 +218,27 @@ export function VehicleDetailsSheet({
                 );
               })}
             </View>
-            <Text style={styles.label}>Plate number (optional)</Text>
-            <TextInput
-              style={styles.input}
-              value={plate}
-              onChangeText={setPlate}
-              autoCapitalize="characters"
-              testID={`${testID}-plate`}
-              {...focusProps('plate')}
-            />
+            {showPlate ? (
+              <>
+                <Text style={styles.label}>Plate number (optional)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={plate}
+                  onChangeText={setPlate}
+                  autoCapitalize="characters"
+                  testID={`${testID}-plate`}
+                  {...focusProps('plate')}
+                />
+              </>
+            ) : (
+              <TouchableOpacity
+                onPress={() => setShowPlate(true)}
+                accessibilityRole="button"
+                testID={`${testID}-add-plate`}
+              >
+                <Text style={styles.plateLink}>Add plate number</Text>
+              </TouchableOpacity>
+            )}
             {error ? <Text style={styles.error}>{error}</Text> : null}
             <Button
               title="Save vehicle"
@@ -281,5 +298,12 @@ const styles = StyleSheet.create({
   typeChipOn: { backgroundColor: theme.colors.primary },
   typeChipText: { color: theme.colors.primary, fontSize: 14, fontWeight: '600' },
   typeChipTextOn: { color: '#fff' },
+  plateLink: {
+    ...theme.typography.body,
+    color: theme.colors.primary,
+    fontWeight: '600',
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+  },
   error: { color: theme.colors.danger, marginBottom: theme.spacing.sm },
 });

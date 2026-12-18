@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   Platform,
+  Keyboard,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -15,6 +16,7 @@ import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import BottomSheet, { BottomSheetFlatList } from '@gorhom/bottom-sheet';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSearchStore } from '../stores/searchStore';
+import { showToast } from '../stores/toastStore';
 import { AvailabilityBadge } from '../components/AvailabilityBadge';
 import { Map } from '../components/map';
 import {
@@ -56,15 +58,14 @@ import {
   SEARCH_START_ZOOM,
   centerToCornerMeters,
   distanceAfterSearch,
-  type SearchDistanceMode,
   fitDistanceToMax,
   formatDistanceKm,
+  resultsWithinKm,
   searchCapKm,
   searchLimitMessage,
-  sliderMaxKm,
+  visibleDistanceKm,
   zoomForCornerMeters,
 } from '../lib/distance';
-import { showToast } from '../stores/toastStore';
 import { getGeocoder, type PlaceSuggestion } from '../lib/geocoding';
 import { firstParam } from '../lib/params';
 import {
@@ -126,6 +127,9 @@ import webHost from '../../web-host.json';
 /** The public site: shared links and the canonical address use it. */
 const SITE_ORIGIN = `https://${webHost.hosts[0]}`;
 
+const NO_SEARCH_YET =
+  'Search for a location or move the map and then select "Search this area" to search for parking spots';
+
 // Results sheet, three modes (snap points, drag the handle between them):
 // - Minimized: fits its top part (title, summary, one row of filters, distance slider);
 // - Normal: 65% of the search screen (the area below the header); every new search
@@ -170,13 +174,12 @@ export function SearchScreen() {
   const openingCenter: SearchCenter | null = openingLink
     ? { lat: openingLink.lat, lng: openingLink.lng }
     : null;
-  // A shared link's radius: new searches use it (not the visible-map max) until the
-  // driver runs a search of their own. Only with the link's coordinates.
+  // A shared link's radius sets the slider until the driver runs a search of their
+  // own. The search itself still uses the configured maximum. Only with the link's
+  // coordinates.
   const linkRadiusKm = useRef<number | null>(
     openingLink ? (parseSearchLinkFilters(routeParams).distanceKm ?? null) : null
   );
-  // Search this area uses the visible map. The first search and a chosen place stay at 1.5 km.
-  const visibleAreaSearch = useRef(false);
   // A shared link set the vehicle filter, so the account's default vehicle does not replace it.
   const linkSetVehicle = useRef(false);
   const appliedLinkFilters = useRef<string | null>(null);
@@ -214,7 +217,7 @@ export function SearchScreen() {
   const [mapCenter, setMapCenter] = useState<Coordinate | null>(
     openingCenter ? { latitude: openingCenter.lat, longitude: openingCenter.lng } : null
   );
-  // Slider max = distance from the search centre to the farthest visible corner.
+  // Slider maximum is the configured search limit, not the visible map.
   const [distanceMaxKm, setDistanceMaxKm] = useState(MAX_DISTANCE_KM);
   const [searchCap, setSearchCap] = useState(MAX_DISTANCE_KM);
   // Identifies the current search (centre + 'Search this area' nonce) so the
@@ -224,8 +227,12 @@ export function SearchScreen() {
     openingLink ? 'shared_link' : 'initial'
   );
   const pendingSearchLog = useRef(false);
-  // A new search wider than the cap: zoom the map in to that cap once results show.
+  // The last search_nearby call. A slider move filters those rows and does not search again.
+  const fetchedKey = useRef<string | null>(null);
+  // A new search whose map shows more than the limit zooms in to that limit.
   const limitToCap = useRef(false);
+  const limitToastKey = useRef<string | null>(null);
+  const searchedCapM = useRef<number | null>(null);
   const latestViewport = useRef<MapViewport | null>(null);
   // After jumping to a searched place, offer "Search this area" there too.
   const offerSearchAfterMove = useRef(false);
@@ -294,7 +301,6 @@ export function SearchScreen() {
   // map the driver can see. A taller sheet still covers more of that map.
   const mapHeight = mapHeightAboveSheet(screenH, peekPx, MAP_UNDER_SHEET);
   const sheetOnMap = sheetCoverOnMap(currentSheetPx, peekPx, MAP_UNDER_SHEET);
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   // Keep cluster zooms clear of the bottom sheet (collapsed or expanded height).
   const overlayInsets = useMemo(
     () => ({
@@ -574,7 +580,7 @@ export function SearchScreen() {
   const beginAreaSearch = useCallback(
     (center: SearchCenter, view: MapViewport | null, clearName: boolean) => {
       if (view) latestViewport.current = view;
-      // The driver's own search: back to the visible-map distance.
+      // The driver's own search: the shared link's distance no longer applies.
       linkRadiusKm.current = null;
       locationRef.current = center;
       setLocation(center);
@@ -596,7 +602,6 @@ export function SearchScreen() {
     const view = mapRef.current?.readViewport() ?? latestViewport.current;
     if (!view) return;
     searchSourceRef.current = 'search_area';
-    visibleAreaSearch.current = true;
     beginAreaSearch(
       { lat: view.center.latitude, lng: view.center.longitude },
       view,
@@ -604,10 +609,11 @@ export function SearchScreen() {
     );
   };
 
-  // rj t140u: Full listings are only shown (grey pin / row) while 'Show Full' is on.
+  // Full listings stay hidden until Show Full is on. The slider then hides rows
+  // farther than its value; the search itself already used the configured maximum.
   const shown = useMemo(
-    () => visibleResults(results, filters.showFull),
-    [results, filters.showFull]
+    () => resultsWithinKm(visibleResults(results, filters.showFull), filters.distanceKm),
+    [results, filters.showFull, filters.distanceKm]
   );
 
   // Convert search results to map pins
@@ -678,17 +684,20 @@ export function SearchScreen() {
   const [savedVehicles, setSavedVehicles] = useState<
     { id: string; nickname: string; vehicle_type: string; is_default: boolean }[]
   >([]);
+  const [vehiclesReady, setVehiclesReady] = useState(false);
   const [vehicleFormOpen, setVehicleFormOpen] = useState(false);
   const [vehicleSaving, setVehicleSaving] = useState(false);
   const [vehicleFormError, setVehicleFormError] = useState<string | null>(null);
   const vehicleFormDismissed = useRef(false);
   useEffect(() => {
     vehicleFormDismissed.current = false;
+    setVehiclesReady(false);
   }, [authUserId]);
 
   const showVehicleRows = useCallback(
     (rows: { id: string; nickname: string; vehicle_type: string; is_default: boolean }[]) => {
       setSavedVehicles(rows);
+      setVehiclesReady(true);
       const current = currentSavedVehicle(rows);
       if (!linkSetVehicle.current) {
         setFilters({
@@ -816,7 +825,9 @@ export function SearchScreen() {
     void (async () => {
       const { data, error } = await supabase.rpc('get_search_radius_cap');
       if (cancelled || error || data == null) return;
-      setSearchCap(searchCapKm(Number(data)));
+      const cap = searchCapKm(Number(data));
+      setSearchCap(cap);
+      setDistanceMaxKm(cap);
     })();
     return () => {
       cancelled = true;
@@ -825,17 +836,16 @@ export function SearchScreen() {
 
   useEffect(() => {
     if (!location) return;
-    // Each search recomputes the slider max from the visible map. The first search
-    // and a chosen place start at 1.5 km. Search this area uses the visible map,
-    // capped at the search limit. A filter or sort re-run keeps the user's value.
+    // The opening search waits until a saved vehicle is selected. Saving one,
+    // or picking a place after that, runs the search.
+    if (!vehiclesReady || !currentSavedVehicle(savedVehicles)) return;
+    // The slider maximum and the search radius are the configured limit. A new
+    // search moves the slider to the visible map when that map is smaller.
+    // A filter or sort change keeps the slider. Moving only the slider filters
+    // the rows already returned and does not search again.
     const searchKey = `${location.lat},${location.lng},${searchNonce}`;
     const isNewSearch = lastSearchKey.current !== searchKey;
     lastSearchKey.current = searchKey;
-    let distanceMode: SearchDistanceMode = 'keep';
-    if (isNewSearch) {
-      distanceMode = visibleAreaSearch.current ? 'visible' : 'start';
-      visibleAreaSearch.current = false;
-    }
     if (isNewSearch) {
       pendingSearchLog.current = true;
       pendingFit.current = true;
@@ -849,6 +859,8 @@ export function SearchScreen() {
       setSheetPosition(mode);
       sheetRef.current?.snapToIndex(sheetModeIndex(mode));
     }
+    const capKm = searchCapKm(searchCap);
+    setDistanceMaxKm(capKm);
     const origin: [number, number] = [location.lng, location.lat];
     const viewport = latestViewport.current;
     const farthest = viewport
@@ -862,22 +874,42 @@ export function SearchScreen() {
         )
       : // Before the map reports its first viewport: estimate from the opening zoom.
         centerToCornerMeters(windowWidth, mapHeight, SEARCH_START_ZOOM, location.lat);
-    const maxKm = sliderMaxKm(farthest, searchCap);
-    setDistanceMaxKm(maxKm);
-    if (isNewSearch) {
-      const limited = searchLimitMessage(farthest, searchCap);
-      limitToCap.current = limited != null;
-      if (limited) showToast(limited, 'info');
+    const visibleKm = visibleDistanceKm(farthest, capKm);
+    const capM = Math.round(capKm * 1000);
+    const capChanged = searchedCapM.current != null && searchedCapM.current !== capM;
+    const limited = isNewSearch || capChanged ? searchLimitMessage(farthest, capKm) : null;
+    if (limited) {
+      limitToCap.current = true;
+      const toastKey = `${location.lat},${location.lng},${searchNonce},${capM}`;
+      if (limitToastKey.current !== toastKey) {
+        limitToastKey.current = toastKey;
+        showToast(limited, 'info');
+      }
     }
     const next =
       isNewSearch && linkRadiusKm.current != null
-        ? fitDistanceToMax(linkRadiusKm.current, maxKm)
-        : distanceAfterSearch(distanceMode, filters.distanceKm, maxKm);
+        ? fitDistanceToMax(linkRadiusKm.current, capKm)
+        : distanceAfterSearch(isNewSearch ? 'area' : 'keep', filters.distanceKm, visibleKm, capKm);
     if (next !== filters.distanceKm) {
-      setFilters({ distanceKm: next }); // re-runs this effect (same search) with the new value
+      setFilters({ distanceKm: next }); // re-runs this effect with the slider in place
       return;
     }
-    if (pendingFit.current) {
+    const queryKey = [
+      location.lat,
+      location.lng,
+      searchNonce,
+      sortBy,
+      filters.vehicleType,
+      filters.rateType,
+      filters.freeOnly,
+      filters.evOnly,
+      filters.showFull,
+      capM,
+    ].join('|');
+    if (fetchedKey.current === queryKey) return;
+    fetchedKey.current = queryKey;
+    searchedCapM.current = capM;
+    if (pendingFit.current || limitToCap.current) {
       pendingFit.current = false;
       fitToken.current += 1;
     }
@@ -892,7 +924,7 @@ export function SearchScreen() {
       show_full: filters.showFull,
       radius_km: filters.distanceKm,
     };
-    void search(location.lat, location.lng, Math.round(filters.distanceKm * 1000)).then(
+    void search(location.lat, location.lng, capM).then(
       (resultCount) => {
         if (shouldLog && resultCount !== null) {
           logActivity('parking_search', {
@@ -904,7 +936,17 @@ export function SearchScreen() {
     );
     // searchNonce forces a re-run (e.g. Search this area on the same centre).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, sortBy, location?.lat, location?.lng, searchNonce, search]);
+  }, [
+    filters,
+    sortBy,
+    location?.lat,
+    location?.lng,
+    searchNonce,
+    search,
+    searchCap,
+    vehiclesReady,
+    savedVehicles,
+  ]);
 
   const renderSheetHandle = useCallback(() => {
     const minimized = sheetShowsMoreDetails(sheetPosition);
@@ -963,9 +1005,9 @@ export function SearchScreen() {
     sort: SORT_LABELS[sortBy],
   });
 
-  // After a new area search, zoom out when the map is too tight to show every pin.
-  // A map that already shows them stays where it is. A search that was wider than
-  // the cap zooms in so the farthest corner is that cap.
+  // After a new area search, zoom in when the map shows more than the search limit,
+  // so the farthest corner is that limit. Otherwise zoom out when a pin inside the
+  // slider is off the map. A map that already shows those pins stays where it is.
   useEffect(() => {
     if (loading || fitToken.current === fittedToken.current) return;
     const view = mapRef.current?.readViewport() ?? latestViewport.current;
@@ -979,7 +1021,7 @@ export function SearchScreen() {
         searchCapKm(searchCap) * 1000,
         view.center.latitude
       );
-      if (zoom != null) {
+      if (zoom != null && zoom > view.zoom) {
         mapRef.current?.focus(
           {
             coordinate: { latitude: view.center.latitude, longitude: view.center.longitude },
@@ -1219,6 +1261,7 @@ export function SearchScreen() {
           clusterPins
           overlayInsets={overlayInsets}
           onViewportChange={handleViewportChange}
+          onMapPress={() => Keyboard.dismiss()}
         />
 
         <View
@@ -1232,14 +1275,10 @@ export function SearchScreen() {
           <View style={styles.centreCursorDot} />
         </View>
 
-        <View
-          style={[styles.topOverlay, suggestionsOpen && styles.topOverlayRaised]}
-          pointerEvents="box-none"
-        >
+        <View style={styles.topOverlay} pointerEvents="box-none">
           <PlaceSearchBox
             near={mapCenter ?? undefined}
             label={placeLabel}
-            onSuggestionsVisibleChange={setSuggestionsOpen}
             onSelect={handlePlaceSelect}
             onClear={() => {
               pickedName.current = null;
@@ -1287,21 +1326,18 @@ export function SearchScreen() {
 
         {/* ◎ button: fixed on the map overlay layer (under the sheet), at the right, RECENTER_GAP
           above the Minimized sheet. It follows the measured Minimized height, not the live
-          sheet position, so Normal and Maximized simply cover it. Hidden while place
-          suggestions are open (that layer is then lifted above the sheet). */}
-        {!suggestionsOpen ? (
-          <View
-            style={[styles.recenterWrap, { bottom: peekPx + RECENTER_GAP }]}
-            pointerEvents="box-none"
-            testID="recenter-layer"
-          >
-            <LocationNotice text={locationNotice} />
-            <LocateButton
-              active={permission === 'granted' && !!userLocation}
-              onPress={handleRecenter}
-            />
-          </View>
-        ) : null}
+          sheet position, so Normal and Maximized simply cover it. */}
+        <View
+          style={[styles.recenterWrap, { bottom: peekPx + RECENTER_GAP }]}
+          pointerEvents="box-none"
+          testID="recenter-layer"
+        >
+          <LocationNotice text={locationNotice} />
+          <LocateButton
+            active={permission === 'granted' && !!userLocation}
+            onPress={handleRecenter}
+          />
+        </View>
 
         {/* Bottom sheet: swipe up/down anywhere on it (header or list) to expand/restore. */}
         <BottomSheet
@@ -1344,12 +1380,18 @@ export function SearchScreen() {
                       Search Result
                     </Text>
                     <Text
-                      style={styles.sheetSummary}
-                      numberOfLines={1}
+                      style={[styles.sheetSummary, !lastSearch && styles.sheetPrompt]}
+                      numberOfLines={lastSearch ? 1 : undefined}
                       testID="search-summary"
                       accessibilityLiveRegion="polite"
                     >
-                      {loading ? 'Searching…' : error ? 'Search failed' : searchSummary(shown)}
+                      {loading
+                        ? 'Searching…'
+                        : !lastSearch
+                          ? NO_SEARCH_YET
+                          : error
+                            ? 'Search failed'
+                            : searchSummary(shown)}
                     </Text>
                   </View>
                   {location ? (
@@ -1536,15 +1578,17 @@ export function SearchScreen() {
               ListEmptyComponent={
                 <View style={styles.emptyState}>
                   <Text style={styles.emptyText}>
-                    {loading
-                      ? 'Searching...'
-                      : error
-                        ? `Error: ${error}`
-                        : !location
-                          ? deviceLocationPending(permission, !!userLocation)
-                            ? 'Finding your location…'
-                            : 'Location is not available. Search for a place.'
-                          : 'No listings found. Update the filters or update the search area.'}
+                    {!lastSearch
+                      ? NO_SEARCH_YET
+                      : loading
+                        ? 'Searching...'
+                        : error
+                          ? `Error: ${error}`
+                          : !location
+                            ? deviceLocationPending(permission, !!userLocation)
+                              ? 'Finding your location…'
+                              : 'Location is not available. Search for a place.'
+                            : 'No listings found. Update the filters or update the search area.'}
                   </Text>
                 </View>
               }
@@ -1559,6 +1603,7 @@ export function SearchScreen() {
           initialName={nextVehicleName(savedVehicles.map((vehicle) => vehicle.nickname))}
           saving={vehicleSaving}
           error={vehicleFormError}
+          plateLink
           canClose={savedVehicles.length > 0}
           onClose={() => {
             if (savedVehicles.length === 0) return;
@@ -1665,11 +1710,6 @@ const styles = StyleSheet.create({
     zIndex: SHEET_LAYER,
     elevation: SHEET_LAYER,
   },
-  // While place suggestions are open they must show over the sheet.
-  topOverlayRaised: {
-    zIndex: SHEET_LAYER + 1,
-    elevation: SHEET_LAYER + 1,
-  },
   sheetBackground: {
     backgroundColor: theme.colors.background,
     borderTopLeftRadius: theme.borderRadius.xl,
@@ -1743,6 +1783,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
+  sheetPrompt: { fontWeight: '400' },
   vehicleDropdown: {
     alignSelf: 'center',
     maxWidth: 220,

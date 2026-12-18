@@ -36,6 +36,23 @@ export function deviceLocationPending(permission: LocationPermission, hasFix: bo
   return permission === 'unknown' || permission === 'granted';
 }
 
+/**
+ * Tapping the current-location button when access is already denied. The
+ * settings button opens the app's settings so location can be turned on.
+ */
+export function locationAccessAlert(permission: LocationPermission): {
+  title: string;
+  message: string;
+  settingsLabel: string;
+} | null {
+  if (permission !== 'denied' && permission !== 'blocked') return null;
+  return {
+    title: 'Location access is denied',
+    message: 'Open Settings to allow location access for this app.',
+    settingsLabel: 'Open settings',
+  };
+}
+
 export function locationMessage(permission: LocationPermission): string | null {
   switch (permission) {
     case 'denied':
