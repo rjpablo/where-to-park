@@ -55,6 +55,7 @@ import { openNavigation } from '../lib/openNavigation';
 import { logActivity } from '../lib/activityLog';
 import {
   MAX_DISTANCE_KM,
+  LISTING_FOCUS_RADIUS_M,
   SEARCH_START_ZOOM,
   centerToCornerMeters,
   distanceAfterSearch,
@@ -1169,6 +1170,37 @@ export function SearchScreen() {
           >
             {formatListingRating(item.avg_rating, item.review_count)}
           </Text>
+          <View style={styles.listItemActions}>
+          {/* Its own touchable: a tap here moves the map, not the details page. */}
+          <TouchableOpacity
+            style={styles.listNavButton}
+            onPress={(e) => {
+              e?.stopPropagation?.();
+              const point = listingPoint(item);
+              if (!point) return;
+              const zoom = zoomForCornerMeters(
+                windowWidth,
+                mapHeight,
+                LISTING_FOCUS_RADIUS_M,
+                point.lat
+              );
+              if (zoom == null) return;
+              setSheetPosition('minimized');
+              sheetRef.current?.snapToIndex(sheetModeIndex('minimized'));
+              mapRef.current?.focus(
+                { coordinate: { latitude: point.lat, longitude: point.lng }, zoom },
+                { atCenter: true }
+              );
+            }}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Center ${item.name} on the map`}
+            testID={`list-center-${item.id}`}
+          >
+            <Text style={styles.listNavText} numberOfLines={1}>
+              Center
+            </Text>
+          </TouchableOpacity>
           {/* Its own touchable: a tap here opens the map app, not the details page. */}
           <TouchableOpacity
             style={styles.listNavButton}
@@ -1193,10 +1225,11 @@ export function SearchScreen() {
               ➤ Navigate
             </Text>
           </TouchableOpacity>
+          </View>
         </View>
       </TouchableOpacity>
     ),
-    [etas, navApp, router]
+    [etas, mapHeight, navApp, router, setSheetPosition, windowWidth]
   );
 
   const seo = searchSeo(SITE_ORIGIN, location ? { ...location, place: placeLabel } : null);
@@ -1939,6 +1972,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: theme.spacing.xs,
+    gap: theme.spacing.sm,
+  },
+  listItemActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
     gap: theme.spacing.sm,
   },
   listItemRating: {

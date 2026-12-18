@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_DISTANCE_KM,
+  LISTING_FOCUS_RADIUS_M,
   SEARCH_START_ZOOM,
   centerToCornerMeters,
   zoomForCornerMeters,
@@ -19,6 +20,15 @@ import {
   visibleMapExceedsCap,
   stepDistanceKm,
 } from './distance.ts';
+
+test('showing a listing on the map uses a 0.5 km radius', () => {
+  assert.equal(LISTING_FOCUS_RADIUS_M, 500);
+  const lat = 16.41;
+  const zoom = zoomForCornerMeters(412, 800, LISTING_FOCUS_RADIUS_M, lat);
+  assert.ok(zoom != null);
+  const corner = centerToCornerMeters(412, 800, zoom!, lat);
+  assert.ok(Math.abs(corner - 500) < 1);
+});
 
 test('slider ends map to the range limits', () => {
   assert.equal(positionToKm(0), 0.5);

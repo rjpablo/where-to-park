@@ -81,7 +81,7 @@ Unit: `src/lib/searchFilters.test.ts`
 **SEARCH-10.** Change the sort. **Expect:** distance, price, rating, eta, and open spots. Open spots is labelled in lowercase and is last.
 Unit: `src/lib/searchFilters.test.ts`
 
-**SEARCH-11.** Read a result row and its pin. **Expect:** the pin is blue with white text, whether the listing is verified or not. It shows how many spots are free. A listing that does not track free spots shows P. A full listing keeps the grey pin and shows 0. The row shows the name, distance, price, rating, and Navigate, and does not show the listing address. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
+**SEARCH-11.** Read a result row and its pin. **Expect:** the pin is blue with white text, whether the listing is verified or not. It shows how many spots are free. A listing that does not track free spots shows P. A full listing keeps the grey pin and shows 0. The row shows the name, distance, price, rating, Center, and Navigate, and does not show the listing address. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
 Unit: `src/lib/listingEta.test.ts`, `src/lib/availability.test.ts`, `src/lib/areas.test.ts`, `src/components/map/pins.test.ts`
 
 **SEARCH-27.** Search a place or turn on filters until nothing matches. **Expect:** the list says "No listings found. Update the filters or update the search area." Sort by and the note about distance and travel time are hidden. The filters and the distance slider stay. Loading, a failed search, and a missing location keep their own messages. Before any search, the sheet instead says to search for a location or move the map and select "Search this area".
@@ -134,6 +134,9 @@ Unit: `src/components/map/clusterBreakup.test.ts`, `src/components/map/googleClu
 
 **SEARCH-31.** Cluster a listing with 4 free spots and three listings that do not track spots, and read the results sheet for that same set. **Expect:** the cluster shows 6+. One listing that does not track spots adds a + and no extra number (4 and one untracked shows 4+). Listings that do track spots show their sum with no +. The sheet says "4 listings · 6+ spots available". Each pin still shows its own number, or P when spots are not tracked.
 Unit: `src/lib/availability.test.ts`, `src/components/map/googleClusters.test.ts`
+
+**SEARCH-32.** On a result row, tap Center. **Expect:** the results sheet minimizes. That listing moves to the map centre. The map zooms so its farthest corner is 0.5 km from the listing. The search results stay as they are. Navigate still opens the maps app, and tapping the rest of the row still opens the listing.
+Unit: `src/lib/distance.test.ts`
 
 ## Listing details
 

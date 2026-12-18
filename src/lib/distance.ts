@@ -13,6 +13,9 @@ export const DEFAULT_DISTANCE_KM = 1.5;
  */
 export const SEARCH_START_ZOOM = 13.25;
 
+/** Radius used when a search result is shown on the map: the farthest corner is 0.5 km out. */
+export const LISTING_FOCUS_RADIUS_M = 500;
+
 const EARTH_CIRCUMFERENCE_M = 40075016.686;
 
 /** Metres per screen point at a zoom level (MapLibre, 512px tiles) and latitude. */
