@@ -1,18 +1,24 @@
 import React from 'react';
 import { useNavigation } from 'expo-router';
 import type { NavigationAction } from '@react-navigation/native';
-import { listingLeaveAction } from '../lib/listingLeave';
+import { leaveWhenDirty } from '../lib/listingLeave';
 
-/** Asks before the screen is removed. Call allow() when a save is leaving on purpose. */
-export function useConfirmLeave() {
+/**
+ * Asks before the screen is removed. Call allow() when a save is leaving on purpose.
+ * Pass whenDirty to ask only after a change. Omit it to ask every time.
+ */
+export function useConfirmLeave(whenDirty?: () => boolean) {
   const navigation = useNavigation();
   const allowRef = React.useRef(false);
+  const whenDirtyRef = React.useRef(whenDirty);
+  whenDirtyRef.current = whenDirty;
   const pending = React.useRef<NavigationAction | null>(null);
   const [visible, setVisible] = React.useState(false);
 
   React.useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (event) => {
-      if (listingLeaveAction(allowRef.current) === 'leave') return;
+      const dirty = whenDirtyRef.current ? whenDirtyRef.current() : true;
+      if (leaveWhenDirty(dirty, allowRef.current) === 'leave') return;
       event.preventDefault();
       pending.current = event.data.action;
       setVisible(true);

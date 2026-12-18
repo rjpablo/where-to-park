@@ -72,7 +72,7 @@ test('EV chargers filter (PAD-9) is off until it is turned on', () => {
   assert.equal(searchFilterParams({ ...base, evOnly: true }).p_ev_only, true);
 });
 
-test("vehicle dropdown: 'All vehicles' plus every vehicle type; All = no filter", async () => {
+test('vehicle type labels still include All vehicles and each type', async () => {
   const { VEHICLE_FILTER_OPTIONS, optionLabel } = await import('./searchFilters.ts');
   assert.deepEqual(
     VEHICLE_FILTER_OPTIONS.map((o) => o.label),

@@ -18,7 +18,7 @@ interface SearchState {
   /** The last search, so live updates can re-run it (radius in metres). */
   lastSearch: { lat: number; lng: number; radiusM: number } | null;
 
-  search: (lat: number, lng: number, radius?: number) => Promise<void>;
+  search: (lat: number, lng: number, radius?: number) => Promise<number | null>;
   /**
    * Re-run the last search quietly (no loading state, results swapped in place) after a
    * live availability change. Skipped while a search is in flight; a failure keeps the
@@ -68,8 +68,8 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     distanceKm: DEFAULT_DISTANCE_KM,
   },
   sortBy: 'distance',
-  // A parking search snaps this to Minimized. It stays here until that search.
-  sheetPosition: 'normal',
+  // Minimized until a search, and a search leaves it there.
+  sheetPosition: 'minimized',
   cameraPosition: null,
   searchOrigin: null,
   lastSearch: null,
@@ -86,11 +86,13 @@ export const useSearchStore = create<SearchState>((set, get) => ({
 
     try {
       const results = await runSearch(lat, lng, radius, get());
-      if (seq !== searchSeq) return;
+      if (seq !== searchSeq) return null;
       set({ results, loading: false, error: null });
+      return results.length;
     } catch (error: any) {
       console.error('Search error:', error);
       set({ loading: false, error: error?.message || 'Search failed' });
+      return null;
     }
   },
 

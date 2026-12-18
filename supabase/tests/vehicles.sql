@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(9);
+SELECT plan(11);
 
 SELECT ok(
   EXISTS (
@@ -59,9 +59,27 @@ SELECT is(
   (delete_vehicle((
     SELECT id FROM vehicles
     WHERE driver_id = '20000000-0000-0000-0000-000000000003' AND nickname = 'Scooter'
+  ))->>'error'),
+  'choose_current',
+  'Deleting the current vehicle asks for another current vehicle'
+);
+
+SELECT is(
+  (set_default_vehicle((
+    SELECT id FROM vehicles
+    WHERE driver_id = '20000000-0000-0000-0000-000000000003' AND nickname = 'My Car'
   ))->>'success')::BOOLEAN,
   true,
-  'Sarah can delete a saved vehicle'
+  'Sarah can mark another vehicle current'
+);
+
+SELECT is(
+  (delete_vehicle((
+    SELECT id FROM vehicles
+    WHERE driver_id = '20000000-0000-0000-0000-000000000003' AND nickname = 'Scooter'
+  ))->>'success')::BOOLEAN,
+  true,
+  'Sarah can delete a vehicle that is not current'
 );
 
 RESET ROLE;

@@ -24,6 +24,11 @@ test('privacy policy discloses AdMob ads and the advertising ID', () => {
   assert.ok(links.includes('https://policies.google.com/technologies/ads'));
 });
 
+test('privacy policy discloses basic app and listing activity logging', () => {
+  assert.match(text, /logs basic app and listing usage activity/);
+  assert.match(text, /random device identifier/);
+});
+
 test('Privacy Policy Back without history goes to Search', () => {
   assert.equal(backFallback('privacy'), '/search');
 });

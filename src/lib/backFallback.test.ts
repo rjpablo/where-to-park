@@ -126,4 +126,13 @@ test('area screens go back to Areas / the same area (rj t139u)', () => {
     '/operator/areas?locationId=L'
   );
   assert.equal(backFallback('operator/area-edit', {}), '/operator/listings');
+  assert.equal(
+    backFallback('operator/area-rates', { locationId: 'L', areaId: 'A' }),
+    '/operator/area-edit?locationId=L&areaId=A'
+  );
+});
+
+test('admin activity routes fall back cleanly', () => {
+  assert.equal(backFallback('admin/activity/index'), '/search');
+  assert.equal(backFallback('admin/activity/[locationId]'), '/admin/activity');
 });

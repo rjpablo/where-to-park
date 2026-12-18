@@ -10,6 +10,7 @@ import { showToast } from '../src/stores/toastStore';
 import { refreshSidebarCounts } from '../src/stores/sidebarStore';
 import { useBannerSlot } from '../src/hooks/useBannerSlot';
 import { AdBanner } from '../src/components/AdBanner';
+import { withListingSource } from '../src/lib/activity';
 import {
   NOTIFICATIONS_ROUTE,
   notificationRowRoute,
@@ -61,7 +62,7 @@ export default function NotificationsScreen() {
         )
       );
     }
-    router.push(route as never);
+    router.push(withListingSource(route, 'notification') as never);
   };
 
   if (!user) {

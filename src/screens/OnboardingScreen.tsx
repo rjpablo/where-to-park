@@ -37,6 +37,7 @@ import {
 import { listSpaceRoute } from '../lib/listingEmail';
 import { listingEmailStatus } from '../lib/listingEmailSession';
 import { markOnboardingSeen, saveOnboardingPath } from '../lib/onboardingStorage';
+import { logActivity } from '../lib/activityLog';
 import { listSpaceSignInRoute } from '../lib/sidebar';
 import { supabase } from '../lib/supabase';
 import { theme } from '../lib/theme';
@@ -85,7 +86,12 @@ export function OnboardingScreen() {
   /** Leave onboarding for good: remember it was seen (and the finished path), then go. */
   const leave = async (dest: string, finished: OnboardingPath | null) => {
     await markOnboardingSeen();
-    if (finished) await saveOnboardingPath(finished);
+    if (finished) {
+      await saveOnboardingPath(finished);
+      logActivity('onboarding_complete', { metadata: { path: finished } });
+    } else {
+      logActivity('onboarding_skip', { metadata: path ? { path } : {} });
+    }
     router.replace(dest as never);
   };
 

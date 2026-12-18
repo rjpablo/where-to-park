@@ -59,7 +59,6 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
     latitudeDelta: 0.05,
     longitudeDelta: 0.05,
   });
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   // The last address this picker filled in. A different value was typed by the user.
   const derivedRef = useRef<string | null>(
     addressDerived && address.trim() ? address.trim() : null
@@ -201,16 +200,8 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
           overlayInsets={OVERLAY_INSETS}
           style={{ ...styles.map, height: mapHeight }}
         />
-        <View
-          style={[styles.searchLayer, suggestionsOpen && styles.searchLayerOpen]}
-          pointerEvents="box-none"
-          testID="pin-search-layer"
-        >
-          <PlaceSearchBox
-            near={selectedCoordinate}
-            onSelect={handlePlaceSelect}
-            onSuggestionsVisibleChange={setSuggestionsOpen}
-          />
+        <View style={styles.searchLayer} pointerEvents="box-none" testID="pin-search-layer">
+          <PlaceSearchBox near={selectedCoordinate} onSelect={handlePlaceSelect} />
         </View>
         {showRestorePin(selectedCoordinate, savedCoordinate) ? (
           <TouchableOpacity
@@ -282,8 +273,6 @@ const styles = StyleSheet.create({
     zIndex: 20,
     elevation: 12,
   },
-  // Suggestions may hang over the buttons: lift them above everything.
-  searchLayerOpen: { zIndex: 40, elevation: 20 },
   restore: {
     position: 'absolute',
     bottom: theme.spacing.md,

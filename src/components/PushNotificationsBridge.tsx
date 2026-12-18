@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
+import { withListingSource } from '../lib/activity';
 import { notificationRoute } from '../lib/notificationRoute';
 import { setupPushNotifications } from '../lib/push';
 import { refreshSidebarCounts } from '../stores/sidebarStore';
@@ -34,7 +35,7 @@ export function PushNotificationsBridge() {
       if ((await AsyncStorage.getItem(HANDLED_KEY).catch(() => null)) === key) return;
       await AsyncStorage.setItem(HANDLED_KEY, key).catch(() => undefined);
       const data = response.notification.request.content.data as Record<string, unknown>;
-      router.push(notificationRoute(data) as never);
+      router.push(withListingSource(notificationRoute(data), 'notification') as never);
       refreshSidebarCounts();
     };
 

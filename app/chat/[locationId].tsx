@@ -13,6 +13,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
+import { logActivity } from '../../src/lib/activityLog';
 import { useAuthStore } from '../../src/stores/authStore';
 import { formatLocalDateTime, formatRelativeTime } from '../../src/utils/formatters';
 import { processChatImageFile } from '../../src/utils/chatImage';
@@ -56,6 +57,7 @@ export default function ChatScreen() {
     owner?: boolean;
   } | null>(null);
   const [threadId, setThreadId] = React.useState<string | null>(null);
+  const loggedOpenRef = React.useRef<string | null>(null);
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
   const [draft, setDraft] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
@@ -194,6 +196,13 @@ export default function ChatScreen() {
       id = data.thread_id;
     }
     setThreadId(id);
+    if (id && locationId && loggedOpenRef.current !== String(locationId)) {
+      loggedOpenRef.current = String(locationId);
+      logActivity('listing_chat_open', {
+        locationId: String(locationId),
+        source: driverId ? 'inbox' : 'details',
+      });
+    }
     if (id) await loadMessages(id);
     setLoading(false);
   }, [driverId, loadMessages, locationId, user?.id]);
@@ -246,6 +255,12 @@ export default function ChatScreen() {
       setError(rpcError?.message || String(data?.error));
       return;
     }
+    if (locationId) {
+      logActivity('listing_chat_message', {
+        locationId: String(locationId),
+        metadata: { kind: 'text' },
+      });
+    }
     setDraft('');
     await loadMessages(threadId);
   };
@@ -265,6 +280,12 @@ export default function ChatScreen() {
     if (result.error) {
       setError(result.error);
       return;
+    }
+    if (locationId) {
+      logActivity('listing_chat_message', {
+        locationId: String(locationId),
+        metadata: { kind: 'image' },
+      });
     }
     await loadMessages(threadId);
   };

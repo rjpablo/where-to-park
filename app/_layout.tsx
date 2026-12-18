@@ -13,6 +13,7 @@ import { ShortcutsMergePrompt } from '../src/components/ShortcutsMergePrompt';
 import { PushNotificationsBridge } from '../src/components/PushNotificationsBridge';
 import { FallbackBackButton } from '../src/components/FallbackBackButton';
 import { OpenInAppPrompt } from '../src/components/OpenInAppPrompt';
+import { ForceUpdateGate } from '../src/components/ForceUpdateGate';
 import { backFallback, type RouteParams } from '../src/lib/backFallback';
 import { theme } from '../src/lib/theme';
 
@@ -49,6 +50,7 @@ export default function RootLayout() {
     return (
       <View style={{ flex: 1 }}>
         <OpenInAppPrompt />
+        <ForceUpdateGate />
         <View
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
           testID="auth-restoring"
@@ -116,6 +118,7 @@ export default function RootLayout() {
           <Stack.Screen name="operator/edit/[id]" options={{ title: 'Edit listing' }} />
           <Stack.Screen name="operator/areas" options={{ title: 'Areas' }} />
           <Stack.Screen name="operator/area-edit" options={{ title: 'Area' }} />
+          <Stack.Screen name="operator/area-rates" options={{ title: 'Area rates' }} />
           <Stack.Screen name="operator/rates" options={{ title: 'Rates' }} />
           <Stack.Screen name="operator/rate-edit" options={{ title: 'Rate' }} />
           <Stack.Screen name="operator/staff" options={{ title: 'Staff' }} />
@@ -136,6 +139,8 @@ export default function RootLayout() {
           <Stack.Screen name="admin/contact" options={{ title: 'Contact messages' }} />
           <Stack.Screen name="admin/contact-item" options={{ title: 'Contact message' }} />
           <Stack.Screen name="admin/push" options={{ title: 'Push notifications' }} />
+          <Stack.Screen name="admin/activity/index" options={{ title: 'Activity' }} />
+          <Stack.Screen name="admin/activity/[locationId]" options={{ title: 'Listing activity' }} />
           <Stack.Screen name="admin/settings" options={{ title: 'System Settings' }} />
           <Stack.Screen name="contact" options={{ title: 'Contact Us' }} />
           <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
@@ -146,6 +151,7 @@ export default function RootLayout() {
       <Toast />
       <ShortcutsMergePrompt />
       <PushNotificationsBridge />
+      <ForceUpdateGate />
     </GestureHandlerRootView>
   );
 }

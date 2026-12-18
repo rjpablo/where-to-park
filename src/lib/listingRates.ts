@@ -114,15 +114,6 @@ export function syncListingRateAreas(
   }));
 }
 
-/** Links Regular Rate to every area. Other rates stay as they are. */
-export function assignAreasToRegularRate(
-  rates: readonly ListingRateDraft[],
-  areaKeys: readonly string[]
-): ListingRateDraft[] {
-  const keys = [...areaKeys];
-  return rates.map((rate) => (rate.key === 'regular' ? { ...rate, areaKeys: keys } : rate));
-}
-
 /** Vehicle types of the linked areas, in the standard order. */
 export function rateVehicleTypes(
   areaKeys: readonly string[],

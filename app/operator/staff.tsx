@@ -38,7 +38,6 @@ export default function StaffScreen() {
   const [phone, setPhone] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [operatorName, setOperatorName] = React.useState('Operator');
   // Last invite sent (rj t181u): same answer whether or not the account exists.
   const [sent, setSent] = React.useState<{
     email: string | null;
@@ -68,7 +67,7 @@ export default function StaffScreen() {
       const [{ data: ops, error: opErr }, { data: rows, error: memErr }] = await Promise.all([
         supabase
           .from('operators')
-          .select('staff_can_waive, display_name')
+          .select('staff_can_waive')
           .eq('id', operatorId)
           .single(),
         supabase
@@ -79,7 +78,6 @@ export default function StaffScreen() {
       if (opErr) throw opErr;
       if (memErr) throw memErr;
       setCanWaive(!!ops?.staff_can_waive);
-      if (ops?.display_name) setOperatorName(ops.display_name);
       setMembers(rows || []);
     } catch (err: any) {
       setError(err.message || 'Failed to load staff');
@@ -180,8 +178,6 @@ export default function StaffScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="staff-ready">
-      <Text style={styles.subtitle}>{operatorName}</Text>
-
       <View style={styles.toggleRow} testID="staff-can-waive-row">
         <View style={{ flex: 1 }}>
           <Text style={styles.rowTitle}>Staff can waive</Text>
@@ -337,11 +333,6 @@ const styles = StyleSheet.create({
     paddingTop: theme.spacing.lg,
   },
   centered: { justifyContent: 'center', alignItems: 'center' },
-  subtitle: {
-    ...theme.typography.body,
-    color: theme.colors.text.secondary,
-    marginBottom: theme.spacing.lg,
-  },
   membersHead: {
     flexDirection: 'row',
     alignItems: 'center',

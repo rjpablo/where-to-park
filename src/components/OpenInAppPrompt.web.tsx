@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { theme } from '../lib/theme';
+import { logActivity } from '../lib/activityLog';
 import {
   OPEN_IN_APP_DISMISS_KEY,
   openInAppIntentUrl,
@@ -43,6 +44,7 @@ export function OpenInAppPrompt() {
   if (!visible) return null;
 
   const open = () => {
+    logActivity('web_open_in_app_tap', { metadata: { pathname } });
     const intent = openInAppIntentUrl(window.location.href);
     if (intent) window.location.assign(intent);
   };

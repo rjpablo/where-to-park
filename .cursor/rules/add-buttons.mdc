@@ -1,0 +1,15 @@
+---
+description: Add buttons use a plus icon
+globs: "**/*.tsx"
+alwaysApply: false
+---
+
+# Add buttons
+
+A button that adds something uses the plus icon on `Button` (`icon="add"`). Keep the words in the title. Do not prefix the title with "+".
+
+```tsx
+<Button title="Add photos" icon="add" variant="outline" onPress={add} />
+```
+
+Delete, edit, and other actions keep their own icons.

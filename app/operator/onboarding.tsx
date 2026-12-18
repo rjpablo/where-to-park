@@ -48,7 +48,6 @@ import { showToast } from '../../src/stores/toastStore';
 import {
   RATES_FEES_NOTE,
   RATES_STEP_NOTE,
-  assignAreasToRegularRate,
   listingRateDaysLabel,
   listingRateIssues,
   newListingRate,
@@ -96,16 +95,11 @@ export default function OnboardingScreen() {
   const [areas, setAreas] = React.useState<ListingAreaDraft[]>(defaultListingAreas);
   const areaKey = React.useRef(1);
   const areaIdsRef = React.useRef<Record<string, string>>({});
-  const [rates, setRates] = React.useState<ListingRateDraft[]>(() => [
-    regularListingRate(defaultListingAreas().map((area) => area.key)),
-  ]);
+  const [rates, setRates] = React.useState<ListingRateDraft[]>([]);
   const rateKey = React.useRef(1);
   const [sheetRate, setSheetRate] = React.useState<ListingRateDraft | null>(null);
   const [rateToDelete, setRateToDelete] = React.useState<ListingRateDraft | null>(null);
   const openedStarterRate = React.useRef(false);
-  const assignedStarterAreas = React.useRef(false);
-  const defaultRateIdRef = React.useRef<string | null>(null);
-  const defaultRateSaved = React.useRef(false);
   const savedRateIds = React.useRef<Record<string, string>>({});
   const [openAllDay, setOpenAllDay] = React.useState(false);
   const [opens, setOpens] = React.useState('');
@@ -154,11 +148,10 @@ export default function OnboardingScreen() {
 
   React.useEffect(() => {
     if (step !== 4 || freeParking || openedStarterRate.current) return;
-    const starter = rates.find((rate) => rate.key === 'regular') ?? rates[0];
-    if (!starter) return;
     openedStarterRate.current = true;
-    setSheetRate({ ...starter, days: [...starter.days], areaKeys: [...starter.areaKeys] });
-  }, [step, freeParking, rates]);
+    const draft = regularListingRate(areas.map((area) => area.key));
+    setSheetRate({ ...draft, days: [...draft.days], areaKeys: [...draft.areaKeys] });
+  }, [step, freeParking, areas]);
 
   const saveRate = (rate: ListingRateDraft) => {
     setRates((current) =>
@@ -200,11 +193,6 @@ export default function OnboardingScreen() {
               : []
     );
     if (reject(issues)) return;
-    if (step === 3 && !assignedStarterAreas.current) {
-      assignedStarterAreas.current = true;
-      const keys = areas.map((area) => area.key);
-      setRates((current) => assignAreasToRegularRate(current, keys));
-    }
     if (step < LISTING_STEP_COUNT) setStep(step + 1);
   };
 
@@ -266,10 +254,9 @@ export default function OnboardingScreen() {
           p_lat: pin.latitude,
           p_lng: pin.longitude,
           p_capacity: created.capacity,
-          // create_location seeds an hourly default. Area rates, and this
-          // default's amounts, are saved below.
-          p_hourly_amount:
-            freeParking || rates[0]?.rateType !== 'hourly' ? 0 : Number(rates[0].hourly),
+          // Paid listings get no default rate. The amount is unused; Free parking
+          // still creates its own Free rate.
+          p_hourly_amount: 0,
           p_is_free: freeParking,
           p_has_ev_chargers: hasEvChargers,
           p_monitored: created.monitored,
@@ -290,7 +277,6 @@ export default function OnboardingScreen() {
         }
         locationId = data.location_id as string;
         setCreatedLocationId(locationId);
-        defaultRateIdRef.current = data.rate_id ?? null;
       }
 
       if (locationId) {
@@ -350,25 +336,6 @@ export default function OnboardingScreen() {
       }
 
       if (!freeParking && locationId) {
-        const fallback = rates.find((rate) => rate.days.length >= 7) ?? rates[0];
-        if (fallback && defaultRateIdRef.current && !defaultRateSaved.current) {
-          const { data: rateData, error: rateError } = await supabase.rpc('upsert_rate', {
-            p_location_id: locationId,
-            p_name: 'Standard Rate',
-            p_rate_id: defaultRateIdRef.current,
-            p_is_default: true,
-            ...defaultRateParams(fallback),
-          });
-          if (rateError || rateData?.error) {
-            setError(
-              `Listing created, but the rates were not saved: ${
-                rateError?.message || rateErrorMessage(rateData?.error)
-              }. Tap Retry to save them.`
-            );
-            return;
-          }
-          defaultRateSaved.current = true;
-        }
         for (const draft of rates) {
           for (const areaKey of draft.areaKeys) {
             const savedKey = `${draft.key}:${areaKey}`;
@@ -597,7 +564,22 @@ export default function OnboardingScreen() {
               {areas.map((area) => (
                 <View key={area.key} style={styles.areaCard} testID={`onboarding-area-${area.key}`}>
                   <View ref={fields.bindBox('areaName')} collapsable={false}>
-                    <Text style={styles.label}>Area name *</Text>
+                    <View style={styles.areaNameRow}>
+                      <Text style={styles.areaNameLabel}>Area name *</Text>
+                      {area.isMain || areas.length <= 1 ? null : (
+                        <Pressable
+                          onPress={() =>
+                            updateAreas(areas.filter((item) => item.key !== area.key))
+                          }
+                          accessibilityRole="button"
+                          accessibilityLabel={`Delete ${area.name}`}
+                          hitSlop={8}
+                          testID={`onboarding-area-delete-${area.key}`}
+                        >
+                          <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
+                        </Pressable>
+                      )}
+                    </View>
                     <TextInput
                       style={fields.inputStyle('areaName', styles.input)}
                       value={area.name}
@@ -650,19 +632,11 @@ export default function OnboardingScreen() {
                       />
                     </View>
                   ) : null}
-                  {area.isMain || areas.length <= 1 ? null : (
-                    <Button
-                      title="Delete area"
-                      variant="outline"
-                      size="small"
-                      onPress={() => updateAreas(areas.filter((item) => item.key !== area.key))}
-                      testID={`onboarding-area-delete-${area.key}`}
-                    />
-                  )}
                 </View>
               ))}
               <Button
                 title="Add area"
+                icon="add"
                 variant="outline"
                 onPress={() => {
                   const key = `area-${areaKey.current++}`;
@@ -677,12 +651,9 @@ export default function OnboardingScreen() {
             <View style={styles.stepContent} testID="onboarding-step-4">
               <Text style={styles.stepHeading}>Rates</Text>
               <Text style={styles.help} testID="onboarding-rates-note">
-                {RATES_STEP_NOTE}
+                {RATES_STEP_NOTE} <Text testID="onboarding-rates-fees">{RATES_FEES_NOTE}</Text>
               </Text>
-              <Text style={styles.help} testID="onboarding-rates-fees">
-                {RATES_FEES_NOTE}
-              </Text>
-              <View style={styles.switchRow}>
+              <View style={[styles.switchRow, styles.freeParkingRow]}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.switchLabel}>Free parking</Text>
                   <Text style={styles.switchHint}>
@@ -754,6 +725,7 @@ export default function OnboardingScreen() {
               {freeParking ? null : (
                 <Button
                   title="Add rate"
+                  icon="add"
                   variant="outline"
                   onPress={() =>
                     openRate(
@@ -1144,6 +1116,15 @@ const styles = StyleSheet.create({
   },
   dialogTitle: { ...theme.typography.h3 },
   dialogBody: { ...theme.typography.body, color: theme.colors.text.secondary },
+  areaNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+  },
+  areaNameLabel: { ...theme.typography.body, fontWeight: '600', flex: 1 },
+  freeParkingRow: { marginBottom: theme.spacing.lg },
   rateTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',

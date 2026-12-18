@@ -1,17 +1,15 @@
 /** Distance filter range for search results (km). */
 export const MIN_DISTANCE_KM = 0.5;
 /**
- * Hard cap on the slider max. The max normally follows the searched area (see
- * sliderMaxKm); this only stops a fully zoomed-out map from asking for a
- * country-wide radius.
+ * Default search radius and slider maximum. An admin can replace it in system
+ * settings. The search always uses that configured maximum.
  */
 export const MAX_DISTANCE_KM = 50;
 export const DEFAULT_DISTANCE_KM = 1.5;
 
 /**
  * Opening zoom of the search map. On a typical phone the farthest corner is
- * about 3.5 km away (map area ~412×800 dp at Baguio's latitude), so the 1.5 km
- * starting radius sits inside the visible map. See distance.test.ts.
+ * about 3.5 km away (map area ~412×800 dp at Baguio's latitude). See distance.test.ts.
  */
 export const SEARCH_START_ZOOM = 13.25;
 
@@ -91,9 +89,9 @@ export function roundDistanceKm(km: number, maxKm = MAX_DISTANCE_KM): number {
 }
 
 /**
- * Slider max for a search: the distance from the search centre to the farthest
- * visible corner, rounded UP to a step so the whole visible map is covered.
- * At least 0.5 km, at most the search cap (50 km unless an admin changed it).
+ * Distance from the search centre to the farthest visible corner, rounded UP
+ * to a step so the whole visible map is covered. At least 0.5 km, and never
+ * past the configured search maximum.
  */
 function roundedUpKm(farthestVisibleMeters: number): number {
   const km = Math.max(MIN_DISTANCE_KM, farthestVisibleMeters / 1000);
@@ -102,22 +100,34 @@ function roundedUpKm(farthestVisibleMeters: number): number {
   return Math.max(MIN_DISTANCE_KM, up);
 }
 
-export function sliderMaxKm(farthestVisibleMeters: number, capKm = MAX_DISTANCE_KM): number {
+export function visibleDistanceKm(farthestVisibleMeters: number, capKm = MAX_DISTANCE_KM): number {
   return Math.min(searchCapKm(capKm), roundedUpKm(farthestVisibleMeters));
 }
 
-/**
- * Toast when the visible area is wider than the cap, so the search used the
- * cap instead. Null when the area already fits.
- */
+/** The visible map reaches past the configured search limit. */
+export function visibleMapExceedsCap(
+  farthestVisibleMeters: number,
+  capKm = MAX_DISTANCE_KM
+): boolean {
+  return farthestVisibleMeters > searchCapKm(capKm) * 1000;
+}
+
+/** Toast when a search's map was wider than the configured limit. */
 export function searchLimitMessage(
   farthestVisibleMeters: number,
   capKm = MAX_DISTANCE_KM
 ): string | null {
-  const cap = searchCapKm(capKm);
-  if (roundedUpKm(farthestVisibleMeters) <= cap) return null;
-  const label = formatDistanceKm(cap);
-  return `Search limited to ${label}.`;
+  if (!visibleMapExceedsCap(farthestVisibleMeters, capKm)) return null;
+  return `Search limited to ${formatDistanceKm(searchCapKm(capKm))}.`;
+}
+
+/** Results whose distance from the search centre is within the slider. */
+export function resultsWithinKm<T extends { distance_m: number }>(rows: T[], km: number): T[] {
+  const maxM = km * 1000;
+  return rows.filter((row) => {
+    const meters = Number(row.distance_m);
+    return Number.isFinite(meters) && meters <= maxM;
+  });
 }
 
 /** Clamp a distance under a new max (rounded to a slider step). */
@@ -125,22 +135,23 @@ export function fitDistanceToMax(preferredKm: number, maxKm: number): number {
   return roundDistanceKm(Math.min(preferredKm, maxKm), maxKm);
 }
 
-/** How far a search should reach once its slider max is known. */
-export type SearchDistanceMode = 'start' | 'visible' | 'keep';
+/** Whether a search sets the slider from the map, or a filter change keeps it. */
+export type SearchDistanceMode = 'area' | 'keep';
 
 /**
- * Slider value after a search computes its max. The first search and a chosen
- * place start at 1.5 km, or less when the visible map is smaller. Search this
- * area uses that visible map, already capped at the search limit. A filter or
- * sort re-run keeps the user's value, clamped under the max.
+ * Slider value for a search. A new area uses the visible map when that is
+ * inside the configured maximum, and the maximum when the map is wider.
+ * A filter or sort change keeps the current value, clamped under the maximum.
  */
 export function distanceAfterSearch(
   mode: SearchDistanceMode,
   currentKm: number,
-  maxKm: number
+  visibleKm: number,
+  capKm = MAX_DISTANCE_KM
 ): number {
-  const preferred = mode === 'visible' ? maxKm : mode === 'start' ? DEFAULT_DISTANCE_KM : currentKm;
-  return fitDistanceToMax(preferred, maxKm);
+  const cap = searchCapKm(capKm);
+  const preferred = mode === 'keep' ? currentKm : visibleKm;
+  return fitDistanceToMax(preferred, cap);
 }
 
 function ratio(maxKm: number): number {
