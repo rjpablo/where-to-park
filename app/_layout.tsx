@@ -14,6 +14,7 @@ import { PushNotificationsBridge } from '../src/components/PushNotificationsBrid
 import { FallbackBackButton } from '../src/components/FallbackBackButton';
 import { OpenInAppPrompt } from '../src/components/OpenInAppPrompt';
 import { ForceUpdateGate } from '../src/components/ForceUpdateGate';
+import { RateAppPrompt } from '../src/components/RateAppPrompt';
 import { backFallback, type RouteParams } from '../src/lib/backFallback';
 import { theme } from '../src/lib/theme';
 
@@ -152,6 +153,7 @@ export default function RootLayout() {
       <Toast />
       <ShortcutsMergePrompt />
       <PushNotificationsBridge />
+      <RateAppPrompt />
       <ForceUpdateGate />
     </GestureHandlerRootView>
   );

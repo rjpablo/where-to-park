@@ -42,6 +42,9 @@ Unit: `src/lib/appLinks.test.ts`
 **NAV-12.** On an Android phone, open the public site in the browser on a page the app claims (home, a search link, or a listing) when the browser stays on the page. **Expect:** a prompt says Open in the app. It is not shown on iPhone, iPad, or a desktop browser, and not on the website's `/oauth-callback`. Open opens that page in the installed app. With the app not installed, the same choice opens the Play Store listing. Dismissing it hides the prompt for the rest of that browser tab.
 Unit: `src/lib/openInApp.test.ts`
 
+**NAV-13.** On Android, tap Navigate on a result or on Listing details, leave the app, then open Parkaboo again. **Expect:** a prompt titled "Did you find parking?" asks them to leave a rating and a review, and to tap a star to rate it on the Play Store. Five stars are shown. Tapping any star opens the Play Store listing, and the prompt does not return. Remind me later closes it. A later Navigate does not ask again until 14 days have passed, and then only when the app is opened again after that Navigate. The website does not ask. An ordinary open, with no Navigate before it, does not ask.
+Unit: `src/lib/rateApp.test.ts`
+
 ## Finding parking
 
 **SEARCH-01.** Open Find Parking with location allowed and a saved vehicle, then with no saved vehicle. **Expect:** before any search, the sheet is minimized and says to search for a location or move the map and select "Search this area". With a vehicle, the first search is around the device location. The map shows those listing pins and the sheet lists the same results. The sheet opens Minimized. Tapping a row opens Listing details. With no saved vehicle, no search runs until one is saved, and that search uses the device location.
