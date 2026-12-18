@@ -4,15 +4,17 @@ import { useFocusEffect } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { parseSearchCapKm, searchCapKm } from '../../src/lib/distance';
+import { parseMinAppVersion, parseMinAppVersionInput } from '../../src/lib/appVersion';
 import { supabase } from '../../src/lib/supabase';
 import { theme } from '../../src/lib/theme';
 import { showToast } from '../../src/stores/toastStore';
 import { useAuthStore } from '../../src/stores/authStore';
 
 /**
- * Admin › System Settings. The search radius cap is the only setting. Guests read it
- * through get_search_radius_cap. Saving goes through admin_set_search_radius_cap,
- * which refuses anyone who is not an admin.
+ * Admin › System Settings. The search radius cap: guests read it through
+ * get_search_radius_cap; saving goes through admin_set_search_radius_cap, which refuses
+ * anyone who is not an admin. PAD-35: the minimum app version (get_min_app_version /
+ * admin_set_min_app_version); empty means no minimum and the update check is skipped.
  */
 export default function AdminSettingsScreen() {
   const bottomInset = useBottomInset(theme.spacing.lg);
@@ -21,6 +23,11 @@ export default function AdminSettingsScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [minVersion, setMinVersion] = useState('');
+  const [savedMinVersion, setSavedMinVersion] = useState<string | null>(null);
+  const [minLoading, setMinLoading] = useState(true);
+  const [minSaving, setMinSaving] = useState(false);
+  const [minError, setMinError] = useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -34,10 +41,49 @@ export default function AdminSettingsScreen() {
     setLoading(false);
   }, []);
 
+  const loadMinVersion = React.useCallback(async () => {
+    setMinLoading(true);
+    setMinError(null);
+    const { data, error: rpcError } = await supabase.rpc('get_min_app_version');
+    if (rpcError) {
+      setMinError(rpcError.message || 'Could not load the minimum app version');
+    } else {
+      const current = parseMinAppVersion(data);
+      setSavedMinVersion(current);
+      setMinVersion(current ?? '');
+    }
+    setMinLoading(false);
+  }, []);
+
+  const saveMinVersion = async (raw: string) => {
+    const parsed = parseMinAppVersionInput(raw);
+    if ('error' in parsed) {
+      setMinError(parsed.error);
+      return;
+    }
+    setMinSaving(true);
+    setMinError(null);
+    const { data, error: rpcError } = await supabase.rpc('admin_set_min_app_version', {
+      p_version: parsed.version,
+    });
+    if (rpcError || data?.error) {
+      setMinError(rpcError?.message || String(data?.error));
+    } else {
+      const stored = parseMinAppVersion(data?.min_app_version);
+      setSavedMinVersion(stored);
+      setMinVersion(stored ?? '');
+      showToast(stored ? 'Saved' : 'Minimum app version cleared', 'success');
+    }
+    setMinSaving(false);
+  };
+
   useFocusEffect(
     React.useCallback(() => {
-      if (user?.is_admin) void load();
-    }, [load, user?.is_admin])
+      if (user?.is_admin) {
+        void load();
+        void loadMinVersion();
+      }
+    }, [load, loadMinVersion, user?.is_admin])
   );
 
   const save = async () => {
@@ -99,6 +145,59 @@ export default function AdminSettingsScreen() {
         disabled={loading}
         testID="settings-search-cap-save"
       />
+
+      <View style={styles.divider} />
+      <Text style={styles.sectionTitle}>Minimum app version</Text>
+      <Text style={styles.intro}>
+        Android builds whose version name is older than this show an "Update required" screen with a
+        link to the Play Store. Leave it empty to skip the check, so nobody is asked to update. The
+        website is never affected.
+      </Text>
+      <Text style={styles.meta} testID="settings-min-version-current">
+        {minLoading
+          ? 'Loading…'
+          : savedMinVersion
+            ? `Currently set to ${savedMinVersion}.`
+            : 'No minimum is set, so the update check is skipped.'}
+      </Text>
+      {minError ? <Text style={styles.error}>{minError}</Text> : null}
+      <Text style={styles.label}>Minimum version</Text>
+      <TextInput
+        value={minVersion}
+        onChangeText={(value) => {
+          setMinVersion(value);
+        }}
+        placeholder="e.g. 1.1.5"
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="numbers-and-punctuation"
+        editable={!minLoading && !minSaving}
+        style={styles.input}
+        accessibilityLabel="Minimum app version"
+        testID="settings-min-version"
+      />
+      <Text style={styles.meta}>
+        A version name like 1.1.5. Only builds that already include this check can be forced to
+        update; older builds ignore it.
+      </Text>
+      <View style={styles.row}>
+        <Button
+          title="Save"
+          onPress={() => void saveMinVersion(minVersion)}
+          loading={minSaving}
+          disabled={minLoading}
+          style={styles.rowButton}
+          testID="settings-min-version-save"
+        />
+        <Button
+          title="Clear"
+          variant="outline"
+          onPress={() => void saveMinVersion('')}
+          disabled={minLoading || minSaving || (!savedMinVersion && minVersion.trim() === '')}
+          style={styles.rowButton}
+          testID="settings-min-version-clear"
+        />
+      </View>
     </ScrollView>
   );
 }
@@ -125,6 +224,14 @@ const styles = StyleSheet.create({
     color: theme.colors.text.tertiary,
     marginBottom: theme.spacing.md,
   },
+  divider: {
+    height: 1,
+    backgroundColor: theme.colors.border,
+    marginVertical: theme.spacing.lg,
+  },
+  sectionTitle: { ...theme.typography.body, fontWeight: '700', marginBottom: theme.spacing.sm },
+  row: { flexDirection: 'row', gap: theme.spacing.sm },
+  rowButton: { flex: 1 },
   error: {
     ...theme.typography.bodySmall,
     color: theme.colors.danger,

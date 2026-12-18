@@ -451,6 +451,13 @@ Next.js web dashboard, Google Maps adapter (optional), iOS/App Store (if decided
 - Internal activity (admins and listing staff) is logged as-is so reports can exclude or include it on demand. Raw rows are admin-only via RLS; disclosed in `/privacy`.
 - 🟧 **Admin Activity Reports (`migration 0118`, `/admin/activity` & `/admin/activity/[locationId]`):** admin-only 3-tab report (Overview, Listings + per-listing detail, Recent Log) powered by four `SECURITY DEFINER` RPCs (`admin_activity_overview`, `admin_listing_activity_summary`, `admin_listing_activity_detail`, `admin_activity_feed`) with Manila-time date presets, platform filter, and a toggle to exclude admins and listing staff (on by default).
 
+## 🟧 Forced App Update (Minimum Version)
+
+- 🟧 **Setting (`migration 0119`):** `system_settings.min_app_version` holds the lowest app **version name** (e.g. `1.1.5`, from `app.json` `version`) allowed to keep using the Android app. No row is seeded: when no minimum is set, `get_min_app_version()` returns NULL and the check is skipped.
+- 🟧 `get_min_app_version()` (`SECURITY DEFINER`, anon + authenticated) returns the stored version or NULL when missing, empty or invalid. `admin_set_min_app_version(p_version)` is admin-only (authenticated); it accepts 1 to 4 dot-separated numbers, and NULL or an empty string clears the setting (deletes the row). Invalid formats are rejected.
+- 🟧 **App behaviour (native only):** on startup and when returning to the foreground (at most once every 30 seconds), the Android app (iOS shares the code path) reads the minimum and compares it with its installed version name part by part as numbers, so `1.10.0` is newer than `1.9.0`. An installed version strictly older than the minimum shows a full-screen **Update required** screen with an **Update** button that opens the Play Store listing; it cannot be dismissed and Back does nothing. Equal or newer versions are allowed. No minimum set, an invalid value, an unreadable installed version, or a failed/offline request never blocks. The **web app skips the check** because it always loads the latest deploy. Development builds run the same check.
+- 🟧 **Admin › System Settings** (`/admin/settings`) gains a **Minimum app version** field showing the current value or that none is set, with Save and Clear. Only builds that already include this check can be forced to update; older builds (including 1.1.5) ignore the setting.
+
 ## Risks and Mitigations
 
 | Risk                                           | Mitigation                                                                                                                                                                                                 |

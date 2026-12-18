@@ -13,6 +13,7 @@ import { ShortcutsMergePrompt } from '../src/components/ShortcutsMergePrompt';
 import { PushNotificationsBridge } from '../src/components/PushNotificationsBridge';
 import { FallbackBackButton } from '../src/components/FallbackBackButton';
 import { OpenInAppPrompt } from '../src/components/OpenInAppPrompt';
+import { ForceUpdateGate } from '../src/components/ForceUpdateGate';
 import { backFallback, type RouteParams } from '../src/lib/backFallback';
 import { theme } from '../src/lib/theme';
 
@@ -49,6 +50,7 @@ export default function RootLayout() {
     return (
       <View style={{ flex: 1 }}>
         <OpenInAppPrompt />
+        <ForceUpdateGate />
         <View
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
           testID="auth-restoring"
@@ -149,6 +151,7 @@ export default function RootLayout() {
       <Toast />
       <ShortcutsMergePrompt />
       <PushNotificationsBridge />
+      <ForceUpdateGate />
     </GestureHandlerRootView>
   );
 }
