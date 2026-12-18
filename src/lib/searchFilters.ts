@@ -61,24 +61,20 @@ export function optionLabel<T extends string>(options: DropdownOption<T>[], valu
   return options.find((o) => o.value === value)?.label ?? options[0]?.label ?? 'All';
 }
 
-/** Ignore a smaller move so a tiny bounce does not flip the filter row. */
-export const FILTER_SCROLL_TOP = 4;
-export const FILTER_SCROLL_DELTA = 8;
-
 /**
- * Scrolling down the results collapses the filters. Scrolling up, or sitting at
- * the top of the list, restores the editable filters.
+ * Opacity of the read-only filter summary while the full filter block scrolls
+ * with the results. 0 until that block's bottom reaches the summary's bottom.
+ * 1 once the block's bottom has moved past the summary's top.
  */
-export function compactFiltersOnScroll(
-  compact: boolean,
+export function filterSummaryOpacity(
   offsetY: number,
-  previousOffsetY: number
-): boolean {
-  if (offsetY <= FILTER_SCROLL_TOP) return false;
-  const delta = offsetY - previousOffsetY;
-  if (delta >= FILTER_SCROLL_DELTA) return true;
-  if (delta <= -FILTER_SCROLL_DELTA) return false;
-  return compact;
+  regularHeight: number,
+  summaryHeight: number
+): number {
+  if (regularHeight <= 0 || summaryHeight <= 0) return 0;
+  const start = Math.max(0, regularHeight - summaryHeight);
+  const span = Math.max(1, summaryHeight);
+  return Math.min(1, Math.max(0, (offsetY - start) / span));
 }
 
 /** Sort by and the distance note describe the rows, so an empty list hides both. */

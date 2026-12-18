@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compactFiltersOnScroll,
+  filterSummaryOpacity,
   readonlyFilterSummary,
   showSortAndDistanceNote,
   searchFilterParams,
@@ -17,12 +17,16 @@ const base: SearchFilters = {
   distanceKm: 3,
 };
 
-test('scrolling down collapses the filters; scrolling up or the top restores them', () => {
-  assert.equal(compactFiltersOnScroll(false, 40, 20), true);
-  assert.equal(compactFiltersOnScroll(true, 20, 40), false);
-  assert.equal(compactFiltersOnScroll(true, 2, 30), false);
-  assert.equal(compactFiltersOnScroll(false, 30, 28), false);
-  assert.equal(compactFiltersOnScroll(true, 48, 44), true);
+test('the filter summary fades in as the full block scrolls past it', () => {
+  assert.equal(filterSummaryOpacity(0, 200, 40), 0);
+  assert.equal(filterSummaryOpacity(160, 200, 40), 0);
+  assert.equal(filterSummaryOpacity(180, 200, 40), 0.5);
+  assert.equal(filterSummaryOpacity(200, 200, 40), 1);
+  assert.equal(filterSummaryOpacity(240, 200, 40), 1);
+  assert.equal(filterSummaryOpacity(180, 200, 40), 0.5);
+  assert.equal(filterSummaryOpacity(-8, 200, 40), 0);
+  assert.equal(filterSummaryOpacity(40, 0, 40), 0);
+  assert.equal(filterSummaryOpacity(40, 200, 0), 0);
 });
 
 test('an empty result list hides sort and the distance note', () => {

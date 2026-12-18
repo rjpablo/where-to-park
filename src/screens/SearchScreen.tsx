@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import {
+  Animated,
   View,
   Text,
   StyleSheet,
@@ -91,7 +92,7 @@ import { FilterDropdown } from '../components/FilterDropdown';
 import { VehicleDetailsSheet } from '../components/VehicleDetailsSheet';
 import { cardRateText, isRateType, RATE_FILTER_OPTIONS } from '../lib/rates';
 import {
-  compactFiltersOnScroll,
+  filterSummaryOpacity,
   isVehicleType,
   optionLabel,
   readonlyFilterSummary,
@@ -241,10 +242,13 @@ export function SearchScreen() {
   // A chosen place searches again once the map has finished moving there,
   // so the distance matches the place on screen.
   const searchAfterPlace = useRef(false);
-  // Scrolling down the results replaces the filter controls with one read-only line.
-  const compactFiltersRef = useRef(false);
+  // The full filters scroll with the results. The summary fades in once they pass it.
   const listOffsetRef = useRef(0);
-  const [compactFilters, setCompactFilters] = useState(false);
+  const regularHeightRef = useRef(0);
+  const summaryHeightRef = useRef(0);
+  const summaryOpacity = useRef(new Animated.Value(0)).current;
+  const summaryOpaqueRef = useRef(false);
+  const [summaryOpaque, setSummaryOpaque] = useState(false);
   const beginAreaSearchRef = useRef<
     (center: SearchCenter, view: MapViewport | null, clearName: boolean) => void
   >(() => {});
@@ -282,11 +286,15 @@ export function SearchScreen() {
   // Collapsed height = the handle plus the measured top part of the sheet (see onLayout below).
   // The handle is the sheet's own handle, not part of the scrolling content, so a drag on it
   // still moves the sheet after the results list has been scrolled.
-  const [peekContentHeight, setPeekContentHeight] = useState<number | null>(null);
+  const [titleHeight, setTitleHeight] = useState(0);
+  const [controlsHeight, setControlsHeight] = useState(0);
+  const [regularHeight, setRegularHeight] = useState(0);
+  const [summaryHeight, setSummaryHeight] = useState(0);
   const [sheetHandleHeight, setSheetHandleHeight] = useState(0);
-  const peekPx = peekContentHeight
+  const measuredTop = titleHeight > 0 && controlsHeight > 0 ? titleHeight + controlsHeight : null;
+  const peekPx = measuredTop
     ? peekHeight(
-        peekContentHeight + sheetHandleHeight,
+        measuredTop + sheetHandleHeight,
         sheetBottomInset,
         SHEET_PEEK_MIN,
         SHEET_PEEK_MAX_FRACTION,
@@ -855,9 +863,6 @@ export function SearchScreen() {
     if (isNewSearch) {
       pendingSearchLog.current = true;
       pendingFit.current = true;
-      compactFiltersRef.current = false;
-      listOffsetRef.current = 0;
-      setCompactFilters(false);
     }
     // A new parking search minimizes the sheet. A filter or sort re-run keeps it.
     if (isNewSearch) {
@@ -985,14 +990,36 @@ export function SearchScreen() {
     );
   }, [sheetPosition]);
 
-  const onResultsScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = event.nativeEvent.contentOffset.y;
-    const next = compactFiltersOnScroll(compactFiltersRef.current, y, listOffsetRef.current);
-    listOffsetRef.current = y;
-    if (next === compactFiltersRef.current) return;
-    compactFiltersRef.current = next;
-    setCompactFilters(next);
-  }, []);
+  const onResultsScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const y = event.nativeEvent.contentOffset.y;
+      listOffsetRef.current = y;
+      const opacity = filterSummaryOpacity(
+        y,
+        regularHeightRef.current,
+        summaryHeightRef.current
+      );
+      summaryOpacity.setValue(opacity);
+      const opaque = opacity >= 1;
+      if (opaque === summaryOpaqueRef.current) return;
+      summaryOpaqueRef.current = opaque;
+      setSummaryOpaque(opaque);
+    },
+    [summaryOpacity]
+  );
+
+  useEffect(() => {
+    const opacity = filterSummaryOpacity(
+      listOffsetRef.current,
+      regularHeight,
+      summaryHeight
+    );
+    summaryOpacity.setValue(opacity);
+    const opaque = opacity >= 1;
+    if (opaque === summaryOpaqueRef.current) return;
+    summaryOpaqueRef.current = opaque;
+    setSummaryOpaque(opaque);
+  }, [regularHeight, summaryHeight, summaryOpacity]);
 
   const selectedVehicle = currentSavedVehicle(savedVehicles);
   const filterSummary = readonlyFilterSummary({
@@ -1403,14 +1430,16 @@ export function SearchScreen() {
             style={styles.sheetBody}
             testID={loading ? 'search-loading' : error ? 'search-error' : 'search-ready'}
           >
-            {/* Top part below the handle: always shown. Its height plus the handle is the
-              collapsed height. */}
+            {/* Title stays put. Its height plus the filter controls is the collapsed sheet. */}
             <View
               testID="sheet-top"
-              onLayout={(e) => setPeekContentHeight(e.nativeEvent.layout.height)}
+              style={styles.sheetTitleSection}
+              onLayout={(e) => {
+                const height = Math.ceil(e.nativeEvent.layout.height);
+                setTitleHeight((current) => (current === height ? current : height));
+              }}
             >
-              <View style={styles.sheetHeader}>
-                <View style={styles.sheetTitleRow}>
+              <View style={styles.sheetTitleRow}>
                   <View style={styles.sheetTitleBlock}>
                     <Text style={styles.sheetTitle} testID="sheet-title">
                       Search Result
@@ -1448,16 +1477,39 @@ export function SearchScreen() {
                     </TouchableOpacity>
                   ) : null}
                 </View>
+            </View>
 
+            <View style={styles.sheetListWrap}>
+            <BottomSheetFlatList
+              // The published props omit onScroll; the scrollable still forwards it.
+              {...{
+                onScroll: onResultsScroll,
+                scrollEventThrottle: 16,
+              }}
+              data={listData}
+              renderItem={renderListItem}
+              keyExtractor={(item) => item.id}
+              style={styles.list}
+              contentContainerStyle={[styles.listContent, listBottom]}
+              ListHeaderComponent={
+                <View
+                  style={styles.filterHeader}
+                  onLayout={(e) => {
+                    const height = Math.ceil(e.nativeEvent.layout.height);
+                    if (regularHeightRef.current === height) return;
+                    regularHeightRef.current = height;
+                    setRegularHeight(height);
+                  }}
+                >
                 {/* Rate, Free parking, EV chargers, then Show Full. The row scrolls sideways on
-                  narrow screens. Gesture-handler ScrollView so it cooperates with the
-                  sheet's pan gesture (the sheet only takes vertical drags: activeOffsetY / failOffsetX).
-                  Scrolling down the results replaces this row and the slider with one read-only line. */}
-                {compactFilters ? (
-                  <Text style={styles.filterSummary} accessibilityRole="text" testID="filter-summary">
-                    {filterSummary}
-                  </Text>
-                ) : (
+                  narrow screens. These controls scroll away with the results. */}
+                <View
+                  style={styles.filterControls}
+                  onLayout={(e) => {
+                    const height = Math.ceil(e.nativeEvent.layout.height);
+                    setControlsHeight((current) => (current === height ? current : height));
+                  }}
+                >
                 <GestureScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -1538,9 +1590,6 @@ export function SearchScreen() {
                     <Text style={styles.filterChipText}>Show Full</Text>
                   </TouchableOpacity>
                 </GestureScrollView>
-                )}
-
-                {compactFilters ? null : (
                 <DistanceSlider
                   valueKm={filters.distanceKm}
                   maxKm={distanceMaxKm}
@@ -1553,13 +1602,8 @@ export function SearchScreen() {
                   }}
                   testID="filter-distance"
                 />
-                )}
-              </View>
-            </View>
-
-            {/* Below the measured top. Hidden while the results are scrolled down, and when
-                the list has no rows. */}
-            {compactFilters || !showSortAndDistanceNote(listData.length) ? null : (
+                </View>
+            {!showSortAndDistanceNote(listData.length) ? null : (
               <View style={styles.sortRow}>
                 <Text style={styles.sortLabel}>Sort by:</Text>
                 {SORT_OPTIONS.map((sort) => (
@@ -1584,7 +1628,7 @@ export function SearchScreen() {
                 ))}
               </View>
             )}
-            {compactFilters || !showSortAndDistanceNote(listData.length) ? null : (
+            {!showSortAndDistanceNote(listData.length) ? null : (
               <View style={styles.distanceNote} testID="distance-note">
                 <Ionicons
                   name="information-circle-outline"
@@ -1599,18 +1643,8 @@ export function SearchScreen() {
                 </Text>
               </View>
             )}
-
-            <BottomSheetFlatList
-              // The published props omit onScroll; the scrollable still forwards it.
-              {...{
-                onScroll: onResultsScroll,
-                scrollEventThrottle: 16,
-              }}
-              data={listData}
-              renderItem={renderListItem}
-              keyExtractor={(item) => item.id}
-              style={styles.list}
-              contentContainerStyle={[styles.listContent, listBottom]}
+                </View>
+              }
               ListEmptyComponent={
                 <View style={styles.emptyState}>
                   <Text style={styles.emptyText}>
@@ -1629,6 +1663,27 @@ export function SearchScreen() {
                 </View>
               }
             />
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.filterSummaryOverlay, { opacity: summaryOpacity }]}
+              onLayout={(e) => {
+                const height = Math.ceil(e.nativeEvent.layout.height);
+                if (summaryHeightRef.current === height) return;
+                summaryHeightRef.current = height;
+                setSummaryHeight(height);
+              }}
+            >
+              <Text
+                style={styles.filterSummary}
+                accessibilityRole="text"
+                accessibilityElementsHidden={!summaryOpaque}
+                importantForAccessibility={summaryOpaque ? 'yes' : 'no-hide-descendants'}
+                testID="filter-summary"
+              >
+                {filterSummary}
+              </Text>
+            </Animated.View>
+            </View>
           </View>
         </BottomSheet>
 
@@ -1778,9 +1833,30 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: theme.colors.text.secondary,
   },
-  sheetHeader: {
+  sheetTitleSection: {
+    paddingHorizontal: theme.spacing.lg,
+  },
+  sheetListWrap: {
+    flex: 1,
+  },
+  filterHeader: {
+    marginHorizontal: -theme.spacing.lg,
+    paddingBottom: theme.spacing.lg,
+  },
+  filterControls: {
     paddingHorizontal: theme.spacing.lg,
     paddingBottom: theme.spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  filterSummaryOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 2,
+    backgroundColor: theme.colors.background,
+    paddingHorizontal: theme.spacing.lg,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
@@ -1919,7 +1995,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    padding: theme.spacing.lg,
+    paddingHorizontal: theme.spacing.lg,
+    paddingBottom: theme.spacing.lg,
   },
   listItem: {
     padding: theme.spacing.md,
