@@ -24,7 +24,7 @@ Unit: `src/lib/sidebar.test.ts`
 **NAV-05.** Open a child screen from a link while the history stack is empty, then press Back. **Expect:** Back is shown and goes to that screen's parent, one level at a time, down to Find Parking. It does not leave the app.
 Unit: `src/lib/backFallback.test.ts`, `src/lib/backToExit.test.ts`
 
-**NAV-06.** On Find Parking, with nothing to go back to, maximize the results sheet and press the Android hardware back button. **Expect:** the sheet snaps to Minimized. "Press back again to close the app" does not appear.
+**NAV-06.** On Find Parking, with nothing to go back to, try to raise the results sheet past Normal, then press the Android hardware back button. **Expect:** the sheet stops at Normal. Maximized is turned off. Hardware back uses "Press back again to close the app" and leaves the sheet at Normal.
 Unit: `src/lib/backToExit.test.ts`
 
 **NAV-07.** On Find Parking, with the sheet already minimized and nothing to go back to, press hardware back, then press it again within 2 seconds. **Expect:** the first press shows "Press back again to close the app". The second press closes the app. A second press after more than 2 seconds warns again instead of closing.
@@ -47,7 +47,7 @@ Unit: `src/lib/openInApp.test.ts`
 **SEARCH-01.** Open Find Parking with location allowed and a saved vehicle, then with no saved vehicle. **Expect:** before any search, the sheet is minimized and says to search for a location or move the map and select "Search this area". With a vehicle, the first search is around the device location. The map shows those listing pins and the sheet lists the same results. The sheet opens Minimized. Tapping a row opens Listing details. With no saved vehicle, no search runs until one is saved, and that search uses the device location.
 Unit: `src/lib/userLocation.test.ts`
 
-**SEARCH-02.** Drag the sheet handle, and tap the handle. **Expect:** drag moves among Minimized, Normal, and Maximized. Dragging the handle still moves the sheet after the results list has been scrolled. A tap cycles Minimized, then Normal, then Maximized, then Minimized. Maximized leaves a strip of map under the header. Minimized shows a double up arrow and the text "more details" in place of the drag bar. Normal and Maximized keep the bar.
+**SEARCH-02.** Drag the sheet handle, and tap the handle. **Expect:** drag moves between Minimized and Normal and stops at Normal. Maximized is turned off. Dragging the handle still moves the sheet after the results list has been scrolled. A tap cycles Minimized, then Normal, then Minimized. Minimized shows a double up arrow and the text "more details" in place of the drag bar. Normal keeps the bar.
 Unit: `src/lib/sheetLayout.test.ts`
 
 **SEARCH-03.** Search an area while the map is zoomed in far enough that a listing inside the search limit is outside the visible map. **Expect:** the slider moves to the visible area and that listing is hidden. The camera stays. A pin that is inside the slider but still off the screen because of the sheet is brought on by zooming out. The centre cursor stays the search point.
@@ -135,7 +135,7 @@ Unit: `src/components/map/clusterBreakup.test.ts`, `src/components/map/googleClu
 **SEARCH-31.** Cluster a listing with 4 free spots and three listings that do not track spots, and read the results sheet for that same set. **Expect:** the cluster shows 6+. One listing that does not track spots adds a + and no extra number (4 and one untracked shows 4+). Listings that do track spots show their sum with no +. The sheet says "4 listings · 6+ spots available". Each pin still shows its own number, or P when spots are not tracked.
 Unit: `src/lib/availability.test.ts`, `src/components/map/googleClusters.test.ts`
 
-**SEARCH-32.** On a result row, tap Center. **Expect:** the results sheet minimizes. That listing moves to the map centre. The map zooms so its farthest corner is 0.5 km from the listing. The search results stay as they are. Navigate still opens the maps app, and tapping the rest of the row still opens the listing.
+**SEARCH-32.** On a result row, tap Center. **Expect:** that listing moves to the map centre. The map zooms so its farthest corner is 0.5 km from the listing. The results sheet stays at its current height. The search results stay as they are. Navigate still opens the maps app, and tapping the rest of the row still opens the listing.
 Unit: `src/lib/distance.test.ts`
 
 ## Listing details

@@ -4,6 +4,7 @@ import {
   mapHeightAboveSheet,
   maximizedHeight,
   MORE_DETAILS_LABEL,
+  RESULT_SHEET_MAXIMIZE,
   nextSheetMode,
   sheetShowsMoreDetails,
   normalHeight,
@@ -40,18 +41,26 @@ test('map ends just under the minimized sheet, so its centre stays visible', () 
   assert.equal(sheetCoverOnMap(520, 170, 8), 358);
 });
 
-test('sheet modes: index mapping and handle-tap cycle', () => {
+test('sheet modes: Maximized is off, so the handle cycles Minimized and Normal', () => {
+  assert.equal(RESULT_SHEET_MAXIMIZE, false);
   assert.equal(sheetModeIndex('minimized'), 0);
   assert.equal(sheetModeIndex('normal'), 1);
-  assert.equal(sheetModeIndex('maximized'), 2);
+  assert.equal(sheetModeIndex('maximized'), 1);
   assert.equal(sheetModeAt(1.2), 'normal');
   assert.equal(sheetModeAt(-1), 'minimized');
-  assert.equal(sheetModeAt(5), 'maximized');
+  assert.equal(sheetModeAt(5), 'normal');
   assert.equal(nextSheetMode('minimized'), 'normal');
-  assert.equal(nextSheetMode('normal'), 'maximized');
+  assert.equal(nextSheetMode('normal'), 'minimized');
   assert.equal(nextSheetMode('maximized'), 'minimized');
   assert.equal(MORE_DETAILS_LABEL, 'more details');
   assert.equal(sheetShowsMoreDetails('minimized'), true);
   assert.equal(sheetShowsMoreDetails('normal'), false);
   assert.equal(sheetShowsMoreDetails('maximized'), false);
+});
+
+test('turning Maximized back on restores the three-height cycle', () => {
+  assert.equal(sheetModeIndex('maximized', true), 2);
+  assert.equal(sheetModeAt(5, true), 'maximized');
+  assert.equal(nextSheetMode('normal', true), 'maximized');
+  assert.equal(nextSheetMode('maximized', true), 'minimized');
 });

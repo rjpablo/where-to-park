@@ -36,6 +36,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   mapHeightAboveSheet,
   maximizedHeight,
+  RESULT_SHEET_MAXIMIZE,
   nextSheetMode,
   MORE_DETAILS_LABEL,
   sheetShowsMoreDetails,
@@ -296,7 +297,10 @@ export function SearchScreen() {
   // screenH is this screen's height, which starts right under the header.
   const normalPx = normalHeight(screenH, SHEET_NORMAL_FRACTION, peekPx);
   const maxPx = maximizedHeight(screenH, SHEET_MAX_GAP, normalPx);
-  const snapPoints = useMemo(() => [peekPx, normalPx, maxPx], [peekPx, normalPx, maxPx]);
+  const snapPoints = useMemo(
+    () => (RESULT_SHEET_MAXIMIZE ? [peekPx, normalPx, maxPx] : [peekPx, normalPx]),
+    [peekPx, normalPx, maxPx]
+  );
   const currentSheetPx = snapPoints[sheetModeIndex(sheetPosition)];
   // The map ends just under the minimized sheet, so the centre cursor sits in the
   // map the driver can see. A taller sheet still covers more of that map.
@@ -1185,8 +1189,6 @@ export function SearchScreen() {
                 point.lat
               );
               if (zoom == null) return;
-              setSheetPosition('minimized');
-              sheetRef.current?.snapToIndex(sheetModeIndex('minimized'));
               mapRef.current?.focus(
                 { coordinate: { latitude: point.lat, longitude: point.lng }, zoom },
                 { atCenter: true }
@@ -1229,7 +1231,7 @@ export function SearchScreen() {
         </View>
       </TouchableOpacity>
     ),
-    [etas, mapHeight, navApp, router, setSheetPosition, windowWidth]
+    [etas, mapHeight, navApp, router, windowWidth]
   );
 
   const seo = searchSeo(SITE_ORIGIN, location ? { ...location, place: placeLabel } : null);
