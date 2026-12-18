@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
   MIN_DISTANCE_KM,
+  DISTANCE_SLIDER_SETTLE_MS,
+  distanceFilterStep,
   formatDistanceKm,
   kmToPosition,
   positionToKm,
@@ -14,7 +16,7 @@ type Props = {
   valueKm: number;
   /** Upper end of the slider (follows the searched area). */
   maxKm: number;
-  /** Called as the distance changes, including while the thumb is still held. */
+  /** Called once the distance stays put, and immediately when the thumb is released. */
   onChangeKm: (km: number) => void;
   testID?: string;
 };
@@ -50,18 +52,44 @@ export function DistanceSlider({ valueKm, maxKm, onChangeKm, testID }: Props) {
   kmAtRef.current = (x: number) =>
     positionToKm((x - THUMB / 2) / usableRef.current, maxKmRef.current);
 
-  const publishRef = useRef<(km: number) => void>(() => {});
-  publishRef.current = (km: number) => {
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingKmRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (settleTimer.current) clearTimeout(settleTimer.current);
+    },
+    []
+  );
+
+  const publishRef = useRef<(km: number, released?: boolean) => void>(() => {});
+  publishRef.current = (km: number, released = false) => {
     setDraftKm(km);
-    if (km === valueKmRef.current) return;
-    valueKmRef.current = km;
-    onChangeRef.current(km);
+    const step = distanceFilterStep(km, valueKmRef.current, pendingKmRef.current, released);
+    if (step.action === 'keep') return;
+    if (settleTimer.current) {
+      clearTimeout(settleTimer.current);
+      settleTimer.current = null;
+      pendingKmRef.current = null;
+    }
+    if (step.action === 'skip') return;
+    const send = () => {
+      settleTimer.current = null;
+      pendingKmRef.current = null;
+      valueKmRef.current = km;
+      onChangeRef.current(km);
+    };
+    if (step.action === 'apply') {
+      send();
+      return;
+    }
+    pendingKmRef.current = km;
+    settleTimer.current = setTimeout(send, DISTANCE_SLIDER_SETTLE_MS);
   };
 
   const commitRef = useRef<(km: number) => void>(() => {});
   commitRef.current = (km: number) => {
     dragging.current = false;
-    publishRef.current(km);
+    publishRef.current(km, true);
   };
 
   const pan = useMemo(

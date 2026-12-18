@@ -16,6 +16,32 @@ export const SEARCH_START_ZOOM = 13.25;
 /** Radius used when a search result is shown on the map: the farthest corner is 0.5 km out. */
 export const LISTING_FOCUS_RADIUS_M = 500;
 
+/** How long a dragged distance must stay put before the list and pins use it. */
+export const DISTANCE_SLIDER_SETTLE_MS = 100;
+
+export type DistanceFilterStep =
+  | { action: 'skip' }
+  | { action: 'keep' }
+  | { action: 'wait' }
+  | { action: 'apply' };
+
+/**
+ * While the thumb is moving, the list waits until the distance stays put.
+ * Further events at that same distance leave the wait running.
+ * The distance already in use changes nothing. Releasing, tapping, or an accessibility step applies now.
+ */
+export function distanceFilterStep(
+  km: number,
+  appliedKm: number,
+  pendingKm: number | null,
+  released: boolean
+): DistanceFilterStep {
+  if (!released && pendingKm != null && km === pendingKm) return { action: 'keep' };
+  if (km === appliedKm) return { action: 'skip' };
+  if (released) return { action: 'apply' };
+  return { action: 'wait' };
+}
+
 const EARTH_CIRCUMFERENCE_M = 40075016.686;
 
 /** Metres per screen point at a zoom level (MapLibre, 512px tiles) and latitude. */

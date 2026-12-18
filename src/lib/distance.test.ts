@@ -2,8 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_DISTANCE_KM,
+  DISTANCE_SLIDER_SETTLE_MS,
   LISTING_FOCUS_RADIUS_M,
   SEARCH_START_ZOOM,
+  distanceFilterStep,
   centerToCornerMeters,
   zoomForCornerMeters,
   distanceAfterSearch,
@@ -28,6 +30,16 @@ test('showing a listing on the map uses a 0.5 km radius', () => {
   assert.ok(zoom != null);
   const corner = centerToCornerMeters(412, 800, zoom!, lat);
   assert.ok(Math.abs(corner - 500) < 1);
+});
+
+test('a dragged distance waits, and a released one applies now', () => {
+  assert.equal(distanceFilterStep(3, 3, null, false).action, 'skip');
+  assert.equal(distanceFilterStep(1.5, 3, null, false).action, 'wait');
+  assert.equal(distanceFilterStep(1.5, 3, 1.5, false).action, 'keep');
+  assert.equal(distanceFilterStep(2, 3, 1.5, false).action, 'wait');
+  assert.equal(distanceFilterStep(1.5, 3, 1.5, true).action, 'apply');
+  assert.equal(distanceFilterStep(3, 3, 1.5, false).action, 'skip');
+  assert.ok(DISTANCE_SLIDER_SETTLE_MS >= 100);
 });
 
 test('slider ends map to the range limits', () => {
