@@ -135,14 +135,14 @@ const NO_SEARCH_YET =
 
 // Results sheet, three modes (snap points, drag the handle between them):
 // - Minimized: fits its top part (title, summary, one row of filters, distance slider);
-// - Normal: 65% of the search screen (the area below the header); every new search
-//   opens the sheet in Normal;
+// - Normal: 58.5% of the search screen (the area below the header); every new
+//   search opens the sheet in Normal;
 // - Maximized: its top sits SHEET_MAX_GAP px below the header, so that much map shows.
 // The sort chips and the list are always rendered below the top part (clipped when
 // Minimized), so changing mode needs no re-render. The sheet is drawn above every map
 // element (search box, 'Search this area', pins, location dot and the ◎ button, which
 // share one overlay layer under the sheet).
-const SHEET_NORMAL_FRACTION = 0.65;
+const SHEET_NORMAL_FRACTION = 0.585;
 const SHEET_MAX_GAP = 10;
 /** Minimized height until the top part has been measured, and its limits. */
 const SHEET_PEEK_DEFAULT = 170;

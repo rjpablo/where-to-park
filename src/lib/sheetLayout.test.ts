@@ -21,11 +21,11 @@ test('peekHeight fits the content plus the bottom inset, within limits', () => {
   assert.equal(peekHeight(700, 0, 120, 0.5, 800), 400);
 });
 
-test('normalHeight: 65% of the search screen, above Minimized', () => {
-  assert.equal(normalHeight(804, 0.65, 217), 523); // 412x860 web: screen 804 below a 56 px header
-  assert.equal(normalHeight(684, 0.65, 217), 445); // 360x740
-  assert.equal(normalHeight(512, 0.65, 217), 333); // 320x568
-  assert.equal(normalHeight(300, 0.65, 217), 218); // never at or below Minimized
+test('normalHeight: 58.5% of the search screen, above Minimized', () => {
+  assert.equal(normalHeight(804, 0.585, 217), 470); // 412x860 web: screen 804 below a 56 px header
+  assert.equal(normalHeight(684, 0.585, 217), 400); // 360x740
+  assert.equal(normalHeight(512, 0.585, 217), 300); // 320x568
+  assert.equal(normalHeight(300, 0.585, 217), 218); // never at or below Minimized
 });
 
 test('maximizedHeight: 10 px of map between the header and the sheet', () => {
