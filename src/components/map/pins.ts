@@ -55,15 +55,28 @@ export function teardropPoints(
 }
 
 /**
- * Cluster aggregation: clusters carry the SUM of their listings' free slots
- * (feature property `availableSlots`) and show it instead of the listing count.
- * Works with both MapLibre RN (GeoJSONSource clusterProperties) and maplibre-gl.
+ * Cluster aggregation. `trackedSlots` is the sum of free spots on listings that
+ * report a number. `untracked` is how many listings do not. The label is that
+ * sum plus one less than the untracked count, with a "+" when any listing does
+ * not track spots. Same rule as combinedSpotLabel in availability.ts.
  */
+const CLUSTER_SPOT_COUNT = [
+  '+',
+  ['to-number', ['get', 'trackedSlots']],
+  ['max', 0, ['-', ['to-number', ['get', 'untracked']], 1]],
+];
+
 export const CLUSTER_PROPERTIES = {
-  availableSlots: ['+', ['get', 'availableSlots']],
+  trackedSlots: ['+', ['get', 'trackedSlots']],
+  untracked: ['+', ['get', 'untracked']],
 };
 
-export const CLUSTER_LABEL_EXPRESSION = ['to-string', ['get', 'availableSlots']];
+export const CLUSTER_LABEL_EXPRESSION = [
+  'case',
+  ['>', ['to-number', ['get', 'untracked']], 0],
+  ['concat', ['to-string', CLUSTER_SPOT_COUNT], '+'],
+  ['to-string', CLUSTER_SPOT_COUNT],
+];
 
 /** Current-location puck colours (shared by native and web maps). */
 export const USER_PUCK = { dot: '#2563eb', ring: '#ffffff', halo: '#2563eb' };

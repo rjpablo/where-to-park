@@ -2,15 +2,44 @@
 export type SlotCountable = {
   tracking_mode: 'count' | 'open_full' | 'slots';
   available_count: number | null;
+  /** False when the listing is Full. A Full listing does not add a "+". */
+  open_status?: boolean | null;
 };
 
+/** A listing drivers can park at that does not report a free-spot number. */
+export function omitsSpotCount(listing: SlotCountable): boolean {
+  if (listing.open_status === false) return false;
+  if (listing.tracking_mode === 'open_full') return true;
+  const n = Number(listing.available_count);
+  return listing.available_count == null || !Number.isFinite(n);
+}
+
 /**
- * Free slots a listing contributes to cluster pins and the results summary.
- * Open/Full listings have no slot count, so they contribute 0.
+ * Free slots a listing contributes before the untracked adjustment.
+ * A listing that does not track spots contributes 0.
  */
 export function availableSlots(listing: SlotCountable): number {
-  if (listing.tracking_mode === 'open_full') return 0;
+  if (omitsSpotCount(listing) || listing.tracking_mode === 'open_full') return 0;
   return Math.max(0, Math.floor(Number(listing.available_count) || 0));
+}
+
+/**
+ * Combined free spots. Tracked listings add their number. Listings that do not
+ * track spots add one less than how many of them there are (one of them adds
+ * nothing), and the total is marked with a "+" because more spots may exist.
+ */
+export function combinedSpotCount(
+  tracked: number,
+  untracked: number
+): { count: number; more: boolean } {
+  const extra = untracked > 0 ? untracked - 1 : 0;
+  return { count: tracked + extra, more: untracked > 0 };
+}
+
+/** Cluster pin text, e.g. "6" or "6+". */
+export function combinedSpotLabel(tracked: number, untracked: number): string {
+  const { count, more } = combinedSpotCount(tracked, untracked);
+  return more ? `${count}+` : String(count);
 }
 
 /** A listing's free spaces from the one server source (0064: the free_spaces computed field /
@@ -23,18 +52,28 @@ export function freeSpaces(loc: {
   return Math.max(0, Math.floor(Number(n) || 0));
 }
 
-export function totalAvailableSlots(listings: SlotCountable[]): number {
-  return listings.reduce((sum, l) => sum + availableSlots(l), 0);
+export function spotTotal(listings: SlotCountable[]): { count: number; more: boolean } {
+  let tracked = 0;
+  let untracked = 0;
+  for (const listing of listings) {
+    if (omitsSpotCount(listing)) untracked += 1;
+    else tracked += availableSlots(listing);
+  }
+  return combinedSpotCount(tracked, untracked);
 }
 
-/** Results sheet summary, e.g. "12 listings · 48 spots available". */
+export function totalAvailableSlots(listings: SlotCountable[]): number {
+  return spotTotal(listings).count;
+}
+
+/** Results sheet summary, e.g. "4 listings · 6+ spots available". */
 export function searchSummary(listings: SlotCountable[]): string {
   const n = listings.length;
   if (n === 0) return 'No listings found';
-  const slots = totalAvailableSlots(listings);
-  return `${n} ${n === 1 ? 'listing' : 'listings'} · ${slots} ${
-    slots === 1 ? 'spot' : 'spots'
-  } available`;
+  const { count, more } = spotTotal(listings);
+  const label = more ? `${count}+` : String(count);
+  const word = count === 1 && !more ? 'spot' : 'spots';
+  return `${n} ${n === 1 ? 'listing' : 'listings'} · ${label} ${word} available`;
 }
 
 /**

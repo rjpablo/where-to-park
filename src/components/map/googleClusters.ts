@@ -9,6 +9,14 @@ import Supercluster from 'supercluster';
 import type { Coordinate, LocationPin } from './types';
 import type { LngLat } from './camera';
 
+/** Same total as combinedSpotLabel in availability.ts. Kept here so this module stays free of that import. */
+function clusterLabel(tracked: number, untracked: number): { slots: number; more: boolean; label: string } {
+  const extra = untracked > 0 ? untracked - 1 : 0;
+  const slots = tracked + extra;
+  const more = untracked > 0;
+  return { slots, more, label: more ? `${slots}+` : String(slots) };
+}
+
 export function toGoogleZoom(zoom: number): number {
   return zoom + 1;
 }
@@ -26,12 +34,16 @@ export type ClusterItem =
       coordinate: Coordinate;
       /** Listings in the cluster. */
       count: number;
-      /** Free slots summed over the cluster's listings (shown on the cluster). */
+      /** Free spots after the untracked adjustment (the number in the label). */
       slots: number;
+      /** True when at least one listing in the cluster does not track spots. */
+      more: boolean;
+      /** Text drawn on the cluster, e.g. "6+". */
+      label: string;
     };
 
-type PinProps = { id: string; slots: number };
-type ClusterProps = { slots: number };
+type PinProps = { id: string; tracked: number; untracked: number };
+type ClusterProps = { tracked: number; untracked: number };
 
 export class PinClusterer {
   private index: Supercluster<PinProps, ClusterProps>;
@@ -49,9 +61,10 @@ export class PinClusterer {
     return new Supercluster<PinProps, ClusterProps>({
       radius,
       maxZoom: this.maxZoom,
-      map: (props) => ({ slots: props.slots }),
+      map: (props) => ({ tracked: props.tracked, untracked: props.untracked }),
       reduce: (acc, props) => {
-        acc.slots += props.slots;
+        acc.tracked += props.tracked;
+        acc.untracked += props.untracked;
       },
     });
   }
@@ -64,7 +77,8 @@ export class PinClusterer {
         type: 'Feature' as const,
         properties: {
           id: pin.id,
-          slots: pin.availableSlots ?? Math.max(0, pin.availableCount || 0),
+          tracked: pin.availableSlots ?? Math.max(0, pin.availableCount || 0),
+          untracked: pin.untracked ? 1 : 0,
         },
         geometry: {
           type: 'Point' as const,
@@ -93,7 +107,7 @@ export class PinClusterer {
         clusterId: props.cluster_id,
         coordinate: { latitude: lat, longitude: lng },
         count: props.point_count,
-        slots: props.slots ?? 0,
+        ...clusterLabel(props.tracked ?? 0, props.untracked ?? 0),
       };
     }
     const pin = this.byId.get(props.id);

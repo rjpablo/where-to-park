@@ -305,7 +305,7 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
             >
               <View collapsable={false} style={styles.clusterLabel}>
                 <Text style={styles.clusterText} numberOfLines={1} allowFontScaling={false}>
-                  {String(item.slots)}
+                  {item.label}
                 </Text>
               </View>
             </Marker>

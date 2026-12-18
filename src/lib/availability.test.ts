@@ -2,9 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   availableSlots,
+  combinedSpotLabel,
   freeSpaces,
   heldPreview,
   manualCountsError,
+  omitsSpotCount,
   searchSummary,
   spotsLabel,
   totalAvailableSlots,
@@ -30,6 +32,26 @@ test('totals add up', () => {
   assert.equal(totalAvailableSlots([]), 0);
 });
 
+test('untracked listings add a plus; several of them count as one less than their number', () => {
+  const tracked = { tracking_mode: 'count' as const, available_count: 4, open_status: true };
+  const open = { tracking_mode: 'open_full' as const, available_count: null, open_status: true };
+  assert.equal(omitsSpotCount(tracked), false);
+  assert.equal(omitsSpotCount(open), true);
+  assert.equal(omitsSpotCount({ ...open, open_status: false }), false);
+  assert.equal(combinedSpotLabel(4, 0), '4');
+  assert.equal(combinedSpotLabel(4, 1), '4+');
+  assert.equal(combinedSpotLabel(4, 3), '6+');
+  assert.equal(
+    searchSummary([tracked, open, open, open]),
+    '4 listings · 6+ spots available'
+  );
+  assert.equal(
+    searchSummary([open]),
+    '1 listing · 0+ spots available'
+  );
+  assert.equal(searchSummary([tracked]), '1 listing · 4 spots available');
+});
+
 test('summary line wording', () => {
   assert.equal(searchSummary([]), 'No listings found');
   assert.equal(
@@ -42,7 +64,7 @@ test('summary line wording', () => {
       { tracking_mode: 'count', available_count: 8 },
       { tracking_mode: 'open_full', available_count: 0 },
     ]),
-    '3 listings · 48 spots available'
+    '3 listings · 48+ spots available'
   );
 });
 

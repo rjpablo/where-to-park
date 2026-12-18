@@ -48,4 +48,28 @@ test('availableSlots overrides availableCount in cluster sums', () => {
   const cl = c.items(5).find((i) => i.kind === 'cluster');
   assert.ok(cl && cl.kind === 'cluster');
   assert.equal(cl.slots, 2);
+  assert.equal(cl.label, '2');
+});
+
+test('untracked listings show a plus and count as one less than their number', () => {
+  const c = new PinClusterer();
+  const quiet = (id: string, lat: number) => ({
+    ...pin(id, lat, 1, 9),
+    availableSlots: 0,
+    untracked: true,
+  });
+  c.load(
+    [
+      { ...pin('a', 1, 1, 4), availableSlots: 4 },
+      quiet('b', 1.00001),
+      quiet('c', 1.00002),
+      quiet('d', 1.00003),
+    ],
+    true
+  );
+  const cl = c.items(5).find((i) => i.kind === 'cluster');
+  assert.ok(cl && cl.kind === 'cluster');
+  assert.equal(cl.slots, 6);
+  assert.equal(cl.more, true);
+  assert.equal(cl.label, '6+');
 });

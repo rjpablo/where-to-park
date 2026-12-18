@@ -377,7 +377,7 @@ const GoogleMapInner = forwardRef<MapHandle, InnerProps>(function GoogleMapInner
             d.setAttribute('data-testid', 'map-cluster');
             d.style.cssText =
               'width:40px;height:40px;border-radius:20px;background:rgba(37,99,235,.9);color:#fff;font:700 12px sans-serif;display:flex;align-items:center;justify-content:center';
-            d.textContent = String(item.slots);
+            d.textContent = item.label;
             return d;
           },
           () => expandCluster(item)

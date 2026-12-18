@@ -255,7 +255,8 @@ export const MapLibreMap = forwardRef<MapHandle, MapProps>(function MapLibreMap(
           properties: {
             id: pin.id,
             availableCount: pin.availableCount,
-            availableSlots: pin.availableSlots ?? Math.max(0, pin.availableCount || 0),
+            trackedSlots: pin.availableSlots ?? Math.max(0, pin.availableCount || 0),
+            untracked: pin.untracked ? 1 : 0,
             pinLabel: pin.pinLabel ?? String(pin.availableCount),
             isStale: pin.isStale ? 1 : 0,
             isFull: pin.isFull ? 1 : 0,

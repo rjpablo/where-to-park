@@ -9,8 +9,10 @@ export interface LocationPin {
   id: string;
   coordinate: Coordinate;
   availableCount: number;
-  /** Free slots summed into cluster pins (defaults to availableCount; 0 for Open/Full). */
+  /** Free slots this pin adds to a cluster (0 when spots are not tracked). */
   availableSlots?: number;
+  /** True when this listing does not report a free-spot number. */
+  untracked?: boolean;
   pinLabel?: string;
   isStale: boolean;
   isFull?: boolean;

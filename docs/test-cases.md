@@ -132,6 +132,9 @@ Unit: `src/lib/sitemap.test.ts`
 **SEARCH-28.** Tap a cluster of listings on the map. **Expect:** the cluster moves apart into the pins and smaller clusters inside it. Each piece keeps its number, or P when free spots are not tracked. A full listing stays on the grey pin.
 Unit: `src/components/map/clusterBreakup.test.ts`, `src/components/map/googleClusters.test.ts`
 
+**SEARCH-31.** Cluster a listing with 4 free spots and three listings that do not track spots, and read the results sheet for that same set. **Expect:** the cluster shows 6+. One listing that does not track spots adds a + and no extra number (4 and one untracked shows 4+). Listings that do track spots show their sum with no +. The sheet says "4 listings · 6+ spots available". Each pin still shows its own number, or P when spots are not tracked.
+Unit: `src/lib/availability.test.ts`, `src/components/map/googleClusters.test.ts`
+
 ## Listing details
 
 **LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. The header shows the name, a Verified or Unverified badge, the hours when they are set, how many people are viewing, free spots, and when availability was last updated. The header does not list the areas or who listed it. Overview shows who listed it, then the address.

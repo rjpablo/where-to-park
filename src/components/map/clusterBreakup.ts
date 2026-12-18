@@ -51,13 +51,17 @@ export function breakupPieces(children: readonly unknown[]): BreakupPiece[] {
     if (!to) continue
     const props = child.properties ?? {}
     if (props.cluster) {
-      const slots =
-        props.availableSlots == null ? num(props.point_count) : num(props.availableSlots)
+      const tracked =
+        props.trackedSlots == null
+          ? props.availableSlots == null
+            ? num(props.point_count)
+            : num(props.availableSlots)
+          : num(props.trackedSlots)
       pieces.push({
         id: `break-cluster-${props.cluster_id}`,
         kind: 'cluster',
         to,
-        properties: { piece: 'cluster', availableSlots: slots },
+        properties: { piece: 'cluster', trackedSlots: tracked, untracked: num(props.untracked) },
       })
     } else if (props.id != null) {
       pieces.push({

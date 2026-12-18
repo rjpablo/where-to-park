@@ -23,7 +23,7 @@ test('the split eases out and ends on the children', () => {
 test('a cluster breaks into pins and smaller clusters', () => {
   const pieces = breakupPieces([
     {
-      properties: { cluster: true, cluster_id: 4, point_count: 3, availableSlots: 12 },
+      properties: { cluster: true, cluster_id: 4, point_count: 3, trackedSlots: 12, untracked: 0 },
       geometry: { coordinates: [120.6, 16.42] },
     },
     {
@@ -35,7 +35,8 @@ test('a cluster breaks into pins and smaller clusters', () => {
     pieces.map((piece) => piece.kind),
     ['cluster', 'pin']
   )
-  assert.equal(pieces[0].properties.availableSlots, 12)
+  assert.equal(pieces[0].properties.trackedSlots, 12)
+  assert.equal(pieces[0].properties.untracked, 0)
   assert.equal(pieces[1].properties.pinLabel, 'P')
   const frame = breakupFrame([120.5, 16.4], pieces, 0)
   assert.deepEqual(frame[0].geometry, { type: 'Point', coordinates: [120.5, 16.4] })

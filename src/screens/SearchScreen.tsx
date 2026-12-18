@@ -47,7 +47,7 @@ import {
 } from '../lib/sheetLayout';
 import { useSidebarStore } from '../stores/sidebarStore';
 import { DistanceSlider } from '../components/DistanceSlider';
-import { availableSlots, searchSummary } from '../lib/availability';
+import { availableSlots, omitsSpotCount, searchSummary } from '../lib/availability';
 import { etaText } from '../lib/listingEta';
 import { listingPoint } from '../lib/geog';
 import { navigateLabel, preferredNavApp } from '../lib/navigation';
@@ -627,6 +627,7 @@ export function SearchScreen() {
         },
         availableCount: result.available_count || 0,
         availableSlots: availableSlots(result),
+        untracked: omitsSpotCount(result),
         // Free spots on the blue pin; P when they are not tracked; grey '0' when Full.
         pinLabel: listingPinLabel(result.available_count, result.open_status),
         isStale:
