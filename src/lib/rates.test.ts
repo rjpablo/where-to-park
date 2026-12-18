@@ -4,6 +4,9 @@ import {
   cardRateText,
   defaultRateParams,
   rateSummary,
+  invalidDefaultRateField,
+  LISTING_RATE_TYPES,
+  RATE_TYPES,
   validateDefaultRate,
   type DefaultRateInput,
 } from './rates.ts';
@@ -19,9 +22,16 @@ const base: DefaultRateInput = {
   succeeding: '',
 };
 
+test('List Your Space starts with flat then hourly', () => {
+  assert.equal(LISTING_RATE_TYPES[0], 'flat_then_hourly');
+  assert.deepEqual([...LISTING_RATE_TYPES].sort(), [...RATE_TYPES].sort());
+});
+
 test('hourly rate needs an hourly amount', () => {
   assert.equal(validateDefaultRate(base), null);
+  assert.equal(invalidDefaultRateField(base), null);
   assert.match(String(validateDefaultRate({ ...base, hourly: '' })), /Hourly/);
+  assert.equal(invalidDefaultRateField({ ...base, hourly: '' }), 'hourly');
 });
 
 test('daily and monthly need their own amounts', () => {
@@ -36,6 +46,18 @@ test('flat then hourly needs hours, flat amount and succeeding amount', () => {
   assert.equal(validateDefaultRate({ ...flat, firstAmount: '100', succeeding: '30' }), null);
   assert.ok(
     validateDefaultRate({ ...flat, firstHours: '0', firstAmount: '100', succeeding: '30' })
+  );
+  assert.equal(
+    invalidDefaultRateField({ ...flat, firstHours: '0', firstAmount: '100', succeeding: '30' }),
+    'firstHours'
+  );
+  assert.equal(
+    invalidDefaultRateField({ ...flat, firstHours: '3', firstAmount: '', succeeding: '30' }),
+    'firstAmount'
+  );
+  assert.equal(
+    invalidDefaultRateField({ ...flat, firstHours: '3', firstAmount: '100', succeeding: '' }),
+    'succeeding'
   );
 });
 
@@ -92,6 +114,7 @@ test('rate status errors: in-use count, default, archive (0048)', async () => {
     /can't be deactivated/
   );
   assert.match(rateErrorMessage('archive_needs_inactive'), /Deactivate the rate/);
+  assert.match(rateErrorMessage('rate_assigned'), /assigned to an area/);
 });
 
 test('rateSummary: Rates screen wording for every type; null only when amounts are missing', () => {
@@ -126,6 +149,7 @@ test('rateSummary: Rates screen wording for every type; null only when amounts a
 
 test('cardRateText: hourly first, then the other rate, else See rates', () => {
   const c = (i: any) => cardRateText(i, formatPeso);
+  assert.equal(c({ is_free: true, starting_rate: '0' }), 'Free');
   assert.equal(
     c({ starting_rate: '20.00', starting_rate_info: { rate_type: 'daily', daily_amount: 1 } }),
     '₱20.00/h'

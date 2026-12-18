@@ -1,0 +1,329 @@
+# Feature status
+
+**As of 17 Dec 2026.** Planned features, and whether each one is in the app.
+
+Add a row when a feature is planned. Status:
+
+- 🟢 — in the app today. What it does is in [implemented.md](implemented.md).
+- 🟡 — some of it is in the app.
+- 🔴 — planned, not built.
+
+Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the design history, including behavior that was later revised. Checks are in [test-cases.md](test-cases.md).
+
+## Next Priorities
+
+| Status | Feature                                                        |
+| ------ | -------------------------------------------------------------- |
+| 🔴     | iOS release                                                    |
+| 🔴     | Online checkout (PayMongo, GCash), webhooks, and payouts       |
+| 🔴     | Interstitial ads                                               |
+| 🔴     | Staff rate a driver from a session                             |
+| 🔴     | Shift cash summary per staff                                   |
+
+## Search and map
+
+| Status | Feature                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🟢     | Find Parking map and results sheet, no sign-in required. The first search uses the device location once a vehicle is selected, and does not run until then or fall back to another place. Before any search, the results sheet is minimized and says to search for a location or move the map and select "Search this area". The map ends just under the minimized sheet so the centre cursor sits in the visible map                                                                                                                                                                                              |
+| 🟢     | Sheet heights Minimized, Normal, and Maximized. Every parking search minimizes the sheet, including the device location and Search this area. A filter or sort change leaves it. Minimized replaces the drag bar with a double up arrow and "more details". Handle tap cycles the three heights. Dragging the handle still moves the sheet after the results list is scrolled |
+| 🟢     | Place search (Photon). Choosing a suggestion closes the keyboard, minimizes the results sheet, and searches that place. The ◎ button does not search until Search this area. Typing suggestions float over the vehicle dropdown and Search this area, and stay behind the results sheet. The field stays focused while typing, and blurs when a suggestion is picked, the keyboard closes, or the tap is outside the field. When location access is denied, tapping ◎ shows an alert with Open settings for the app's location access                                                                                                                                                                                                                                                        |
+| 🟢     | 🟧 Recent location searches: the last 3 places picked from the suggestions are kept on the device and shown below the empty, focused location search field (Find Parking and the pin picker's address search) |
+| 🟢     | Distance slider maximum is the configured search limit (50 km until an admin changes it). Every search uses that limit, whatever the map shows. When the visible map is smaller, the slider moves to that area and the list and pins show only results inside it. A wider map leaves the slider at the limit, zooms in so the visible map is that limit, and shows a toast that the search was limited to that distance. The list and pins update while the slider is dragged, before it is released. Filters and sort keep the chosen distance |
+| 🟢     | Opening zoom 13.25                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 🟢     | Filters: rate type, Free parking, Show Full last. The vehicle type filter is gone. A driver, signed in or a guest, picks a saved vehicle from a centered dropdown below the location search. It shows the vehicle's type icon and name, and search uses that vehicle's type. Edit vehicles, with a pencil icon, in that menu opens Saved vehicles. A guest's vehicle stays on this device. With none saved, Enter Vehicle Details stays open until a name and a type are saved, and the search waits until then. Add plate number reveals an optional plate number. Full listings stay hidden until Show Full is on. Scrolling down the results replaces the filters, the distance slider, and Sort by with a read-only summary that wraps, and hides the distance note; scrolling up restores them |
+| 🟢     | 🟧 EV chargers (PAD-9): EV Charging switch on List Your Space and Edit listing, ⚡ filter chip and share-link `ev`, ⚡ EV badge on result cards and Listing details                                                                                                                                                                                                                                                                |
+| 🔴     | 🟧 EV icon on map pins (suggested; pins are images, so it needs new pin artwork)                                                                                                                                                                                                                                                                                                                                                   |
+| 🟢     | Sort by distance, price, rating, eta, and open spots                                                                                                                                                                                                                                                                                                                                                                               |
+| 🟢     | Pins are blue with white text, verified or not, and show free spots, or P when free spots are not tracked. A full listing keeps the grey pin. Rows show free spots. A result row does not show the listing address. An empty search says to update the filters or update the search area, and hides Sort by and the distance and travel time note. A free listing's price reads Free. Drive-time ETAs fall back to a straight-line estimate                                                                                                                             |
+| 🟢     | Clusters sum the free spots inside them. Tapping a cluster animates it into the pins and smaller clusters inside it                                                                                                                                                                                                                                                                                                                                        |
+| 🟢     | Live availability refresh keeps the camera and the sheet where they are                                                                                                                                                                                                                                                                                                                                                            |
+| 🟢     | After a new area search, the map zooms out around the search centre only when a result pin is off screen                                                                                                                                                                                                                                                                                                                           |
+| 🟢     | Each result row has Navigate, using the maps app chosen on Profile                                                                                                                                                                                                                                                                                                                                                                 |
+| 🟢     | Returning from Listing details keeps the camera, results, filters, sort, and sheet position                                                                                                                                                                                                                                                                                                                                        |
+| 🟢     | Android hardware back on Find Parking, with nothing to go back to: a maximized sheet minimizes. Minimized or Normal uses "Press back again to close the app"                                                                                                                                                                                                                                                                       |
+| 🟢     | 🟧 Bug fix: the map shows (the Philippines) while there is no location yet or location is denied; no search runs there                                                                                                                                                                                                                                                                                                             |
+| 🟢     | 🟧 Share a search: Share on the results sheet sends a link with the place, distance, filters and sort. The link reruns that search on the website or in the Android app                                                                                                                                                                                                                                                            |
+| 🟢     | 🟧 Search page SEO on the web: title and description from the place, canonical, Open Graph and Twitter tags. Site-wide defaults in the served HTML; the place-based tags are set in the browser                                                                                                                                                                                                                                    |
+| 🟢     | 🟧 Crawling and link previews: robots.txt, sitemap.xml with popular places and listing areas (generated at deploy), branded share image, Search Console verification tag set (Nov 22)                                                                                                                                                                                                                                              |
+| 🔴     | In-app turn-by-turn navigation                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+## Listing details
+
+| Status | Feature                                                                                                           |
+| ------ | ----------------------------------------------------------------------------------------------------------------- |
+| 🟢     | Overview, Reviews, and Photos                                                                                     |
+| 🟢     | Verified or Unverified badge, hours, viewers, free spots, and when availability was last updated. Address and who listed it are on Overview. The header does not list the areas |
+| 🟢     | Photo strip and full-screen viewer. Review photos are tagged "From a review". Owners and managers add listing photos, drag them into order, and delete one from an overlay button after confirming |
+| 🟢     | Free parking shows Free parking instead of rates and hides overnight                                              |
+| 🟢     | Reserve a spot, an outline button under Navigate, only when the listing allows requests                         |
+| 🟢     | Navigate, with an icon, and Open Chat sit in the header. Navigate opens the chosen maps app at the pin            |
+| 🟢     | Report listing at the bottom of the tabs for a signed-in driver. Hidden from the listing's owner, managers, and staff. The form opens in a sheet |
+| 🟢     | Signed-in drivers write a review with stars, text, and up to 5 photos, and can report a review                    |
+| 🟢     | Add shortcut, reorder, and delete. Guest shortcuts can merge into the account on sign-in                          |
+| 🟢     | Owners and managers edit Allow overnight (start, end, price; the window may cross midnight)                       |
+| 🔴     | Operator's public reply on a review                                                                               |
+| 🔴     | "Booked via app" on a review tied to a finished stay                                                              |
+| 🔴     | Staff rate a driver from a session                                                                                |
+
+## Reservations
+
+| Status | Feature                                                                                                                                        |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🟢     | Driver requests a spot: vehicle, plate, start, end, and the price before sending                                                               |
+| 🟢     | Operator note for drivers, only while reservation requests are on. After a request it is an alert, and it is posted in the listing chat        |
+| 🟢     | The stay goes to Main when that area accepts the vehicle, otherwise the next area that does                                                    |
+| 🟢     | Driver Sessions sections: waiting, approved, active, previous, rejected, cancelled                                                             |
+| 🟢     | While waiting, the driver can edit or cancel. An approved reservation can be cancelled. Cancel uses slide-to-confirm                           |
+| 🟢     | Staff approve, or reject with slide-to-confirm. They can change the area. They cannot edit vehicle, plate, times, or rate until it is approved |
+| 🟢     | A waiting reservation has no Cancel, Apply payment, or Add fee until it is approved                                                            |
+| 🔴     | Reservation fee and a hold that expires                                                                                                        |
+| 🔴     | Automatic no-show release                                                                                                                      |
+
+## Pricing
+
+| Status | Feature                                                                                                                                                                                           |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🟢     | One price function, `price_stay`, for session quotes, reservation quotes, walk-in quotes, and the Rates preview                                                                                   |
+| 🟢     | Hourly, daily, flat then hourly, and monthly. Monthly prices a stay only when that rate is chosen                                                                                                 |
+| 🟢     | 🟧 Every rate except the default belongs to one area and inherits its vehicle types. Pricing uses the session's area rates, then the default                                                      |
+| 🟢     | 🟧 Rates screen: default on top, then each area's rates. A single area has no extra Rates heading or vehicle line. Add rate is under the list with a plus icon. Price preview is at the bottom, in a bottom sheet with Close on the right of the title and an area choice. The listing name is not shown. Edit is a pencil. Hide archived is not shown. Errors are alerts |
+| 🟢     | 🟧 Location details group rates by area when a listing has 2+ areas; search counts any area's rates that take the vehicle                                                                         |
+| 🟢     | 🟧 Deleting an area is a soft delete (area and its rates); blocked while the area has open sessions or reservations. Deleted areas are hidden everywhere, history keeps them, names can be reused |
+| 🟢     | A rate can be limited to days and dates. 🟧 Its vehicle types are its area's (no Vehicle field on the rate form). New rate and Edit rate do not show the listing name or an Applies to sessions line. Errors on those screens are alerts. Each billed hour uses the rate in effect then |
+| 🟢     | A new paid listing has no default rate. Free parking still creates a Free rate. An existing default stays applicable and cannot be deleted, and is left off Listing details and Rates once every area has its own rate. 🟧 Set as default is gone (PAD-6); edit the default itself |
+| 🟢     | Deactivate, activate, archive, and restore. Deactivating a rate that is in use moves those hours onto the rates in effect                                                                         |
+| 🟢     | Overnight is a listing setting: one fee per night, including a window that crosses midnight. A monthly stay is unchanged                                                                          |
+| 🟢     | Free parking prices a stay at ₱0. The rate list stays available                                                                                                                                   |
+
+## Sessions and money
+
+| Status | Feature                                                                                                                            |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 🟢     | Walk-in check-in: area, vehicle, plate, start, optional end, Automatic or a chosen rate, price before save                         |
+| 🟢     | One open session per plate per listing                                                                                             |
+| 🟢     | A full area, or an area switched to Full, still accepts a session after staff confirm                                              |
+| 🟢     | 🟧 Edit details: pencil in the blue header on an open walk-in. A reservation is not edited there                                   |
+| 🟢     | 🟧 Open Chat on the staff Session page only for sessions booked by a driver, not walk-ins                                          |
+| 🟢     | Apply payment (cash or another method) against the balance                                                                         |
+| 🟢     | 🟧 Add fee: tap a saved preset to apply it, or + for a custom fee in a sheet. Remove an additional fee while the session is open   |
+| 🟢     | 🟧 App-wide success confirmations use one toast: top of the screen, below the header, red-orange, yellow, or green background, ~3s |
+| 🟢     | End session. A remaining balance can be paid or waived with a reason. Staff can waive only when the listing allows it              |
+| 🟢     | Refund an overpaid ended session, or a cancelled reservation that was already paid                                                 |
+| 🟢     | Overdue notification when a scheduled end passes                                                                                   |
+| 🔴     | Shift cash summary per staff                                                                                                       |
+| 🔴     | A QR code for a session, and a scan that opens that session                                                                        |
+| 🔴     | Online checkout (PayMongo, GCash), webhooks, and payouts                                                                           |
+
+## Availability and areas
+
+| Status | Feature                                                                                                                                   |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 🟢     | Every listing has a Main area. It cannot be renamed or deleted. Adding an area starts from + New area, and the name form opens in a sheet. The listing name is not shown |
+| 🟢     | An area can monitor a spot count and can limit vehicle types. No types selected means every type                                          |
+| 🟢     | The Area screen lists the rates assigned to it. Edit opens Area rates to select an existing rate or add one with the List Your Space rate form. Saving the area requires a rate on every day, except Free parking. Closing the area asks first only after a change. A rate assigned to an area cannot be deactivated or archived from Rates, and the refusal is an alert that names the area. A rate that is not selected is not archived |
+| 🟢     | Free spots are total minus started open sessions, minus Reserved, minus Unavailable, 🟧 plus the manual Free Spots −/+ adjustment, and never below zero (may be above the total)                                 |
+| 🟢     | The Full switch makes drivers see zero spots. A listing is full only when every relevant area is full                                     |
+| 🟢     | A future reservation does not take a spot until it starts                                                                                 |
+| 🟢     | Availability is per area, with Sessions and Reservations tabs and a plate filter on each                                                  |
+| 🟢     | 🟧 Availability 'Free Spots' (was 'Available Spaces') shows the number only, with − and + buttons that save straight away; − stops at 0, + may go above the total |
+| 🟢     | Available slots editor sets Reserved and Unavailable for the area. They are not named bays                                                |
+| 🔴     | Named spots (slots mode): each bay available, occupied, Reserved, or Unavailable, with size limits                                        |
+| 🔴     | Search that hides a listing when the vehicle is taller or wider than the spot                                                             |
+
+## Listing management
+
+| Status | Feature                                                                                                                                                                                                                                                                      |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🟢     | 🟧 After submitting List Your Space, the app opens the new listing's menu (not Location details); Back does not return to the form                                                                                                                                           |
+| 🟢     | List Your Space: name, pin, optional address filled from the pin, Commercial, Residential, or Public, a Rules field, business hours in 12-hour form, an Areas step (Main, plus more; name, vehicles, track capacity and total when tracked; a trash icon removes an extra area; Add area shows a plus icon; at least one area), a Rates step (the Edit rate sheet opens the first time with Regular Rate, every day selected and no amounts, and that rate is added only when saved; a later visit does not open it or add areas, more rates edited one at a time, Next moves through the amount fields and the focused field stays above the keyboard, days required, delete asks first, every area covered every day with one line per area, read-only Days and Area labels, free parking with space under it, Add rate with a plus icon), photos (a plus icon on Add photos, a trash icon over each photo, no Cover label), reservation requests. Allowed vehicles are not on step 1. Track capacity and total capacity are not on the Rates step. A missing or invalid field is outlined and the form moves to it. Back asks before the form closes. Flat then hourly is the default rate, listed first. Each step opens at the top. The review does not show the pin or its coordinates. The button is Submit for review. Track capacity starts off. Off hides the field, keeps the number, and leaves it off the review |
+| 🟢     | Guests see List your parking space. Choosing it asks them to sign in or create an account, then opens listing setup                                                                                                                                                          |
+| 🟢     | Adding a listing requires a verified email. Google counts. An email account opens a link sent to that address. Sign-in does not require it                                                                                                                                   |
+| 🟢     | A new listing stays hidden until an admin publishes it. An admin adding a listing sees Mark as verified, then Publish now. Both start off. With Publish now on, the button reads Publish now                                                                                |
+| 🟢     | Edit listing, including restore saved pin and the free-parking switch. Photos are changed on Listing details. Back asks before the form closes. A successful save closes the form. The reservation switch and driver note save and load again while the listing is hidden. Track capacity is set per area on Areas (🟧 not on Rates or New/Edit rate) |
+| 🟢     | Hub for owners and managers: Availability, View listing, areas, rates, fee presets, staff, Messages, then Edit details. Each button has an icon. A free listing hides fee presets                                                                                            |
+| 🟢     | Staff hub: Availability, View listing, and Messages, each with an icon                                                                                                                                                                                                       |
+| 🟢     | Delete listing by sliding to confirm. Refused while a session is still open                                                                                                                                                                                                  |
+| 🟢     | Fee presets. + New preset opens the form in a sheet. Edit uses the same sheet. The listing name is not shown                                                                                                                                                                 |
+| 🟢     | Staff invite by email or phone, from + Invite staff, in a sheet. The screen does not say whether the account exists, and it does not show the listing name. Accept or decline. Resend waits three minutes                                                                    |
+| 🔴     | Moving the pin sets the listing back to Unverified                                                                                                                                                                                                                           |
+
+## Chat and notifications
+
+| Status | Feature                                                                                 |
+| ------ | --------------------------------------------------------------------------------------- |
+| 🟢     | Inbox and one thread per listing and driver. Text and photos                            |
+| 🟢     | Notifications open the related screen. A staff invite can be accepted or declined there |
+| 🟢     | Android push through Expo and FCM. Tapping a push opens the same screen as the list     |
+| 🟢     | A new chat message is a push only, with no in-app notification row                      |
+| 🟢     | Admins can turn each push type off without stopping the in-app notification             |
+| 🔴     | Session events shown inside the chat (started, ended, payment, fee, waiver)             |
+| 🔴     | Report a chat message, and hide one from the admin queue                                |
+
+## Account
+
+| Status | Feature                                                                                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🟢     | Email and password sign-in and create account. Continue with Google uses the Google logo on a white button. A failed Google sign-in shows the error on the signing-in screen, with Back to sign in. A successful one leaves that screen. Phone sign-in is off unless the flag is on |
+| 🟢     | 🟧 Forgot password: reset link by email, set a new password (PAD-8). Same answer for unknown emails. Another link waits 3 minutes |
+| 🟡     | 🟧 Reset and verification emails: the sender is one database row, currently Gmail SMTP. The row is on and the Send Email hook is connected on staging. The Auth email rate limit still caps how many go out. Production setup is in email-delivery.md |
+| 🟢     | 🟧 First-launch onboarding with two paths (PAD-20): choice screen, 3 driver and 3 owner screens, Skip, location priming, shown once per device on Android and web. Not built: a way to see it again (dropped) |
+| 🟢     | Accounts saved on this device: switch, add, sign out one, continue as a guest. Add account has no second note under the logo |
+| 🟢     | Profile name, photo, and maps app. The photo is used in chat and reviews                                                                                                  |
+| 🟢     | Saved vehicles: name, type, optional plate. A guest's vehicles stay on this device and can be added, edited, and deleted on this screen. Each row and each type choice shows the type icon. One is the current vehicle and stays at the top. New vehicle is at the bottom of the list and opens a sheet, and the focused field stays above the keyboard. The pencil edits a vehicle for a guest and for a signed-in driver. Mark as current is on the others. Delete is a trash icon. Deleting the current one says to mark another vehicle as current first, and the only vehicle cannot be deleted. Find Parking uses the current vehicle |
+| 🟢     | Shortcuts                                                                                                                                                                 |
+| 🟢     | Privacy Policy, public. Discloses AdMob ads and the advertising ID                                                                                                        |
+| 🟢     | Contact Us for guests and signed-in people: Issue, Feedback, Suggestion, or Inquiry, a message, up to five images |
+| 🟡     | Phone sign-in. The screen can show it when `PHONE_SIGN_IN_ENABLED` is on. It is off                                                                                       |
+| 🟡     | Email verification. Required before adding a listing (Google counts; an email account opens a link). Not required to sign in                                              |
+| 🔴     | Password reset                                                                                                                                                            |
+| 🔴     | Vehicle height, width, and length on a saved vehicle                                                                                                                      |
+
+## Links
+
+| Status | Feature                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🟡     | A link to the public site (the first host in `web-host.json`, today https://where-to-park.expo.app) opens the installed Android app on that page. Chrome can offer Open in the app. On Android, if the page stays in the browser, the site shows its own Open in the app prompt, which opens the app or the Play Store listing. Google sign-in on the website stays in the browser. iOS claims the same hosts; the Apple file waits on the Apple Team ID. Replacing the address is in eas-build.md |
+
+## Admin
+
+| Status | Feature                                                                                                     |
+| ------ | ----------------------------------------------------------------------------------------------------------- |
+| 🟢     | Verification queue. Publish without verifying, verify (which also publishes), or reject with a reason       |
+| 🟢     | Moderation: resolve, hide, or dismiss a report of a listing or a review                                     |
+| 🟢     | Contact messages: open, mark resolved or open, delete. Images must be cleared before the message is deleted |
+| 🟢     | One switch per push type                                                                                    |
+| 🟢     | System Settings, admins only: the search radius limit                                                       |
+
+## Admin reports
+
+Candidates for a Reports screen that only an admin can open. None of these are built. Each one is a date range, for the whole platform or one listing, that the admin can generate. Pick which ones to implement.
+
+| Status | Feature                                                                                                                 |
+| ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| 🔴     | Sessions: stays started and ended, walk-in or reservation, by listing, area, and vehicle type                           |
+| 🔴     | Collections: payments collected by method, extra fees, waivers, refunds, and balances still open                        |
+| 🔴     | Occupancy: how full each listing was over the period, and the busiest hours, from sessions and capacity                 |
+| 🔴     | Reservations: requested, approved, rejected, cancelled, and no-show, by listing                                         |
+| 🔴     | Listings: new, published, hidden, verified, unverified, and free or paid                                                |
+| 🔴     | Reviews: new reviews and the average rating, by listing                                                                 |
+| 🔴     | Moderation: driver reports of listings and reviews, still open or already handled                                       |
+| 🔴     | Contact messages: Issue, Feedback, and Suggestion, still open or already handled                                        |
+| 🔴     | Accounts: new driver and operator accounts                                                                              |
+| 🔴     | Operators: new operators, how many listings each has, published or hidden, and whether they had a session in the period |
+
+## Operator reports
+
+Candidates for a Reports screen for an owner or a manager, covering only that operator's listings. Staff do not get this screen. Reports sits in the sidebar under My listings. Collections is built. The others are not. A shift cash summary for staff is already listed under Sessions and money.
+
+| Status | Feature                                                                                                                                                                                                                                                        |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🔴     | Sessions: stays started and ended on their listings, walk-in or reservation, by listing, area, and vehicle type                                                                                                                                                |
+| 🟢     | Collections: a listing dropdown and a date-range dropdown. Custom dates use the system date picker. One payments total, collected, waivers, refunds, and balances still open now, for their listings. No split by payment method, and extra fees are not shown |
+| 🔴     | Occupancy: how full each of their listings was, and the busiest hours                                                                                                                                                                                          |
+| 🔴     | Reservations: requested, approved, rejected, cancelled, and no-show, for their listings                                                                                                                                                                        |
+| 🔴     | Reviews: new reviews and the average rating, for their listings                                                                                                                                                                                                |
+| 🔴     | Staff: check-ins, payments recorded, and sessions ended, per staff member, for their listings                                                                                                                                                                  |
+
+## Ads
+
+| Status | Feature                                                                                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🟢     | AdMob banner at the bottom of Find Parking, Location details, Notifications, driver Sessions, and Availability (both tabs). Only as tall as the ad, with the navigation-bar inset outside it. Android only; never for admins |
+| 🔴     | Interstitial ads                                                                                                                                           |
+| 🔴     | EU/UK consent form (Google UMP)                                                                                                                            |
+
+## Later
+
+| Status | Feature                                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------------------------- |
+| 🔴     | iOS release                                                                                                |
+| 🔴     | Filipino language                                                                                          |
+| 🔴     | Operator web dashboard                                                                                     |
+| 🔴     | Occupancy reports and analytics. The candidate reports are listed under Admin reports and Operator reports |
+| 🔴     | Gate or sensor integrations                                                                                |
+| 🔴     | A second map provider (Google Maps) behind the current map                                                 |
+
+## Unimplemented
+
+### Search and map
+
+- In-app turn-by-turn navigation
+
+### Listing details
+
+- Operator's public reply on a review
+- "Booked via app" on a review tied to a finished stay
+- Staff rate a driver from a session
+
+### Reservations
+
+- Reservation fee and a hold that expires
+- Automatic no-show release
+
+### Sessions and money
+
+- Shift cash summary per staff
+- A QR code for a session, and a scan that opens that session
+- Online checkout (PayMongo, GCash), webhooks, and payouts
+
+### Availability and areas
+
+- Named spots (slots mode): each bay available, occupied, Reserved, or Unavailable, with size limits
+- Search that hides a listing when the vehicle is taller or wider than the spot
+
+### Listing management
+
+- Moving the pin sets the listing back to Unverified
+
+### Chat and notifications
+
+- Session events shown inside the chat (started, ended, payment, fee, waiver)
+- Report a chat message, and hide one from the admin queue
+
+### Account
+
+- Email verification before sign-in
+- Password reset
+- Vehicle height, width, and length on a saved vehicle
+
+### Admin reports
+
+- Sessions: stays started and ended, walk-in or reservation, by listing, area, and vehicle type
+- Collections: payments collected by method, extra fees, waivers, refunds, and balances still open
+- Occupancy: how full each listing was over the period, and the busiest hours, from sessions and capacity
+- Reservations: requested, approved, rejected, cancelled, and no-show, by listing
+- Listings: new, published, hidden, verified, unverified, and free or paid
+- Reviews: new reviews and the average rating, by listing
+- Moderation: driver reports of listings and reviews, still open or already handled
+- Contact messages: Issue, Feedback, and Suggestion, still open or already handled
+- Accounts: new driver and operator accounts
+- Operators: new operators, how many listings each has, published or hidden, and whether they had a session in the period
+
+### Operator reports
+
+- Sessions: stays started and ended on their listings, walk-in or reservation, by listing, area, and vehicle type
+- Occupancy: how full each of their listings was, and the busiest hours
+- Reservations: requested, approved, rejected, cancelled, and no-show, for their listings
+- Reviews: new reviews and the average rating, for their listings
+- Staff: check-ins, payments recorded, and sessions ended, per staff member, for their listings
+
+### Ads
+
+- Interstitial ads
+- EU/UK consent form (Google UMP)
+
+### Later
+
+- iOS release
+- Filipino language
+- Operator web dashboard
+- Occupancy reports and analytics. The candidate reports are listed under Admin reports and Operator reports
+- Gate or sensor integrations
+- A second map provider (Google Maps) behind the current map
+
+## Activity and analytics
+
+| Status | Feature |
+| ------ | ------- |
+| 🟢 | User activity logging (`user_activities`, 24 events, guest device ID, 10-min `listing_view` dedupe, `/privacy` notice) |
+| 🟢 | Admin Activity reports (`/admin/activity`: Overview, Listings + per-listing detail, Recent Log) |

@@ -24,6 +24,35 @@ export function recenterAction(permission: LocationPermission, hasFix: boolean):
   }
 }
 
+/** Where Find Parking searches on open. A shared link wins. Otherwise the device
+ *  fix. Nothing else is substituted. */
+export function openingSearchCenter<T>(link: T | null, device: T | null): T | null {
+  return link ?? device ?? null;
+}
+
+/** True while a device fix can still arrive. Denied, blocked, or unavailable is not a wait. */
+export function deviceLocationPending(permission: LocationPermission, hasFix: boolean): boolean {
+  if (hasFix) return false;
+  return permission === 'unknown' || permission === 'granted';
+}
+
+/**
+ * Tapping the current-location button when access is already denied. The
+ * settings button opens the app's settings so location can be turned on.
+ */
+export function locationAccessAlert(permission: LocationPermission): {
+  title: string;
+  message: string;
+  settingsLabel: string;
+} | null {
+  if (permission !== 'denied' && permission !== 'blocked') return null;
+  return {
+    title: 'Location access is denied',
+    message: 'Open Settings to allow location access for this app.',
+    settingsLabel: 'Open settings',
+  };
+}
+
 export function locationMessage(permission: LocationPermission): string | null {
   switch (permission) {
     case 'denied':

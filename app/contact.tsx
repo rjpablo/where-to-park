@@ -9,7 +9,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button } from '../src/components/Button';
 import { supabase } from '../src/lib/supabase';
 import { theme } from '../src/lib/theme';
@@ -25,20 +24,9 @@ import {
   contactErrorMessage,
   contactFormError,
   contactImagePath,
-  isDeviceId,
-  newDeviceId,
   type ContactCategory,
 } from '../src/lib/contact';
-
-const DEVICE_KEY = 'wtp-device-id';
-
-async function deviceId(): Promise<string> {
-  const stored = await AsyncStorage.getItem(DEVICE_KEY);
-  if (isDeviceId(stored)) return stored;
-  const id = newDeviceId();
-  await AsyncStorage.setItem(DEVICE_KEY, id);
-  return id;
-}
+import { getDeviceId } from '../src/lib/deviceId';
 
 type Staged = { key: string; uri: string; base64: string; contentType: string };
 
@@ -109,7 +97,7 @@ export default function ContactScreen() {
         p_category: category,
         p_message: message.trim(),
         p_contact: user ? null : contact.trim() || null,
-        p_device_id: await deviceId(),
+        p_device_id: await getDeviceId(),
         p_image_count: images.length,
       });
       if (rpcError || !data?.success) {

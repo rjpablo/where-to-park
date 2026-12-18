@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { supabase } from './supabase';
+import { logActivity } from './activityLog';
 
 /**
  * Push notifications (rj t173u). Delivery is server-side: a notifications row ->
@@ -48,15 +49,18 @@ export async function registerPushToken() {
     await setupPushNotifications();
     const current = await Notifications.getPermissionsAsync();
     let status = current.status;
-    if (status !== 'granted' && current.canAskAgain !== false) {
+    const prompted = status !== 'granted' && current.canAskAgain !== false;
+    if (prompted) {
       status = (await Notifications.requestPermissionsAsync()).status;
     }
     if (status !== 'granted') return;
     const token = (await Notifications.getExpoPushTokenAsync()).data;
     if (!token) return;
+    const isNewRegistration = prompted || currentToken !== token;
     // The token is unique per device; registering moves it to whoever is signed in now.
     await supabase.rpc('register_push_token', { p_token: token, p_platform: Platform.OS });
     currentToken = token;
+    if (isNewRegistration) logActivity('push_opt_in', { metadata: { prompted } });
     return token;
   } catch {
     return undefined;

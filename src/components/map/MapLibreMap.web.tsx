@@ -13,64 +13,30 @@ import { MapHandle, MapProps } from './types';
 import { BAGUIO, DEFAULT_MAP_ZOOM, MAP_LABEL_FONT, MAP_STYLE_URL } from './style';
 import { cameraForPlace, cameraForPoints, cameraOnCenter, NO_INSETS, type LngLat } from './camera';
 import {
+  CLUSTER_BREAKUP_MS,
+  breakupFrame,
+  breakupPieces,
+  breakupProgress,
+  breakupZoom,
+  leafIds,
+} from './clusterBreakup';
+import {
   CLUSTER_LABEL_EXPRESSION,
   CLUSTER_PROPERTIES,
-  PIN_CENTER_Y,
   PIN_COLORS,
-  PIN_HEIGHT,
   PIN_IMAGE_EXPRESSION,
   PIN_LABEL_OFFSET,
   PIN_LABEL_SIZE,
-  PIN_RADIUS,
-  PIN_STROKE,
-  PIN_WIDTH,
-  teardropPoints,
   type PinImageName,
   USER_PUCK,
 } from './pins';
-
-const PIN_PIXEL_RATIO = 2;
+import { PIN_PIXEL_RATIO, pinImageData } from './pinCanvas';
 
 // Metro's Babel pass injects helpers into maplibre-gl's inlined worker source,
 // which then fails inside the worker ("_wrapNativeSuper is not defined") and the
 // map never loads. Use the prebuilt CSP worker served from /public instead
 // (copied by scripts/copy-maplibre-worker.js).
 maplibregl.setWorkerUrl('/maplibre-gl-csp-worker.js');
-
-/** Draws the teardrop pin on a canvas (same geometry as the native PNGs). */
-function pinImageData(name: PinImageName): ImageData | null {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = PIN_WIDTH * PIN_PIXEL_RATIO;
-  canvas.height = PIN_HEIGHT * PIN_PIXEL_RATIO;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.scale(PIN_PIXEL_RATIO, PIN_PIXEL_RATIO);
-  const cx = PIN_WIDTH / 2;
-  const fill = (pts: [number, number][], color: string) => {
-    ctx.beginPath();
-    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-  };
-  fill(
-    teardropPoints(cx + 0.6, PIN_CENTER_Y + 1, PIN_RADIUS + PIN_STROKE, PIN_HEIGHT - 0.2),
-    'rgba(0,0,0,0.24)'
-  );
-  fill(teardropPoints(cx, PIN_CENTER_Y, PIN_RADIUS + PIN_STROKE, PIN_HEIGHT - 1), '#ffffff');
-  fill(
-    teardropPoints(cx, PIN_CENTER_Y, PIN_RADIUS, PIN_HEIGHT - 1 - PIN_STROKE * 1.6),
-    PIN_COLORS[name]
-  );
-  if (name === 'pin-place') {
-    ctx.beginPath();
-    ctx.arc(cx, PIN_CENTER_Y, 5, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-  }
-  return ctx.getImageData(0, 0, canvas.width, canvas.height);
-}
 
 function ensurePinImages(m: maplibregl.Map) {
   (Object.keys(PIN_COLORS) as PinImageName[]).forEach((name) => {
@@ -80,7 +46,7 @@ function ensurePinImages(m: maplibregl.Map) {
   });
 }
 
-export const Map = forwardRef<MapHandle, MapProps>(function Map(
+export const MapLibreMap = forwardRef<MapHandle, MapProps>(function MapLibreMap(
   {
     region,
     initialZoom = DEFAULT_MAP_ZOOM,
@@ -113,6 +79,10 @@ export const Map = forwardRef<MapHandle, MapProps>(function Map(
   const programmaticMoves = useRef(0);
   // Increments whenever a gesture is dismissed. Pending checks compare it.
   const programmaticEpoch = useRef(0);
+  const pinsRef = useRef(pins);
+  pinsRef.current = pins;
+  const hiddenIdsRef = useRef(new Set<string>());
+  const breakupRafRef = useRef(0);
 
   const dismissGesture = useCallback(() => {
     programmaticEpoch.current += 1;
@@ -256,6 +226,7 @@ export const Map = forwardRef<MapHandle, MapProps>(function Map(
     });
 
     return () => {
+      if (breakupRafRef.current) cancelAnimationFrame(breakupRafRef.current);
       clearTimeout(fallback);
       if (gestureTimer.current != null) window.clearTimeout(gestureTimer.current);
       markers.current.forEach((m) => m.remove());
@@ -271,28 +242,30 @@ export const Map = forwardRef<MapHandle, MapProps>(function Map(
   useEffect(() => {
     if (!map.current || !mapLoaded) return;
 
-    const pinFeatures = pins.map((pin) => ({
-      type: 'Feature' as const,
-      id: pin.id,
-      geometry: {
-        type: 'Point' as const,
-        coordinates: [pin.coordinate.longitude, pin.coordinate.latitude],
-      },
-      properties: {
-        id: pin.id,
-        availableCount: pin.availableCount,
-        availableSlots: pin.availableSlots ?? Math.max(0, pin.availableCount || 0),
-        // '' = a plain pin with no number (rj t140u).
-        pinLabel: pin.pinLabel ?? String(pin.availableCount),
-        isStale: pin.isStale ? 1 : 0,
-        isFull: pin.isFull ? 1 : 0,
-        title: pin.title,
-      },
-    }));
+    const currentFeatures = () =>
+      pinsRef.current
+        .filter((pin) => !hiddenIdsRef.current.has(pin.id))
+        .map((pin) => ({
+          type: 'Feature' as const,
+          id: pin.id,
+          geometry: {
+            type: 'Point' as const,
+            coordinates: [pin.coordinate.longitude, pin.coordinate.latitude] as [number, number],
+          },
+          properties: {
+            id: pin.id,
+            availableCount: pin.availableCount,
+            availableSlots: pin.availableSlots ?? Math.max(0, pin.availableCount || 0),
+            pinLabel: pin.pinLabel ?? String(pin.availableCount),
+            isStale: pin.isStale ? 1 : 0,
+            isFull: pin.isFull ? 1 : 0,
+            title: pin.title,
+          },
+        }));
 
     const geoJSON: GeoJSON.FeatureCollection = {
       type: 'FeatureCollection',
-      features: pinFeatures,
+      features: currentFeatures(),
     };
 
     const sourceId = 'location-pins';
@@ -397,6 +370,52 @@ export const Map = forwardRef<MapHandle, MapProps>(function Map(
           }
         });
 
+        if (!map.current.getSource('cluster-breakup')) {
+          map.current.addSource('cluster-breakup', {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] },
+          });
+          map.current.addLayer({
+            id: 'breakup-circle',
+            type: 'circle',
+            source: 'cluster-breakup',
+            filter: ['==', ['get', 'piece'], 'cluster'],
+            paint: { 'circle-color': '#2563eb', 'circle-radius': 20, 'circle-opacity': 0.9 },
+          });
+          map.current.addLayer({
+            id: 'breakup-count',
+            type: 'symbol',
+            source: 'cluster-breakup',
+            filter: ['==', ['get', 'piece'], 'cluster'],
+            layout: {
+              'text-field': CLUSTER_LABEL_EXPRESSION as any,
+              'text-font': MAP_LABEL_FONT,
+              'text-size': 12,
+              'text-allow-overlap': true,
+            },
+            paint: { 'text-color': '#ffffff' },
+          });
+          map.current.addLayer({
+            id: 'breakup-pin',
+            type: 'symbol',
+            source: 'cluster-breakup',
+            filter: ['==', ['get', 'piece'], 'pin'],
+            layout: {
+              'icon-image': PIN_IMAGE_EXPRESSION as any,
+              'icon-anchor': 'bottom',
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
+              'text-field': ['get', 'pinLabel'],
+              'text-font': MAP_LABEL_FONT,
+              'text-size': PIN_LABEL_SIZE,
+              'text-offset': PIN_LABEL_OFFSET,
+              'text-allow-overlap': true,
+              'text-ignore-placement': true,
+            },
+            paint: { 'text-color': '#ffffff' },
+          });
+        }
+
         map.current.on('click', 'cluster-circle', (e) => {
           const feature = e.features && e.features[0];
           const clusterId = feature?.properties?.cluster_id;
@@ -404,24 +423,47 @@ export const Map = forwardRef<MapHandle, MapProps>(function Map(
           const src = map.current?.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
           if (clusterId == null || !src || !coords) return;
           const count = Number(feature?.properties?.point_count) || 100;
-          // Zoom until every leaf of the cluster is visible above the overlays.
+          const parent: LngLat = [coords[0], coords[1]];
           Promise.all([
+            src.getClusterChildren(clusterId),
             src.getClusterLeaves(clusterId, count, 0),
             src.getClusterExpansionZoom(clusterId).catch(() => DEFAULT_MAP_ZOOM + 2),
           ])
-            .then(([leaves, expansionZoom]) => {
+            .then(([children, leaves, expansionZoom]) => {
               const m = map.current;
-              if (!m) return;
-              const points = leaves
-                .map((f) => (f.geometry as GeoJSON.Point | undefined)?.coordinates as LngLat)
-                .filter((c) => Array.isArray(c));
+              const breakup = m?.getSource('cluster-breakup') as maplibregl.GeoJSONSource | undefined;
+              if (!m || !breakup) return;
+              const pieces = breakupPieces(children);
+              const points = pieces.map((piece) => piece.to);
+              const expansion = Math.max(expansionZoom, 16);
               const container = m.getContainer();
-              const camera = cameraForPoints(
-                points,
-                { width: container.clientWidth, height: container.clientHeight },
-                { insets: insetsRef.current, fallbackZoom: Math.max(expansionZoom, 16) }
-              );
-              if (camera) m.easeTo({ center: camera.center, zoom: camera.zoom, duration: 600 });
+              const framed = cameraForPoints(points.length ? points : [parent], {
+                width: container.clientWidth,
+                height: container.clientHeight,
+              }, { insets: insetsRef.current, fallbackZoom: expansion });
+              if (!framed) return;
+              const zoom = breakupZoom(expansion, framed.zoom);
+              const center = framed.zoom >= expansion ? framed.center : parent;
+              hiddenIdsRef.current = new Set(leafIds(leaves));
+              src.setData({ type: 'FeatureCollection', features: currentFeatures() });
+              if (breakupRafRef.current) cancelAnimationFrame(breakupRafRef.current);
+              const started = performance.now();
+              const step = (now: number) => {
+                const progress = breakupProgress(now - started);
+                breakup.setData({
+                  type: 'FeatureCollection',
+                  features: breakupFrame(parent, pieces, progress),
+                });
+                if (progress < 1) {
+                  breakupRafRef.current = requestAnimationFrame(step);
+                  return;
+                }
+                hiddenIdsRef.current = new Set();
+                src.setData({ type: 'FeatureCollection', features: currentFeatures() });
+                breakup.setData({ type: 'FeatureCollection', features: [] });
+              };
+              breakupRafRef.current = requestAnimationFrame(step);
+              m.easeTo({ center, zoom, duration: CLUSTER_BREAKUP_MS });
             })
             .catch((err) => console.warn('Cluster expansion failed', err));
         });

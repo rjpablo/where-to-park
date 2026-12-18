@@ -75,7 +75,7 @@ export type Location = {
   id: string;
   operator_id: string;
   name: string;
-  listing_type: 'commercial' | 'residential';
+  listing_type: 'commercial' | 'residential' | 'public';
   geog: any; // PostGIS geography
   address: string;
   rules: string | null;
@@ -94,7 +94,7 @@ export type Location = {
 export type SearchResult = {
   id: string;
   name: string;
-  listing_type: 'commercial' | 'residential';
+  listing_type: 'commercial' | 'residential' | 'public';
   address: string;
   latitude: number;
   longitude: number;
@@ -113,6 +113,9 @@ export type SearchResult = {
   avg_rating: number | null;
   review_count: number;
   has_monthly: boolean;
+  is_free?: boolean;
+  /** 0101 (PAD-9): the listing has EV chargers. */
+  has_ev_chargers?: boolean;
 };
 
 export type Vehicle = {

@@ -6,6 +6,7 @@ import {
   oauthRedirectFor,
   parseOAuthCallback,
   oauthErrorMessage,
+  type NativeOAuthState,
   type OAuthIntent,
 } from './oauthCallback';
 
@@ -16,6 +17,44 @@ const INTENT_KEY = 'wtp-oauth-intent';
 /** Codes already being exchanged (the deep link can arrive twice on Android). */
 const claimed = new Set<string>();
 let nativePending = false;
+let nativeState: NativeOAuthState = 'idle';
+let nativeError: string | null = null;
+let nativeIsNew = false;
+let nativeIntent: OAuthIntent = 'signin';
+const nativeListeners = new Set<() => void>();
+
+function setNativeState(state: NativeOAuthState, message?: string | null) {
+  nativeState = state;
+  nativeError = state === 'error' ? message || 'Google sign-in failed' : null;
+  nativeListeners.forEach((listener) => listener());
+}
+
+/** The signing-in screen reads this while Android finishes in the browser session. */
+export function nativeOAuthSnapshot(): {
+  state: NativeOAuthState;
+  message: string | null;
+  isNew: boolean;
+  intent: OAuthIntent;
+} {
+  return { state: nativeState, message: nativeError, isNew: nativeIsNew, intent: nativeIntent };
+}
+
+export function subscribeNativeOAuth(listener: () => void): () => void {
+  nativeListeners.add(listener);
+  return () => nativeListeners.delete(listener);
+}
+
+/** Called when the native browser session has a result. Web does not use this. */
+export function noteNativeOAuthFinished(
+  state: 'done' | 'cancelled' | 'error',
+  message?: string,
+  extra?: { isNew?: boolean; intent?: OAuthIntent }
+) {
+  if (nativeState === 'idle') return;
+  nativeIsNew = !!extra?.isNew;
+  if (extra?.intent) nativeIntent = extra.intent;
+  setNativeState(state, message);
+}
 
 export function oauthRedirectUri(): string {
   const origin =
@@ -60,10 +99,17 @@ export async function startGoogleOAuth(
     return { kind: 'redirected' };
   }
   nativePending = true;
+  setNativeState('pending');
   try {
     const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-    if (res.type !== 'success' || !res.url) return { kind: 'cancelled' };
+    if (res.type !== 'success' || !res.url) {
+      setNativeState('cancelled');
+      return { kind: 'cancelled' };
+    }
     return { kind: 'url', url: res.url };
+  } catch (error) {
+    setNativeState('error', error instanceof Error ? error.message : 'Google sign-in failed');
+    throw error;
   } finally {
     nativePending = false;
   }

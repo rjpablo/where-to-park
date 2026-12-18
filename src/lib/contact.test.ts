@@ -43,6 +43,8 @@ test('reply contact: email or phone', () => {
 });
 
 test('labels, errors, paths, device ids, sender', () => {
+  assert.equal(contactFormError({ category: 'inquiry', message: 'ok' }), null);
+  assert.equal(categoryLabel('inquiry'), 'Inquiry');
   assert.equal(categoryLabel('issue'), 'Issue');
   assert.equal(categoryLabel('x'), 'Other');
   assert.match(contactErrorMessage('rate_limited'), /Too many/);

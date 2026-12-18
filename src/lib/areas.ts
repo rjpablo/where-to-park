@@ -74,6 +74,29 @@ export function areaAllowsVehicle(
   return !vehicle || !t || t.length === 0 || t.includes(vehicle);
 }
 
+/** Types to show on Edit. No stored list means every type, so every chip starts on. */
+export function vehicleTypesForForm<T extends string>(
+  stored: readonly string[] | null | undefined,
+  all: readonly T[]
+): T[] {
+  const picked = all.filter((type) => (stored ?? []).includes(type));
+  return picked.length ? picked : [...all];
+}
+
+/** Why a listing cannot be saved, or null when at least one type is selected. */
+export function vehicleSelectionIssue(count: number): string | null {
+  return count > 0 ? null : 'Choose at least one vehicle type';
+}
+
+/** What the default area stores. Every type is stored as all vehicles. */
+export function vehicleTypesToStore(
+  selected: readonly string[],
+  allCount: number
+): string[] | null {
+  if (selected.length === 0 || selected.length >= allCount) return null;
+  return [...selected];
+}
+
 /** 'All vehicles' or the allowed types, e.g. 'Car, SUV'. */
 export function vehicleTypesLabel(
   types: string[] | null | undefined,
@@ -133,6 +156,8 @@ export function areaErrorMessage(
       return 'Enter an area name.';
     case 'area_has_sessions':
       return 'This area has open sessions. End or move them first.';
+    case 'area_has_reservations':
+      return 'This area has reservations. Cancel them or move them to another area first.';
     case 'capacity_invalid':
       return 'Enter the total number of spots (0 or more).';
     case 'capacity_below_in_use':
@@ -154,15 +179,15 @@ export function areaErrorMessage(
   }
 }
 
-/** Map-pin text (rj t140u): the free number; '0' on a Full listing's grey pin (also
- *  when no area is monitored); empty (a plain green pin) when available with no number. */
+/** Map-pin text: the free number on the blue pin; 'P' when free spots are not tracked;
+ *  '0' on a Full listing's grey pin. */
 export function listingPinLabel(
   count: number | null | undefined,
   open: boolean | null | undefined
 ): string {
   const a = listingAvailability(count, open);
   if (a.full) return '0';
-  return a.count != null && a.count > 0 ? String(a.count) : '';
+  return a.count != null && a.count > 0 ? String(a.count) : 'P';
 }
 
 /** Search results to show on the map and in the results sheet (rj t140u): Full listings

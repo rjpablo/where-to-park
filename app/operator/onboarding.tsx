@@ -1,27 +1,82 @@
 import React from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView, Image, Switch } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  ScrollView,
+  Image,
+  Switch,
+  Pressable,
+  Modal,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { FacilityPhotoField } from '../../src/components/FacilityPhotoField';
+import { ListingHoursFields } from '../../src/components/ListingHoursFields';
+import { VehicleTypeChips } from '../../src/components/VehicleTypeChips';
+import { ListingLeaveDialog } from '../../src/components/ListingLeaveDialog';
+import { ListingRateSheet } from '../../src/components/ListingRateSheet';
+import { EvChargersSwitch } from '../../src/components/EvChargersSwitch';
 import { MapPinPicker } from '../../src/components/map/MapPinPicker';
-import { reservationErrorMessage } from '../../src/lib/reservations';
+import { getGeocoder, resolveListingAddress } from '../../src/lib/geocoding';
+import {
+  normalizeReservationNote,
+  reservationErrorMessage,
+  reservationNoteError,
+} from '../../src/lib/reservations';
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
-import { PHOTO_UPLOAD_ERROR, uploadLocationPhoto } from '../../src/lib/storageUpload';
-import { theme } from '../../src/lib/theme';
+import { vehicleTypesLabel, vehicleTypesToStore } from '../../src/lib/areas';
 import {
-  RATE_TYPES,
-  RATE_TYPE_LABELS,
-  defaultRateParams,
-  describeDefaultRate,
-  validateDefaultRate,
-  type RateType,
-} from '../../src/lib/rates';
+  AREAS_STEP_NOTE,
+  areaCapacityReview,
+  defaultListingAreas,
+  listingAreaIssues,
+  listingCreateCapacity,
+  newListingArea,
+  type ListingAreaDraft,
+} from '../../src/lib/listingAreas';
+import { describeListingHours, listingHoursIssue } from '../../src/lib/listingHours';
+import { parseListingCapacity } from '../../src/lib/listingCapacity';
+import { VEHICLE_TYPES, VEHICLE_TYPE_LABELS } from '../../src/lib/searchFilters';
+import type { ListingPhotoDraft } from '../../src/lib/listingPhotos';
+import { applyListingPhotos } from '../../src/lib/storageUpload';
+import { theme } from '../../src/lib/theme';
+import { showToast } from '../../src/stores/toastStore';
+import {
+  RATES_FEES_NOTE,
+  RATES_STEP_NOTE,
+  listingRateDaysLabel,
+  listingRateIssues,
+  newListingRate,
+  rateVehicleTypes,
+  regularListingRate,
+  syncListingRateAreas,
+  type ListingRateDraft,
+} from '../../src/lib/listingRates';
+import { normalizeDays } from '../../src/lib/rateForm';
+import { defaultRateParams, describeDefaultRate, rateErrorMessage } from '../../src/lib/rates';
 import type { Coordinate } from '../../src/components/map/types';
-import type { ProcessedImage } from '../../src/utils/processImage';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
-
-type ListingType = 'commercial' | 'residential';
+import { useConfirmLeave } from '../../src/hooks/useConfirmLeave';
+import { useInvalidFields } from '../../src/hooks/useInvalidFields';
+import {
+  LISTING_STEP_COUNT,
+  listingIssues,
+  messageListingIssue,
+  nameListingIssue,
+  stepForListingField,
+} from '../../src/lib/listingForm';
+import { listingMenuRoute } from '../../src/lib/listingRoutes';
+import { LISTING_TYPES, listingTypeLabel, type ListingType } from '../../src/lib/listingType';
+import {
+  listingReleaseForSubmit,
+  listingReleaseNote,
+  listingSubmitTitle,
+} from '../../src/lib/listingRelease';
+import { listingEmailStatus } from '../../src/lib/listingEmailSession';
 
 export default function OnboardingScreen() {
   // Edge-to-edge: the content ends just above the navigation bar (one inset).
@@ -35,56 +90,110 @@ export default function OnboardingScreen() {
   const [step, setStep] = React.useState(1);
   const [locationName, setLocationName] = React.useState('');
   const [address, setAddress] = React.useState('');
+  const [addressDerived, setAddressDerived] = React.useState(true);
   const [listingType, setListingType] = React.useState<ListingType>('commercial');
+  const [areas, setAreas] = React.useState<ListingAreaDraft[]>(defaultListingAreas);
+  const areaKey = React.useRef(1);
+  const areaIdsRef = React.useRef<Record<string, string>>({});
+  const [rates, setRates] = React.useState<ListingRateDraft[]>([]);
+  const rateKey = React.useRef(1);
+  const [sheetRate, setSheetRate] = React.useState<ListingRateDraft | null>(null);
+  const [rateToDelete, setRateToDelete] = React.useState<ListingRateDraft | null>(null);
+  const openedStarterRate = React.useRef(false);
+  const savedRateIds = React.useRef<Record<string, string>>({});
+  const [openAllDay, setOpenAllDay] = React.useState(false);
+  const [opens, setOpens] = React.useState('');
+  const [closes, setCloses] = React.useState('');
+  const hoursApplied = React.useRef(false);
   const [pin, setPin] = React.useState<Coordinate>({ latitude: 16.412, longitude: 120.596 });
-  const [capacity, setCapacity] = React.useState('10');
+  const [freeParking, setFreeParking] = React.useState(false);
+  // PAD-9: unchecked by default.
+  const [hasEvChargers, setHasEvChargers] = React.useState(false);
+  const [publishNow, setPublishNow] = React.useState(false);
+  const [verifyNow, setVerifyNow] = React.useState(false);
+  const isAdmin = !!user?.is_admin;
+  const release = listingReleaseForSubmit(isAdmin, publishNow, verifyNow);
   const [allowReservations, setAllowReservations] = React.useState(false);
-  const [rateType, setRateType] = React.useState<RateType>('hourly');
-  const [rate, setRate] = React.useState('50.00');
-  const [dailyRate, setDailyRate] = React.useState('');
-  const [monthlyRate, setMonthlyRate] = React.useState('');
-  const [firstHours, setFirstHours] = React.useState('3');
-  const [firstAmount, setFirstAmount] = React.useState('');
-  const [succeedingRate, setSucceedingRate] = React.useState('');
-  const [rateSaved, setRateSaved] = React.useState(false);
+  const [reservationNote, setReservationNote] = React.useState('');
   const [rules, setRules] = React.useState('');
-  const [photo, setPhoto] = React.useState<ProcessedImage | null>(null);
+  const [photos, setPhotos] = React.useState<ListingPhotoDraft[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [success, setSuccess] = React.useState<string | null>(null);
   const [createdLocationId, setCreatedLocationId] = React.useState<string | null>(null);
-  const defaultRateIdRef = React.useRef<string | null>(null);
   const [photoError, setPhotoError] = React.useState<string | null>(null);
+  const fields = useInvalidFields();
+  const leave = useConfirmLeave();
 
-  const rateInput = {
-    rateType,
-    hourly: rate,
-    daily: dailyRate,
-    monthly: monthlyRate,
-    firstHours,
-    firstAmount,
-    succeeding: succeedingRate,
+  const updateAreas = (next: ListingAreaDraft[]) => {
+    setRates((current) =>
+      syncListingRateAreas(
+        current,
+        next.map((area) => area.key)
+      )
+    );
+    setAreas(next);
+  };
+
+  const patchArea = (key: string, patch: Partial<ListingAreaDraft>) => {
+    updateAreas(areas.map((area) => (area.key === key ? { ...area, ...patch } : area)));
+  };
+
+  const openRate = (rate: ListingRateDraft) => {
+    setSheetRate({ ...rate, days: [...rate.days], areaKeys: [...rate.areaKeys] });
+  };
+
+  React.useEffect(() => {
+    if (step !== 4 || freeParking) setSheetRate(null);
+  }, [step, freeParking]);
+
+  React.useEffect(() => {
+    if (step !== 4 || freeParking || openedStarterRate.current) return;
+    openedStarterRate.current = true;
+    const draft = regularListingRate(areas.map((area) => area.key));
+    setSheetRate({ ...draft, days: [...draft.days], areaKeys: [...draft.areaKeys] });
+  }, [step, freeParking, areas]);
+
+  const saveRate = (rate: ListingRateDraft) => {
+    setRates((current) =>
+      current.some((item) => item.key === rate.key)
+        ? current.map((item) => (item.key === rate.key ? rate : item))
+        : [...current, rate]
+    );
+    setSheetRate(null);
+  };
+
+  const reject = (issues: ReturnType<typeof listingIssues>, jump = false) => {
+    if (!issues.length) {
+      fields.show([]);
+      return false;
+    }
+    setError(issues[0].message);
+    if (jump) setStep(stepForListingField(issues[0].field));
+    fields.show(issues.map((issue) => issue.field));
+    return true;
   };
 
   const handleNext = () => {
     setError(null);
-    if (step === 1 && (!locationName.trim() || !address.trim())) {
-      setError('Name and address are required');
-      return;
-    }
-    if (step === 3) {
-      const cap = Number(capacity);
-      if (!Number.isFinite(cap) || cap < 1) {
-        setError('Capacity must be at least 1');
-        return;
-      }
-      const rateError = validateDefaultRate(rateInput);
-      if (rateError) {
-        setError(rateError);
-        return;
-      }
-    }
-    if (step < 5) setStep(step + 1);
+    const hoursIssue = listingHoursIssue(openAllDay, opens, closes);
+    const areaIssue = listingAreaIssues(areas)[0];
+    const rateIssues = freeParking ? [] : listingRateIssues(rates, areas);
+    const issues = listingIssues(
+      step === 1
+        ? [
+            nameListingIssue(locationName),
+            messageListingIssue(hoursIssue?.field ?? 'opens', hoursIssue?.message ?? null),
+          ]
+        : step === 3
+          ? [areaIssue ? messageListingIssue(areaIssue.field, areaIssue.message) : null]
+          : step === 4
+            ? rateIssues.map((issue) => messageListingIssue(issue.field, issue.message))
+            : step === 5
+              ? [messageListingIssue('reservationNote', reservationNoteError(reservationNote))]
+              : []
+    );
+    if (reject(issues)) return;
+    if (step < LISTING_STEP_COUNT) setStep(step + 1);
   };
 
   const handleBack = () => {
@@ -92,17 +201,12 @@ export default function OnboardingScreen() {
     if (step > 1) setStep(step - 1);
   };
 
-  const uploadCover = async (locationId: string) => {
-    if (!photo) return true;
-    const uploaded = await uploadLocationPhoto({
-      locationId,
-      filename: 'facility.jpg',
-      base64: photo.base64,
-      contentType: photo.contentType,
-      isCover: true,
-    });
-    if (uploaded.error) {
-      setPhotoError(uploaded.error || PHOTO_UPLOAD_ERROR);
+  const uploadPhotos = async (locationId: string) => {
+    if (!photos.some((item) => item.base64)) return true;
+    const applied = await applyListingPhotos(locationId, photos, []);
+    setPhotos(applied.photos);
+    if (applied.error) {
+      setPhotoError(applied.error);
       return false;
     }
     setPhotoError(null);
@@ -110,59 +214,156 @@ export default function OnboardingScreen() {
   };
 
   const openListing = (locationId: string) => {
-    // Replace the form in history so Back cannot return to a submitted form.
-    router.replace(`/location/${locationId}`);
+    // Open the listing menu (rj PAD-5), replacing the form in history so Back
+    // cannot return to a submitted form.
+    leave.allow();
+    router.replace(listingMenuRoute(locationId));
   };
 
   const handleFinish = async () => {
+    const hoursIssue = listingHoursIssue(openAllDay, opens, closes);
+    const areaIssue = listingAreaIssues(areas)[0];
+    const issues = listingIssues([
+      messageListingIssue(hoursIssue?.field ?? 'opens', hoursIssue?.message ?? null),
+      messageListingIssue('reservationNote', reservationNoteError(reservationNote)),
+      areaIssue ? messageListingIssue(areaIssue.field, areaIssue.message) : null,
+      ...(freeParking
+        ? []
+        : listingRateIssues(rates, areas).map((issue) =>
+            messageListingIssue(issue.field, issue.message)
+          )),
+    ]);
+    if (reject(issues, true)) return;
     if (submitLock.current) return;
     submitLock.current = true;
     setSubmitting(true);
     setError(null);
-    setSuccess(null);
     setPhotoError(null);
     let navigated = false;
     try {
       let locationId = createdLocationId;
+      const listingAddress = await resolveListingAddress(address, pin, (coordinate) =>
+        getGeocoder().reverseAddress(coordinate)
+      );
+      if (listingAddress !== address) setAddress(listingAddress);
+      const created = listingCreateCapacity(areas);
       if (!locationId) {
         const { data, error: rpcError } = await supabase.rpc('create_location', {
           p_name: locationName.trim(),
-          p_address: address.trim(),
+          p_address: listingAddress,
           p_lat: pin.latitude,
           p_lng: pin.longitude,
-          p_capacity: Number(capacity),
-          // create_location always seeds an hourly default; it is retyped below.
-          p_hourly_amount: rateType === 'hourly' ? Number(rate) : 0,
+          p_capacity: created.capacity,
+          // Paid listings get no default rate. The amount is unused; Free parking
+          // still creates its own Free rate.
+          p_hourly_amount: 0,
+          p_is_free: freeParking,
+          p_has_ev_chargers: hasEvChargers,
+          p_monitored: created.monitored,
           p_listing_type: listingType,
           p_rules: rules.trim() || null,
+          p_publish: release.publish,
+          p_verify: release.verify,
         });
         if (rpcError) throw rpcError;
+        if (data?.error === 'email_not_verified' || data?.error === 'email_required') {
+          leave.allow();
+          router.replace('/verify-email' as never);
+          return;
+        }
         if (data?.error) {
           setError(String(data.error));
           return;
         }
         locationId = data.location_id as string;
         setCreatedLocationId(locationId);
-        defaultRateIdRef.current = data.rate_id ?? null;
       }
 
-      if (rateType !== 'hourly' && !rateSaved && locationId) {
-        const { data: rateData, error: rateError } = await supabase.rpc('upsert_rate', {
+      if (locationId) {
+        for (const draft of areas) {
+          let areaId = areaIdsRef.current[draft.key];
+          if (!areaId && draft.isMain) {
+            const { data: area, error: areaLoadError } = await supabase
+              .from('areas')
+              .select('id')
+              .eq('location_id', locationId)
+              .eq('is_main', true)
+              .maybeSingle();
+            if (areaLoadError || !area) {
+              setError('Listing created, but the areas were not saved. Tap Retry.');
+              return;
+            }
+            areaId = area.id;
+            areaIdsRef.current[draft.key] = areaId;
+          } else if (!areaId) {
+            const { data: createdArea, error: createAreaError } = await supabase.rpc(
+              'upsert_area',
+              { p_location_id: locationId, p_name: draft.name.trim() }
+            );
+            if (createAreaError || createdArea?.error || !createdArea?.area_id) {
+              setError('Listing created, but the areas were not saved. Tap Retry.');
+              return;
+            }
+            areaId = createdArea.area_id as string;
+            areaIdsRef.current[draft.key] = areaId;
+          }
+          const parsed = draft.trackCapacity ? parseListingCapacity(draft.capacity) : null;
+          const { data: areaData, error: areaError } = await supabase.rpc('set_area_settings', {
+            p_area_id: areaId,
+            p_capacity: parsed && !('error' in parsed) ? parsed.capacity : null,
+            p_vehicle_types: vehicleTypesToStore(draft.vehicleTypes, VEHICLE_TYPES.length),
+            p_monitored: draft.trackCapacity,
+          });
+          if (areaError || areaData?.error) {
+            setError('Listing created, but the areas were not saved. Tap Retry.');
+            return;
+          }
+        }
+      }
+
+      if (locationId && !hoursApplied.current) {
+        const { data: hoursData, error: hoursError } = await supabase.rpc('set_listing_hours', {
           p_location_id: locationId,
-          p_name: 'Standard Rate',
-          p_rate_id: defaultRateIdRef.current,
-          p_is_default: true,
-          ...defaultRateParams(rateInput),
+          p_open_all_day: openAllDay,
+          p_opens: openAllDay ? null : opens,
+          p_closes: openAllDay ? null : closes,
         });
-        if (rateError || rateData?.error) {
-          setError(
-            `Listing created, but the ${RATE_TYPE_LABELS[rateType].toLowerCase()} rate was not saved: ${
-              rateError?.message || String(rateData?.error)
-            }. Tap Retry to save it.`
-          );
+        if (hoursError || hoursData?.error) {
+          setError('Listing created, but the business hours were not saved. Tap Retry.');
           return;
         }
-        setRateSaved(true);
+        hoursApplied.current = true;
+      }
+
+      if (!freeParking && locationId) {
+        for (const draft of rates) {
+          for (const areaKey of draft.areaKeys) {
+            const savedKey = `${draft.key}:${areaKey}`;
+            if (savedRateIds.current[savedKey]) continue;
+            const areaId = areaIdsRef.current[areaKey];
+            if (!areaId) {
+              setError('Listing created, but the rates were not saved. Tap Retry.');
+              return;
+            }
+            const { data: rateData, error: rateError } = await supabase.rpc('upsert_rate', {
+              p_location_id: locationId,
+              p_name: draft.name.trim(),
+              p_is_default: false,
+              p_area_id: areaId,
+              p_days_of_week: draft.days.length ? normalizeDays(draft.days) : null,
+              ...defaultRateParams(draft),
+            });
+            if (rateError || rateData?.error) {
+              setError(
+                `Listing created, but the rates were not saved: ${
+                  rateError?.message || rateErrorMessage(rateData?.error)
+                }. Tap Retry to save them.`
+              );
+              return;
+            }
+            savedRateIds.current[savedKey] = String(rateData?.rate_id ?? savedKey);
+          }
+        }
       }
 
       if (user && user.account_type !== 'operator') {
@@ -174,11 +375,16 @@ export default function OnboardingScreen() {
         await initialize();
       }
 
-      if (photo && locationId) {
-        const uploaded = await uploadCover(locationId);
+      if (locationId && photos.some((item) => item.base64)) {
+        const uploaded = await uploadPhotos(locationId);
         if (!uploaded) {
           // Listing exists; let the operator retry the photo or continue without it.
-          setSuccess(`Submitted ${locationName.trim()} for verification`);
+          showToast(
+            release.verify
+              ? `Saved ${locationName.trim()}`
+              : `Submitted ${locationName.trim()} for verification`,
+            'success'
+          );
           return;
         }
       }
@@ -186,6 +392,7 @@ export default function OnboardingScreen() {
       const { data: flagData, error: flagError } = await supabase.rpc('set_reservation_requests', {
         p_location_id: locationId,
         p_enabled: allowReservations,
+        p_note: normalizeReservationNote(reservationNote) ?? '',
       });
       if (flagError || flagData?.error) {
         setError(flagError?.message || reservationErrorMessage(flagData?.error));
@@ -195,7 +402,7 @@ export default function OnboardingScreen() {
       navigated = true;
       openListing(locationId!);
     } catch (err: any) {
-      setError(err.message || 'Could not create location');
+      setError(err.message || 'Could not create the listing');
     } finally {
       if (!navigated) {
         submitLock.current = false;
@@ -204,365 +411,660 @@ export default function OnboardingScreen() {
     }
   };
 
-  return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={bottomInset}
-      // Off while a finger is on the map pin picker, so the map pans / zooms (not the page).
-      scrollEnabled={pageScroll}
-      // Taps on place-search suggestions work with the keyboard open.
-      keyboardShouldPersistTaps="handled"
-      testID="onboarding-ready"
-    >
-      <View style={styles.progress}>
-        {[1, 2, 3, 4, 5].map((i) => (
-          <View key={i} style={[styles.progressDot, i <= step && styles.progressDotActive]} />
-        ))}
+  const [emailReady, setEmailReady] = React.useState(false);
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const status = await listingEmailStatus();
+      if (cancelled) return;
+      if (status.error || !status.verified) {
+        leave.allow();
+        router.replace('/verify-email' as never);
+        return;
+      }
+      setEmailReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [leave, router]);
+
+  React.useEffect(() => {
+    fields.scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [step, fields.scrollRef]);
+
+  if (!emailReady) {
+    return (
+      <View style={[styles.container, styles.centered]} testID="onboarding-email-check">
+        <Text>Loading...</Text>
+        <ListingLeaveDialog visible={leave.visible} onStay={leave.stay} onLeave={leave.leave} />
       </View>
+    );
+  }
 
-      <Text style={styles.stepTitle} testID="onboarding-step">
-        Step {step} of 5
-      </Text>
-
-      {step === 1 && (
-        <View style={styles.stepContent} testID="onboarding-step-1">
-          <Text style={styles.stepHeading}>Basic Information</Text>
-
-          <Text style={styles.label}>Location Name *</Text>
-          <TextInput
-            style={styles.input}
-            value={locationName}
-            onChangeText={setLocationName}
-            placeholder="e.g., SM City Baguio Parking"
-            testID="onboarding-name"
-          />
-
-          <Text style={styles.label}>Address *</Text>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            value={address}
-            onChangeText={setAddress}
-            placeholder="Full address"
-            multiline
-            numberOfLines={3}
-            testID="onboarding-address"
-          />
-
-          <Text style={styles.label}>Listing type</Text>
-          <View style={styles.row}>
-            {(['commercial', 'residential'] as ListingType[]).map((type) => (
-              <Button
-                key={type}
-                title={type === 'commercial' ? 'Commercial' : 'Residential'}
-                variant={listingType === type ? 'primary' : 'outline'}
-                size="small"
-                onPress={() => setListingType(type)}
-              />
-            ))}
-          </View>
-        </View>
-      )}
-
-      {step === 2 && (
-        <View style={styles.stepContent} testID="onboarding-step-2">
-          <Text style={styles.stepHeading}>Drop a pin</Text>
-          <Text style={styles.help}>Tap the map to set the exact entrance.</Text>
-          <MapPinPicker
-            initialCoordinate={pin}
-            onCoordinateSelect={setPin}
-            onMapGestureChange={(active) => setPageScroll(!active)}
-          />
-        </View>
-      )}
-
-      {step === 3 && (
-        <View style={styles.stepContent} testID="onboarding-step-3">
-          <Text style={styles.stepHeading}>Capacity and rate</Text>
-
-          <Text style={styles.label}>Total Capacity *</Text>
-          <TextInput
-            style={styles.input}
-            value={capacity}
-            onChangeText={setCapacity}
-            placeholder="10"
-            keyboardType="numeric"
-            testID="onboarding-capacity"
-          />
-
-          <Text style={styles.label}>Default rate type *</Text>
-          <View style={styles.chips}>
-            {RATE_TYPES.map((type) => (
-              <Button
-                key={type}
-                title={RATE_TYPE_LABELS[type]}
-                variant={rateType === type ? 'primary' : 'outline'}
-                size="small"
-                onPress={() => setRateType(type)}
-                testID={`onboarding-rate-type-${type}`}
-              />
+  return (
+    <>
+      <ScrollView
+        ref={fields.scrollRef}
+        style={styles.container}
+        contentContainerStyle={bottomInset}
+        // Off while a finger is on the map pin picker, so the map pans / zooms (not the page).
+        scrollEnabled={pageScroll}
+        // Taps on place-search suggestions work with the keyboard open.
+        keyboardShouldPersistTaps="handled"
+        testID="onboarding-ready"
+      >
+        <View ref={fields.contentRef} collapsable={false}>
+          <View style={styles.progress}>
+            {Array.from({ length: LISTING_STEP_COUNT }, (_, index) => index + 1).map((i) => (
+              <View key={i} style={[styles.progressDot, i <= step && styles.progressDotActive]} />
             ))}
           </View>
 
-          {rateType === 'hourly' && (
-            <>
-              <Text style={styles.label}>Hourly Rate (₱) *</Text>
-              <TextInput
-                style={styles.input}
-                value={rate}
-                onChangeText={setRate}
-                placeholder="50.00"
-                keyboardType="decimal-pad"
-                testID="onboarding-rate"
-              />
-            </>
-          )}
-          {rateType === 'daily' && (
-            <>
-              <Text style={styles.label}>Daily Rate (₱) *</Text>
-              <TextInput
-                style={styles.input}
-                value={dailyRate}
-                onChangeText={setDailyRate}
-                placeholder="300.00"
-                keyboardType="decimal-pad"
-                testID="onboarding-rate-daily"
-              />
-            </>
-          )}
-          {rateType === 'monthly' && (
-            <>
-              <Text style={styles.label}>Monthly Rate (₱) *</Text>
-              <TextInput
-                style={styles.input}
-                value={monthlyRate}
-                onChangeText={setMonthlyRate}
-                placeholder="3500.00"
-                keyboardType="decimal-pad"
-                testID="onboarding-rate-monthly"
-              />
-            </>
-          )}
-          {rateType === 'flat_then_hourly' && (
-            <>
-              <Text style={styles.label}>First N hours *</Text>
-              <TextInput
-                style={styles.input}
-                value={firstHours}
-                onChangeText={setFirstHours}
-                placeholder="3"
-                keyboardType="numeric"
-                testID="onboarding-rate-first-hours"
-              />
-              <Text style={styles.label}>Flat amount for the first N hours (₱) *</Text>
-              <TextInput
-                style={styles.input}
-                value={firstAmount}
-                onChangeText={setFirstAmount}
-                placeholder="100.00"
-                keyboardType="decimal-pad"
-                testID="onboarding-rate-first-amount"
-              />
-              <Text style={styles.label}>Succeeding hourly rate (₱) *</Text>
-              <TextInput
-                style={styles.input}
-                value={succeedingRate}
-                onChangeText={setSucceedingRate}
-                placeholder="30.00"
-                keyboardType="decimal-pad"
-                testID="onboarding-rate-succeeding"
-              />
-            </>
-          )}
+          <Text style={styles.stepTitle} testID="onboarding-step">
+            Step {step} of {LISTING_STEP_COUNT}
+          </Text>
 
-          <View style={styles.info}>
-            <Text style={styles.infoText}>✓ Default rate type: {RATE_TYPE_LABELS[rateType]}</Text>
-            <Text style={styles.infoText}>✓ You can add more rates later under Rates</Text>
-            {rateType === 'hourly' || rateType === 'flat_then_hourly' ? (
-              <Text style={styles.infoText}>✓ Billing is per started hour</Text>
-            ) : null}
-          </View>
-        </View>
-      )}
+          {step === 1 && (
+            <View style={styles.stepContent} testID="onboarding-step-1">
+              <Text style={styles.stepHeading}>Basic Information</Text>
 
-      {step === 4 && (
-        <View style={styles.stepContent} testID="onboarding-step-4">
-          <Text style={styles.stepHeading}>Rules and photo</Text>
+              <View ref={fields.bindBox('name')} collapsable={false}>
+                <Text style={styles.label}>Listing name *</Text>
+                <TextInput
+                  ref={fields.bindInput('name')}
+                  style={fields.inputStyle('name', styles.input)}
+                  value={locationName}
+                  onChangeText={(value) => {
+                    setLocationName(value);
+                    fields.clear('name');
+                  }}
+                  placeholder="e.g., Main Street Parking"
+                  testID="onboarding-name"
+                />
+              </View>
 
-          <Text style={styles.label}>House rules (optional)</Text>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            value={rules}
-            onChangeText={setRules}
-            placeholder="Hours, height limit, overnight policy…"
-            multiline
-            numberOfLines={4}
-            testID="onboarding-rules"
-          />
+              <Text style={styles.label}>Listing type</Text>
+              <View style={styles.chips}>
+                {LISTING_TYPES.map((type) => (
+                  <Button
+                    key={type}
+                    title={listingTypeLabel(type)}
+                    variant={listingType === type ? 'primary' : 'outline'}
+                    size="small"
+                    onPress={() => setListingType(type)}
+                    testID={`onboarding-type-${type}`}
+                  />
+                ))}
+              </View>
 
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.switchLabel}>Allow reservation requests</Text>
-              <Text style={styles.switchHint}>
-                Drivers can ask for a future stay. You approve or reject each request.
-              </Text>
+              <ListingHoursFields
+                allDay={openAllDay}
+                opens={opens}
+                closes={closes}
+                onAllDay={(value) => {
+                  setOpenAllDay(value);
+                  fields.clear('opens');
+                  fields.clear('closes');
+                }}
+                onOpens={(value) => {
+                  setOpens(value);
+                  fields.clear('opens');
+                }}
+                onCloses={(value) => {
+                  setCloses(value);
+                  fields.clear('closes');
+                }}
+                opensBox={fields.bindBox('opens')}
+                closesBox={fields.bindBox('closes')}
+                opensStyle={
+                  fields.invalid.includes('opens')
+                    ? { borderColor: theme.colors.danger, borderWidth: 2, borderRadius: 8 }
+                    : undefined
+                }
+                closesStyle={
+                  fields.invalid.includes('closes')
+                    ? { borderColor: theme.colors.danger, borderWidth: 2, borderRadius: 8 }
+                    : undefined
+                }
+                testID="onboarding-hours"
+              />
+
+              <EvChargersSwitch
+                value={hasEvChargers}
+                onChange={setHasEvChargers}
+                testID="onboarding-ev"
+              />
             </View>
-            <Switch
-              value={allowReservations}
-              onValueChange={setAllowReservations}
-              accessibilityLabel="Allow reservation requests"
-              testID="onboarding-reservations"
-            />
-          </View>
+          )}
 
-          <Text style={styles.label}>Facility photo (optional)</Text>
-          <FacilityPhotoField photo={photo} onChange={setPhoto} testID="onboarding-photo" />
-
-          <View style={styles.info}>
-            <Text style={styles.infoTitle}>Cash only (Phase 1)</Text>
-            <Text style={styles.infoText}>✓ Accept cash at the location</Text>
-            <Text style={styles.infoText}>✓ GCash/Maya come later — no commissions</Text>
-          </View>
-        </View>
-      )}
-
-      {step === 5 && (
-        <View style={styles.stepContent} testID="onboarding-step-5">
-          <Text style={styles.stepHeading}>Review & Submit</Text>
-
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Location</Text>
-            <Text style={styles.reviewValue}>{locationName}</Text>
-          </View>
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Address</Text>
-            <Text style={styles.reviewValue}>{address}</Text>
-          </View>
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Type</Text>
-            <Text style={styles.reviewValue}>{listingType}</Text>
-          </View>
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Pin</Text>
-            <Text style={styles.reviewValue}>
-              {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}
-            </Text>
-          </View>
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Capacity</Text>
-            <Text style={styles.reviewValue}>{capacity} spaces</Text>
-          </View>
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Rate</Text>
-            <Text style={styles.reviewValue}>{describeDefaultRate(rateInput)}</Text>
-          </View>
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Rules</Text>
-            <Text style={styles.reviewValue}>{rules.trim() || 'None'}</Text>
-          </View>
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Reservations</Text>
-            <Text style={styles.reviewValue} testID="onboarding-review-reservations">
-              {allowReservations ? 'Requests allowed' : 'Requests off'}
-            </Text>
-          </View>
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Photo</Text>
-            {photo?.uri ? (
-              <Image
-                source={{ uri: photo.uri }}
-                style={styles.reviewPhoto}
-                testID="onboarding-photo-preview"
+          {step === 2 && (
+            <View style={styles.stepContent} testID="onboarding-step-2">
+              <Text style={styles.stepHeading}>Drop a pin</Text>
+              <Text style={styles.help}>Tap the map to set the exact entrance.</Text>
+              <MapPinPicker
+                initialCoordinate={pin}
+                onCoordinateSelect={setPin}
+                onMapGestureChange={(active) => setPageScroll(!active)}
+                address={address}
+                onAddressChange={setAddress}
+                addressDerived={addressDerived}
+                onAddressDerivedChange={setAddressDerived}
+                addressTestID="onboarding-address"
               />
-            ) : (
-              <Text style={styles.reviewValue}>None</Text>
-            )}
-          </View>
-          <View style={styles.reviewItem}>
-            <Text style={styles.reviewLabel}>Payment</Text>
-            <Text style={styles.reviewValue}>Cash only</Text>
-          </View>
+            </View>
+          )}
 
-          <View style={styles.info}>
-            <Text style={styles.infoText}>
-              Your listing will be published as Unverified until an admin reviews it.
-            </Text>
-          </View>
-        </View>
-      )}
-
-      {error ? (
-        <Text style={styles.error} testID="onboarding-error">
-          {error}
-        </Text>
-      ) : null}
-      {success ? (
-        <Text style={styles.success} testID="onboarding-success">
-          {success}
-        </Text>
-      ) : null}
-      {photoError && createdLocationId ? (
-        <View style={styles.photoRetry} testID="onboarding-photo-failed">
-          <Text style={styles.error}>{photoError}</Text>
-          <Button
-            title="Retry photo"
-            variant="outline"
-            onPress={handleFinish}
-            loading={submitting}
-            testID="onboarding-photo-retry"
-          />
-          <Button
-            title="Continue without photo"
-            variant="outline"
-            onPress={() => openListing(createdLocationId)}
-            disabled={submitting}
-            testID="onboarding-skip-photo"
-          />
-        </View>
-      ) : null}
-
-      <View style={styles.navigation}>
-        {step > 1 && !createdLocationId && (
-          <Button title="Back" variant="outline" onPress={handleBack} disabled={submitting} />
-        )}
-        {createdLocationId ? (
-          photoError ? null : (
-            <>
+          {step === 3 && (
+            <View style={styles.stepContent} testID="onboarding-step-3">
+              <Text style={styles.stepHeading}>Areas</Text>
+              <Text style={styles.help} testID="onboarding-areas-note">
+                {AREAS_STEP_NOTE}
+              </Text>
+              {areas.map((area) => (
+                <View key={area.key} style={styles.areaCard} testID={`onboarding-area-${area.key}`}>
+                  <View ref={fields.bindBox('areaName')} collapsable={false}>
+                    <View style={styles.areaNameRow}>
+                      <Text style={styles.areaNameLabel}>Area name *</Text>
+                      {area.isMain || areas.length <= 1 ? null : (
+                        <Pressable
+                          onPress={() =>
+                            updateAreas(areas.filter((item) => item.key !== area.key))
+                          }
+                          accessibilityRole="button"
+                          accessibilityLabel={`Delete ${area.name}`}
+                          hitSlop={8}
+                          testID={`onboarding-area-delete-${area.key}`}
+                        >
+                          <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
+                        </Pressable>
+                      )}
+                    </View>
+                    <TextInput
+                      style={fields.inputStyle('areaName', styles.input)}
+                      value={area.name}
+                      editable={!area.isMain}
+                      onChangeText={(value) => {
+                        patchArea(area.key, { name: value });
+                        fields.clear('areaName');
+                      }}
+                      testID={`onboarding-area-name-${area.key}`}
+                    />
+                  </View>
+                  <Text style={styles.label}>Allowed vehicles</Text>
+                  <View ref={fields.bindBox('vehicles')} collapsable={false}>
+                    <VehicleTypeChips
+                      value={area.vehicleTypes}
+                      hint="Choose at least one."
+                      onChange={(next) => {
+                        patchArea(area.key, { vehicleTypes: next });
+                        fields.clear('vehicles');
+                      }}
+                      testID={`onboarding-vehicles-${area.key}`}
+                    />
+                  </View>
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.switchLabel}>Track capacity</Text>
+                      <Text style={styles.switchHint}>Control the number of spots are free</Text>
+                    </View>
+                    <Switch
+                      value={area.trackCapacity}
+                      onValueChange={(on) => patchArea(area.key, { trackCapacity: on })}
+                      accessibilityLabel={`Track capacity for ${area.name}`}
+                      testID={`onboarding-track-${area.key}`}
+                    />
+                  </View>
+                  {area.trackCapacity ? (
+                    <View ref={fields.bindBox('capacity')} collapsable={false}>
+                      <Text style={styles.label}>Total Capacity *</Text>
+                      <TextInput
+                        ref={fields.bindInput('capacity')}
+                        style={fields.inputStyle('capacity', styles.input)}
+                        value={area.capacity}
+                        onChangeText={(value) => {
+                          patchArea(area.key, { capacity: value });
+                          fields.clear('capacity');
+                        }}
+                        placeholder="10"
+                        keyboardType="number-pad"
+                        testID={`onboarding-capacity-${area.key}`}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              ))}
               <Button
-                title="Retry"
+                title="Add area"
+                icon="add"
+                variant="outline"
+                onPress={() => {
+                  const key = `area-${areaKey.current++}`;
+                  updateAreas([...areas, newListingArea(`Area ${areas.length + 1}`, key)]);
+                }}
+                testID="onboarding-area-add"
+              />
+            </View>
+          )}
+
+          {step === 4 && (
+            <View style={styles.stepContent} testID="onboarding-step-4">
+              <Text style={styles.stepHeading}>Rates</Text>
+              <Text style={styles.help} testID="onboarding-rates-note">
+                {RATES_STEP_NOTE} <Text testID="onboarding-rates-fees">{RATES_FEES_NOTE}</Text>
+              </Text>
+              <View style={[styles.switchRow, styles.freeParkingRow]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.switchLabel}>Free parking</Text>
+                  <Text style={styles.switchHint}>
+                    Drivers are not charged. A rate is not required.
+                  </Text>
+                </View>
+                <Switch
+                  value={freeParking}
+                  onValueChange={setFreeParking}
+                  accessibilityLabel="Free parking"
+                  testID="onboarding-free"
+                />
+              </View>
+              {freeParking
+                ? null
+                : rates.map((rate) => {
+                    const linked = areas.filter((area) => rate.areaKeys.includes(area.key));
+                    return (
+                      <View
+                        key={rate.key}
+                        style={styles.areaCard}
+                        testID={`onboarding-rate-${rate.key}`}
+                      >
+                        <View style={styles.rateTitleRow}>
+                          <Text style={styles.rateName}>{rate.name}</Text>
+                          <Pressable
+                            onPress={() => openRate(rate)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Edit ${rate.name}`}
+                            hitSlop={8}
+                            testID={`onboarding-rate-edit-${rate.key}`}
+                          >
+                            <Ionicons name="pencil" size={22} color={theme.colors.primary} />
+                          </Pressable>
+                          <Pressable
+                            onPress={() => setRateToDelete(rate)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Delete ${rate.name}`}
+                            hitSlop={8}
+                            testID={`onboarding-rate-delete-${rate.key}`}
+                          >
+                            <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
+                          </Pressable>
+                        </View>
+                        <View style={styles.rateFields}>
+                          <Text style={styles.rateField}>{describeDefaultRate(rate)}</Text>
+                          <Text style={styles.rateField}>
+                            <Text style={styles.rateFieldLabel}>Days: </Text>
+                            {listingRateDaysLabel(rate.days)}
+                          </Text>
+                          <Text style={styles.rateField}>
+                            <Text style={styles.rateFieldLabel}>
+                              {linked.length > 1 ? 'Areas' : 'Area'}:{' '}
+                            </Text>
+                            {linked.map((area) => area.name).join(', ') || 'None'}
+                          </Text>
+                          <Text style={styles.rateField}>
+                            <Text style={styles.rateFieldLabel}>Vehicles: </Text>
+                            {vehicleTypesLabel(
+                              rateVehicleTypes(rate.areaKeys, areas),
+                              VEHICLE_TYPE_LABELS,
+                              VEHICLE_TYPES.length
+                            )}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+              {freeParking ? null : (
+                <Button
+                  title="Add rate"
+                  icon="add"
+                  variant="outline"
+                  onPress={() =>
+                    openRate(
+                      newListingRate(
+                        `rate-${rateKey.current++}`,
+                        areas.map((area) => area.key)
+                      )
+                    )
+                  }
+                  testID="onboarding-rate-add"
+                />
+              )}
+            </View>
+          )}
+
+          {step === 5 && (
+            <View style={styles.stepContent} testID="onboarding-step-5">
+              <Text style={styles.stepHeading}>Rules and photos</Text>
+
+              <Text style={styles.label}>Rules</Text>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                value={rules}
+                onChangeText={setRules}
+                placeholder="Hours, height limit, overnight policy…"
+                multiline
+                numberOfLines={4}
+                testID="onboarding-rules"
+              />
+
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.switchLabel}>Allow reservation requests</Text>
+                  <Text style={styles.switchHint}>
+                    Drivers can ask for a future stay. You approve or reject each request.
+                  </Text>
+                </View>
+                <Switch
+                  value={allowReservations}
+                  onValueChange={setAllowReservations}
+                  accessibilityLabel="Allow reservation requests"
+                  testID="onboarding-reservations"
+                />
+              </View>
+              {allowReservations ? (
+                <View>
+                  <Text style={styles.label}>Note for drivers</Text>
+                  <Text style={styles.switchHint}>
+                    Shown after a driver sends a request, and added to the chat. For example, how to
+                    pay the reservation fee.
+                  </Text>
+                  <View ref={fields.bindBox('reservationNote')} collapsable={false}>
+                    <TextInput
+                      ref={fields.bindInput('reservationNote')}
+                      style={fields.inputStyle('reservationNote', styles.input, styles.textArea)}
+                      value={reservationNote}
+                      onChangeText={(value) => {
+                        setReservationNote(value);
+                        fields.clear('reservationNote');
+                      }}
+                      placeholder="Pay the reservation fee by GCash to…"
+                      multiline
+                      testID="onboarding-reservation-note"
+                    />
+                  </View>
+                </View>
+              ) : null}
+
+              <Text style={styles.label}>Photos (optional)</Text>
+              <FacilityPhotoField photos={photos} onChange={setPhotos} testID="onboarding-photo" />
+            </View>
+          )}
+
+          {step === 6 && (
+            <View style={styles.stepContent} testID="onboarding-step-6">
+              <Text style={styles.stepHeading}>Review & Submit</Text>
+
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Listing</Text>
+                <Text style={styles.reviewValue}>{locationName}</Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Address</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-address">
+                  {address.trim() || 'From the pin'}
+                </Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Type</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-type">
+                  {listingTypeLabel(listingType)}
+                </Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Hours</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-hours">
+                  {describeListingHours(openAllDay, opens, closes)}
+                </Text>
+              </View>
+              {areas.map((area) => (
+                <View
+                  key={area.key}
+                  style={styles.reviewItem}
+                  testID={`onboarding-review-area-${area.key}`}
+                >
+                  <Text style={styles.reviewLabel}>{area.name}</Text>
+                  <Text
+                    style={styles.reviewValue}
+                    testID={`onboarding-review-vehicles-${area.key}`}
+                  >
+                    {vehicleTypesLabel(
+                      area.vehicleTypes,
+                      VEHICLE_TYPE_LABELS,
+                      VEHICLE_TYPES.length
+                    )}
+                    {areaCapacityReview(area) ? ` · ${areaCapacityReview(area)}` : ''}
+                  </Text>
+                </View>
+              ))}
+              {freeParking ? (
+                <View style={styles.reviewItem}>
+                  <Text style={styles.reviewLabel}>Price</Text>
+                  <Text style={styles.reviewValue} testID="onboarding-review-price">
+                    Free
+                  </Text>
+                </View>
+              ) : (
+                rates.map((rate) => (
+                  <View
+                    key={rate.key}
+                    style={styles.reviewItem}
+                    testID={`onboarding-review-rate-${rate.key}`}
+                  >
+                    <Text style={styles.reviewLabel}>{rate.name}</Text>
+                    <Text
+                      style={styles.reviewValue}
+                      testID={rate.key === 'regular' ? 'onboarding-review-price' : undefined}
+                    >
+                      {describeDefaultRate(rate)} · {listingRateDaysLabel(rate.days)} ·{' '}
+                      {areas
+                        .filter((area) => rate.areaKeys.includes(area.key))
+                        .map((area) => area.name)
+                        .join(', ') || 'No area'}
+                    </Text>
+                  </View>
+                ))
+              )}
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>EV Charging</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-ev">
+                  {hasEvChargers ? 'Yes' : 'No'}
+                </Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Rules</Text>
+                <Text style={styles.reviewValue}>{rules.trim() || 'None'}</Text>
+              </View>
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Reservations</Text>
+                <Text style={styles.reviewValue} testID="onboarding-review-reservations">
+                  {allowReservations ? 'Requests allowed' : 'Requests off'}
+                </Text>
+              </View>
+              {allowReservations && reservationNote.trim() ? (
+                <View style={styles.reviewItem}>
+                  <Text style={styles.reviewLabel}>Note for drivers</Text>
+                  <Text style={styles.reviewValue} testID="onboarding-review-reservation-note">
+                    {reservationNote.trim()}
+                  </Text>
+                </View>
+              ) : null}
+              <View style={styles.reviewItem}>
+                <Text style={styles.reviewLabel}>Photos</Text>
+                {photos.length ? (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    {photos.map((item, index) => (
+                      <Image
+                        key={item.key}
+                        source={{ uri: item.uri }}
+                        style={styles.reviewThumb}
+                        testID={
+                          index === 0
+                            ? 'onboarding-photo-preview'
+                            : `onboarding-photo-preview-${index}`
+                        }
+                      />
+                    ))}
+                  </ScrollView>
+                ) : (
+                  <Text style={styles.reviewValue}>None</Text>
+                )}
+              </View>
+              {freeParking ? null : (
+                <View style={styles.reviewItem}>
+                  <Text style={styles.reviewLabel}>Payment</Text>
+                  <Text style={styles.reviewValue}>Cash only</Text>
+                </View>
+              )}
+
+              {isAdmin ? (
+                <View testID="onboarding-release">
+                  <View style={styles.switchRow}>
+                    <Text style={[styles.switchLabel, { flex: 1 }]}>Mark as verified</Text>
+                    <Switch
+                      value={verifyNow}
+                      onValueChange={setVerifyNow}
+                      disabled={!!createdLocationId}
+                      accessibilityLabel="Mark as verified"
+                      testID="onboarding-verify"
+                    />
+                  </View>
+                  <View style={styles.switchRow}>
+                    <Text style={[styles.switchLabel, { flex: 1 }]}>Publish now</Text>
+                    <Switch
+                      value={publishNow}
+                      onValueChange={setPublishNow}
+                      disabled={!!createdLocationId}
+                      accessibilityLabel="Publish now"
+                      testID="onboarding-publish"
+                    />
+                  </View>
+                </View>
+              ) : null}
+
+              <View style={styles.info}>
+                <Text style={styles.infoText} testID="onboarding-release-note">
+                  {listingReleaseNote(release)}
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {error ? (
+            <Text style={styles.error} testID="onboarding-error">
+              {error}
+            </Text>
+          ) : null}
+          {photoError && createdLocationId ? (
+            <View style={styles.photoRetry} testID="onboarding-photo-failed">
+              <Text style={styles.error}>{photoError}</Text>
+              <Button
+                title="Retry photo"
+                variant="outline"
                 onPress={handleFinish}
                 loading={submitting}
-                disabled={submitting}
-                testID="onboarding-retry"
-                style={{ flex: 1 }}
+                testID="onboarding-photo-retry"
               />
               <Button
-                title="Open listing"
+                title="Continue without photo"
                 variant="outline"
                 onPress={() => openListing(createdLocationId)}
                 disabled={submitting}
-                testID="onboarding-open-listing"
+                testID="onboarding-skip-photo"
               />
-            </>
-          )
-        ) : step < 5 ? (
-          <Button
-            title="Next"
-            onPress={handleNext}
-            testID="onboarding-next"
-            style={{ flex: 1, marginLeft: step > 1 ? theme.spacing.md : 0 }}
-          />
-        ) : (
-          <Button
-            title="Submit for Verification"
-            onPress={handleFinish}
-            loading={submitting}
-            disabled={submitting}
-            testID="onboarding-submit"
-            style={{ flex: 1, marginLeft: theme.spacing.md }}
-          />
-        )}
-      </View>
-    </ScrollView>
+            </View>
+          ) : null}
+
+          <View style={styles.navigation}>
+            {step > 1 && !createdLocationId && (
+              <Button title="Back" variant="outline" onPress={handleBack} disabled={submitting} />
+            )}
+            {createdLocationId ? (
+              photoError ? null : (
+                <>
+                  <Button
+                    title="Retry"
+                    onPress={handleFinish}
+                    loading={submitting}
+                    disabled={submitting}
+                    testID="onboarding-retry"
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title="Open listing"
+                    variant="outline"
+                    onPress={() => openListing(createdLocationId)}
+                    disabled={submitting}
+                    testID="onboarding-open-listing"
+                  />
+                </>
+              )
+            ) : step < LISTING_STEP_COUNT ? (
+              <Button
+                title="Next"
+                onPress={handleNext}
+                testID="onboarding-next"
+                style={{ flex: 1, marginLeft: step > 1 ? theme.spacing.md : 0 }}
+              />
+            ) : (
+              <Button
+                title={listingSubmitTitle(release.publish)}
+                onPress={handleFinish}
+                loading={submitting}
+                disabled={submitting}
+                testID="onboarding-submit"
+                style={{ flex: 1, marginLeft: theme.spacing.md }}
+              />
+            )}
+          </View>
+        </View>
+      </ScrollView>
+      <ListingRateSheet
+        rate={sheetRate}
+        areas={areas}
+        onClose={() => setSheetRate(null)}
+        onSave={saveRate}
+      />
+      <Modal
+        visible={!!rateToDelete}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRateToDelete(null)}
+      >
+        <View style={styles.dialogBackdrop}>
+          <View style={styles.dialog} testID="onboarding-rate-delete-dialog">
+            <Text style={styles.dialogTitle}>Delete '{rateToDelete?.name}'?</Text>
+            <Text style={styles.dialogBody}>This removes the rate from the listing.</Text>
+            <Button
+              title="Delete"
+              variant="danger"
+              onPress={() => {
+                if (!rateToDelete) return;
+                setRates((current) => current.filter((item) => item.key !== rateToDelete.key));
+                if (sheetRate?.key === rateToDelete.key) setSheetRate(null);
+                setRateToDelete(null);
+              }}
+              testID="onboarding-rate-delete-confirm"
+            />
+            <Button
+              title="Cancel"
+              variant="outline"
+              onPress={() => setRateToDelete(null)}
+              testID="onboarding-rate-delete-cancel"
+            />
+          </View>
+        </View>
+      </Modal>
+      <ListingLeaveDialog visible={leave.visible} onStay={leave.stay} onLeave={leave.leave} />
+    </>
   );
 }
 
@@ -570,6 +1072,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
+  },
+  centered: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   progress: {
     flexDirection: 'row',
@@ -592,6 +1098,53 @@ const styles = StyleSheet.create({
     color: theme.colors.text.secondary,
     textAlign: 'center',
     marginBottom: theme.spacing.xl,
+  },
+  dialogBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    padding: theme.spacing.lg,
+  },
+  dialog: {
+    backgroundColor: theme.colors.background,
+    borderRadius: 16,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+  },
+  dialogTitle: { ...theme.typography.h3 },
+  dialogBody: { ...theme.typography.body, color: theme.colors.text.secondary },
+  areaNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+  },
+  areaNameLabel: { ...theme.typography.body, fontWeight: '600', flex: 1 },
+  freeParkingRow: { marginBottom: theme.spacing.lg },
+  rateTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  rateName: { ...theme.typography.body, fontWeight: '600', flex: 1 },
+  rateFields: { gap: 2 },
+  rateField: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.text.secondary,
+    lineHeight: 18,
+  },
+  rateFieldLabel: { fontWeight: '600', color: theme.colors.text.primary },
+  areaCard: {
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: 12,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+    gap: theme.spacing.sm,
   },
   stepContent: {
     padding: theme.spacing.lg,
@@ -632,11 +1185,12 @@ const styles = StyleSheet.create({
     color: theme.colors.text.secondary,
     marginBottom: theme.spacing.md,
   },
-  reviewPhoto: {
-    width: '100%',
-    height: 160,
+  reviewThumb: {
+    width: 120,
+    height: 90,
     borderRadius: theme.borderRadius.md,
     backgroundColor: theme.colors.surfaceDark,
+    marginRight: theme.spacing.sm,
   },
   photoRetry: {
     paddingHorizontal: theme.spacing.lg,
@@ -694,11 +1248,5 @@ const styles = StyleSheet.create({
     ...theme.typography.body,
     color: theme.colors.danger,
     paddingHorizontal: theme.spacing.lg,
-  },
-  success: {
-    ...theme.typography.body,
-    color: theme.colors.success,
-    paddingHorizontal: theme.spacing.lg,
-    fontWeight: '600',
   },
 });

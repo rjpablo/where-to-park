@@ -1,0 +1,18 @@
+# Parkaboo. Public pages: Find Parking (/search), listings (/location/...), Privacy, Contact.
+User-agent: *
+Allow: /
+Disallow: /operator
+Disallow: /staff
+Disallow: /admin
+Disallow: /notifications
+Disallow: /sessions
+Disallow: /chat
+Disallow: /reserve
+Disallow: /profile
+Disallow: /accounts
+Disallow: /vehicles
+Disallow: /shortcuts
+Disallow: /auth
+Disallow: /oauth-callback
+
+Sitemap: https://parkaboo.expo.app/sitemap.xml

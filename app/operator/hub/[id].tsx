@@ -46,7 +46,7 @@ export default function ListingHubScreen() {
           supabase
             .from('locations')
             .select(
-              'id, name, verification_status, published, tracking_mode, available_count, free_spaces, marked_full, capacity, open_status, operator_id, availability_updated_at'
+              'id, name, verification_status, published, tracking_mode, available_count, free_spaces, marked_full, capacity, open_status, operator_id, availability_updated_at, is_free'
             )
             .eq('id', id)
             .is('deleted_at', null)
@@ -136,7 +136,7 @@ export default function ListingHubScreen() {
       <View style={styles.container} testID="hub-error">
         <Text style={styles.title}>Listing not found</Text>
         <Text style={styles.meta}>
-          {error || (location ? 'You do not staff this location.' : 'It may have been deleted.')}
+          {error || (location ? 'You do not staff this listing.' : 'It may have been deleted.')}
         </Text>
         <Button title="My listings" onPress={() => router.replace('/operator/listings')} />
       </View>
@@ -166,42 +166,50 @@ export default function ListingHubScreen() {
         {/* Availability first and the only primary button, for everyone (rj) */}
         <Button
           title="Availability"
+          icon="car-outline"
           onPress={() => go('/operator/availability', { locationId: location.id })}
           testID="hub-availability"
+        />
+        <Button
+          title="View listing"
+          icon="eye-outline"
+          variant="outline"
+          onPress={() => go('/location/[id]', { id: location.id })}
+          testID="hub-location"
         />
         {manage ? (
           <>
             <Button
-              title="Edit details and photos"
-              variant="outline"
-              onPress={() => go('/operator/edit/[id]', { id: location.id })}
-              testID="hub-edit"
-            />
-            <Button
               title="Areas"
+              icon="layers-outline"
               variant="outline"
               onPress={() => go('/operator/areas', { locationId: location.id })}
               testID="hub-areas"
             />
             <Button
               title="Rates"
+              icon="pricetag-outline"
               variant="outline"
               onPress={() => go('/operator/rates', { locationId: location.id })}
               testID="hub-rates"
             />
-            <Button
-              title="Fee presets"
-              variant="outline"
-              onPress={() =>
-                go('/operator/fees', {
-                  locationId: location.id,
-                  operatorId: location.operator_id,
-                })
-              }
-              testID="hub-fees"
-            />
+            {location.is_free ? null : (
+              <Button
+                title="Fee presets"
+                icon="receipt-outline"
+                variant="outline"
+                onPress={() =>
+                  go('/operator/fees', {
+                    locationId: location.id,
+                    operatorId: location.operator_id,
+                  })
+                }
+                testID="hub-fees"
+              />
+            )}
             <Button
               title="Staff"
+              icon="people-outline"
               variant="outline"
               onPress={() =>
                 go('/operator/staff', {
@@ -215,19 +223,24 @@ export default function ListingHubScreen() {
         ) : null}
         <Button
           title="Messages"
+          icon="chatbubble-outline"
           variant="outline"
           onPress={() => go('/operator/inbox', { locationId: location.id })}
           testID="hub-messages"
         />
-        <Button
-          title="View location details"
-          variant="outline"
-          onPress={() => go('/location/[id]', { id: location.id })}
-          testID="hub-location"
-        />
+        {manage ? (
+          <Button
+            title="Edit details"
+            icon="create-outline"
+            variant="outline"
+            onPress={() => go('/operator/edit/[id]', { id: location.id })}
+            testID="hub-edit"
+          />
+        ) : null}
         {canDeleteListing(role) ? (
           <Button
             title="Delete listing"
+            icon="trash-outline"
             variant="danger"
             onPress={openDelete}
             style={styles.deleteButton}
@@ -247,6 +260,7 @@ export default function ListingHubScreen() {
                 </Text>
                 <Button
                   title="Open Availability"
+                  icon="car-outline"
                   variant="outline"
                   onPress={openSessions}
                   testID="delete-open-sessions"

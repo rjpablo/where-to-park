@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,23 +8,26 @@ import {
   TextInput,
   TouchableOpacity,
   Platform,
+  Modal,
   useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/Button';
 import { AvailabilityBadge } from '../../src/components/AvailabilityBadge';
 import { freeSpaces } from '../../src/lib/availability';
-import { listingAvailability, sortAreas, vehicleTypesLabel, type Area } from '../../src/lib/areas';
-import { VEHICLE_TYPE_LABELS } from '../../src/lib/searchFilters';
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
 import { formatPeso } from '../../src/utils/formatters';
 import { rateSummary } from '../../src/lib/rates';
+import { groupRatesByArea, ratesForListing, showAreaHeadings } from '../../src/lib/areaRates';
 import { reservationsAllowed } from '../../src/lib/reservations';
+import { OvernightSetting } from '../../src/components/OvernightSetting';
 import {
   deleteReviewPhoto,
   locationPhotoPublicUrl,
   reviewPhotoPublicUrl,
+  uploadLocationPhoto,
   uploadReviewPhoto,
 } from '../../src/lib/storageUpload';
 import {
@@ -34,8 +37,17 @@ import {
   reviewPhotoFilename,
   sortReviewPhotos,
 } from '../../src/lib/reviewPhotos';
-import { pickProcessedImage, processWebFile } from '../../src/utils/processImage';
+import {
+  pickProcessedImage,
+  pickProcessedImages,
+  processWebFile,
+  type ProcessedImage,
+} from '../../src/utils/processImage';
+import { describeListingHours } from '../../src/lib/listingHours';
 import { theme } from '../../src/lib/theme';
+import { showToast } from '../../src/stores/toastStore';
+import { Ionicons } from '@expo/vector-icons';
+import { EV_COLOR, EV_ICON, EV_LABEL } from '../../src/lib/ev';
 import { embeddedOne } from '../../src/lib/embed';
 import { useListingViewers } from '../../src/hooks/useListingViewers';
 import { useAvailabilityChanges } from '../../src/hooks/useAvailabilityChanges';
@@ -43,14 +55,26 @@ import { LIVE_REFRESH_DEBOUNCE_MS } from '../../src/lib/liveAvailability';
 import { viewersLabel } from '../../src/lib/viewerPresence';
 import { parseGeogPoint } from '../../src/lib/geog';
 import { openNavigation } from '../../src/lib/openNavigation';
+import { listingViewSource } from '../../src/lib/activity';
+import { logActivity } from '../../src/lib/activityLog';
 import { ImageCarousel, type CarouselImage } from '../../src/components/ImageCarousel';
 import { DETAIL_TABS, gridCellSize, tabLabel, type DetailTab } from '../../src/lib/detailTabs';
 import { formatListingRating } from '../../src/lib/rating';
 import {
+  canManageListingPhotos,
   collectionImages,
   FROM_REVIEW_LABEL,
+  listingPhotoWrites,
+  reorderListingPhotos,
   type CollectionImage,
 } from '../../src/lib/photoCollection';
+import { ListingPhotoGrid } from '../../src/components/ListingPhotoGrid';
+import { showListingReport } from '../../src/lib/listingReport';
+import {
+  listingPhotoDrafts,
+  listingPhotoRoom,
+  MAX_LISTING_PHOTOS,
+} from '../../src/lib/listingPhotos';
 import { useSearchStore } from '../../src/stores/searchStore';
 import { formatDistance, formatDuration } from '../../src/utils/formatters';
 import {
@@ -63,7 +87,8 @@ import {
 } from '../../src/lib/listingEta';
 import * as ExpoLocation from 'expo-location';
 import { navigateLabel, preferredNavApp } from '../../src/lib/navigation';
-import { useBottomInset } from '../../src/hooks/useBottomInset';
+import { useBannerSlot } from '../../src/hooks/useBannerSlot';
+import { AdBanner } from '../../src/components/AdBanner';
 import { Avatar } from '../../src/components/Avatar';
 import { loadShortcuts, useShortcutsStore } from '../../src/stores/shortcutsStore';
 
@@ -73,10 +98,14 @@ const collectionUrl = (source: string, path: string) =>
   source === 'review' ? reviewPhotoPublicUrl(path) : locationPhotoPublicUrl(path);
 
 export default function LocationDetailScreen() {
-  // Edge-to-edge: the content ends just above the navigation bar (one inset).
-  const bottomInset = useBottomInset(0);
+  // Edge-to-edge: the content ends just above the navigation bar (one inset). With the
+  // bottom banner ad showing, the content stops a gap above the ad so the ad is never
+  // mistaken for one of the listing's buttons.
+  const { contentInset: bottomInset, onBannerShownChange } = useBannerSlot(0, theme.spacing.lg);
+  const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { id } = useLocalSearchParams();
+  const { id, from } = useLocalSearchParams<{ id?: string; from?: string | string[] }>();
+  const loggedViewIdRef = useRef<string | null>(null);
   const { user, initialize } = useAuthStore();
   const shortcutItems = useShortcutsStore((s) => s.items);
   const addShortcut = useShortcutsStore((s) => s.add);
@@ -124,6 +153,13 @@ export default function LocationDetailScreen() {
   } | null>(null);
   const [reportReason, setReportReason] = useState('Inaccurate rates');
   const [reportNotice, setReportNotice] = useState<string | null>(null);
+  const [canManagePhotos, setCanManagePhotos] = useState(false);
+  const [worksListing, setWorksListing] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoNotice, setPhotoNotice] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<CollectionImage | null>(null);
+  const [photoDragging, setPhotoDragging] = useState(false);
+  const photoFileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     initialize();
@@ -132,6 +168,40 @@ export default function LocationDetailScreen() {
     // Reload when the route id changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  useEffect(() => {
+    const operatorId = location?.operator_id;
+    const locationId = location?.id ? String(location.id) : '';
+    const profileId = user?.id;
+    if (!operatorId || !profileId || !locationId) {
+      setCanManagePhotos(false);
+      setWorksListing(false);
+      return;
+    }
+    let cancelled = false;
+    setCanManagePhotos(false);
+    setWorksListing(false);
+    supabase
+      .from('operator_members')
+      .select('role, location_ids')
+      .eq('operator_id', operatorId)
+      .eq('profile_id', profileId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        const member = error
+          ? null
+          : {
+              role: data?.role as string | undefined,
+              locationIds: data?.location_ids as string[] | null,
+            };
+        setCanManagePhotos(!error && canManageListingPhotos(member?.role));
+        setWorksListing(!showListingReport(true, member, locationId));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [location?.operator_id, location?.id, user?.id]);
 
   const submitReview = async () => {
     setReviewNotice(null);
@@ -163,8 +233,13 @@ export default function LocationDetailScreen() {
         }
       }
       setStagedPhotos(left);
+      logActivity('listing_review_submit', {
+        locationId: typeof id === 'string' ? id : null,
+        metadata: { rating, photos: stagedPhotos.length },
+      });
       const saved = data.booked_via_app ? 'Review saved · Booked via app' : 'Review saved';
-      setReviewNotice(photoError ? `${saved} · ${photoError}` : saved);
+      showToast(saved, 'success');
+      setReviewNotice(photoError);
       await loadLocation();
     } finally {
       setReviewBusy(false);
@@ -221,7 +296,11 @@ export default function LocationDetailScreen() {
       setReportNotice(rpcError?.message || String(data?.error));
       return;
     }
-    setReportNotice('Report sent');
+    logActivity('listing_report_submit', {
+      locationId: typeof id === 'string' ? id : null,
+      metadata: { target: reportTarget.type === 'location' ? 'listing' : 'review' },
+    });
+    showToast('Report sent', 'success');
     setReportTarget(null);
   };
 
@@ -251,7 +330,7 @@ export default function LocationDetailScreen() {
 
   const loadLocation = async () => {
     if (!id) {
-      setError('No location ID provided');
+      setError('No listing ID provided');
       setLoading(false);
       return;
     }
@@ -294,9 +373,17 @@ export default function LocationDetailScreen() {
       setOwner(ownerRow ?? null);
       // Deleted (or never existing) listings: show 'Listing not found', not an error.
       setLocation(data || null);
+      if (data?.id && loggedViewIdRef.current !== data.id) {
+        loggedViewIdRef.current = data.id;
+        const fallback = Platform.OS === 'web' && !from ? 'shared_link' : 'direct';
+        logActivity('listing_view', {
+          locationId: data.id,
+          source: listingViewSource(from, fallback),
+        });
+      }
     } catch (err: any) {
       console.error('Load location error:', err);
-      setError(err.message || 'Failed to load location');
+      setError(err.message || 'Failed to load the listing');
     } finally {
       setLoading(false);
     }
@@ -341,9 +428,15 @@ export default function LocationDetailScreen() {
       const err = hasShortcut
         ? await removeShortcutFor(location.id)
         : await addShortcut({ id: location.id, name: location.name });
-      setShortcutNotice(
-        err || (hasShortcut ? 'Shortcut removed' : 'Added to Shortcuts in the menu')
-      );
+      if (err) setShortcutNotice(err);
+      else {
+        setShortcutNotice(null);
+        logActivity(hasShortcut ? 'listing_shortcut_remove' : 'listing_shortcut_add', {
+          locationId: location.id,
+          source: 'details',
+        });
+        showToast(hasShortcut ? 'Shortcut removed' : 'Added to Shortcuts in the menu', 'success');
+      }
     } finally {
       setShortcutBusy(false);
     }
@@ -381,6 +474,161 @@ export default function LocationDetailScreen() {
       (location?.location_photos ?? []).map((p: any) => ({ ...p, source: 'listing' })),
       collectionUrl
     );
+  const listingGallery = galleryImages.filter((img) => !img.fromReview);
+  const photoRoom = listingPhotoRoom(listingGallery.length);
+  const hoursLine = location
+    ? describeListingHours(location.open_all_day, location.opens_at, location.closes_at)
+    : '';
+
+  const reloadPhotos = async () => {
+    const { data: photoRows, error: photoError } = await supabase
+      .from('listing_photo_collection')
+      .select('id, source, storage_path, review_id, source_rank, cover_rank, sort_order, created_at')
+      .eq('location_id', id);
+    if (!photoError) setCollection(collectionImages(photoRows, collectionUrl));
+  };
+
+  const saveListingOrder = async (images: CollectionImage[]) => {
+    const writes = listingPhotoWrites(images.filter((img) => !img.fromReview).map((img) => img.id));
+    const ordered = [
+      ...writes.filter((row) => !row.isCover),
+      ...writes.filter((row) => row.isCover),
+    ];
+    for (const row of ordered) {
+      const { error: updateError } = await supabase
+        .from('location_photos')
+        .update({ sort_order: row.sortOrder, is_cover: row.isCover })
+        .eq('id', row.id);
+      if (updateError) throw updateError;
+    }
+  };
+
+  const reorderPhotos = async (from: number, to: number) => {
+    const next = reorderListingPhotos(galleryImages, from, to);
+    if (next === galleryImages) return;
+    setPhotoBusy(true);
+    setPhotoNotice(null);
+    setCollection(next);
+    try {
+      await saveListingOrder(next);
+    } catch {
+      setPhotoNotice('Could not reorder the photos.');
+      await reloadPhotos();
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const addListingPhotos = async (images: ProcessedImage[]) => {
+    const room = listingPhotoRoom(listingGallery.length);
+    const drafts = listingPhotoDrafts(images.slice(0, room), listingGallery.length);
+    if (!drafts.length) {
+      setPhotoNotice(`A listing can have ${MAX_LISTING_PHOTOS} photos.`);
+      return;
+    }
+    setPhotoBusy(true);
+    setPhotoNotice(null);
+    let failed = false;
+    try {
+      for (let i = 0; i < drafts.length; i++) {
+        const draft = drafts[i];
+        const uploaded = await uploadLocationPhoto({
+          locationId: String(id),
+          filename: draft.filename,
+          base64: draft.base64,
+          contentType: draft.contentType,
+          isCover: listingGallery.length === 0 && i === 0,
+        });
+        if (uploaded.error || !uploaded.photoId) {
+          setPhotoNotice(uploaded.error || 'Could not add the photo.');
+          failed = true;
+          break;
+        }
+        const { error: orderError } = await supabase
+          .from('location_photos')
+          .update({
+            sort_order: listingGallery.length + i,
+            is_cover: listingGallery.length === 0 && i === 0,
+          })
+          .eq('id', uploaded.photoId);
+        if (orderError) {
+          setPhotoNotice('Could not add the photo.');
+          failed = true;
+          break;
+        }
+      }
+      if (!failed && images.length > room) {
+        setPhotoNotice(`A listing can have ${MAX_LISTING_PHOTOS} photos.`);
+      }
+      await reloadPhotos();
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const pickListingPhotos = async () => {
+    if (photoRoom < 1) {
+      setPhotoNotice(`A listing can have ${MAX_LISTING_PHOTOS} photos.`);
+      return;
+    }
+    setPhotoNotice(null);
+    setPhotoBusy(true);
+    try {
+      const next = await pickProcessedImages(photoRoom);
+      setPhotoBusy(false);
+      if (next.length) await addListingPhotos(next);
+    } catch (err: any) {
+      setPhotoNotice(err.message || 'Could not open the photo library');
+      setPhotoBusy(false);
+    }
+  };
+
+  const onPickListingFiles = async (event: any) => {
+    const files = Array.from((event?.target?.files || []) as FileList);
+    if (event?.target) event.target.value = '';
+    if (!files.length) return;
+    if (photoRoom < 1) {
+      setPhotoNotice(`A listing can have ${MAX_LISTING_PHOTOS} photos.`);
+      return;
+    }
+    setPhotoBusy(true);
+    try {
+      const images = [];
+      for (const file of files.slice(0, photoRoom)) {
+        images.push(await processWebFile(file));
+      }
+      setPhotoBusy(false);
+      await addListingPhotos(images);
+    } catch (err: any) {
+      setPhotoNotice(err.message || 'Could not process photo');
+      setPhotoBusy(false);
+    }
+  };
+
+  const deleteListingPhoto = async (photo: CollectionImage) => {
+    if (photo.fromReview) return;
+    setPhotoBusy(true);
+    setPhotoNotice(null);
+    const path = photo.storagePath.replace(/^location-photos\//, '').replace(/^\//, '');
+    const { error: deleteError } = await supabase
+      .from('location_photos')
+      .delete()
+      .eq('id', photo.id);
+    if (deleteError) {
+      setPhotoNotice('Could not delete the photo.');
+      setPhotoBusy(false);
+      return;
+    }
+    if (path) await supabase.storage.from('location-photos').remove([path]);
+    try {
+      await saveListingOrder(galleryImages.filter((img) => img.id !== photo.id));
+    } catch {
+      setPhotoNotice('Could not update the remaining photos.');
+    }
+    setPendingDelete(null);
+    await reloadPhotos();
+    setPhotoBusy(false);
+  };
 
   const ratingStats = Array.isArray(location?.location_rating_stats)
     ? location.location_rating_stats[0]
@@ -413,8 +661,48 @@ export default function LocationDetailScreen() {
   const navApp = preferredNavApp(user?.preferred_nav_app);
   const openNav = async () => {
     const { lat, lng } = coords();
+    if (location?.id) {
+      logActivity('listing_navigate', {
+        locationId: location.id,
+        source: 'details',
+        metadata: { nav_app: navApp },
+      });
+    }
     await openNavigation(navApp, { lat, lng, name: location?.name });
   };
+
+  const selectTab = (next: DetailTab) => {
+    setTab(next);
+    if ((next === 'reviews' || next === 'photos') && location?.id) {
+      logActivity('listing_tab_view', {
+        locationId: location.id,
+        source: 'details',
+        metadata: { tab: next },
+      });
+    }
+  };
+
+  const openPhotoViewer = (
+    images: CarouselImage[],
+    start: number,
+    source: 'gallery' | 'reviews' | 'photos'
+  ) => {
+    setCarousel({ images, start });
+    if (location?.id) {
+      logActivity('listing_photo_open', {
+        locationId: location.id,
+        source,
+        metadata: { index: start, count: images.length },
+      });
+    }
+  };
+
+  const renderRateItem = (rate: any) => (
+    <View key={rate.id} style={styles.rateItem}>
+      <Text style={styles.rateType}>{rate.name || rate.rate_type}</Text>
+      <Text style={styles.ratePrice}>{rateSummary(rate, formatPeso) ?? 'Contact for rates'}</Text>
+    </View>
+  );
 
   if (loading) {
     return (
@@ -444,156 +732,152 @@ export default function LocationDetailScreen() {
   }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={bottomInset}
-      testID="location-ready"
-    >
-      {/* Photo Gallery or Placeholder */}
-      {galleryImages.length > 0 ? (
-        <ScrollView horizontal style={styles.photoGallery}>
-          {galleryImages.map((img, i) => (
-            <TouchableOpacity
-              key={img.key}
-              onPress={() => setCarousel({ images: galleryImages, start: i })}
-              accessibilityRole="imagebutton"
-              accessibilityLabel={`Photo ${i + 1} of ${galleryImages.length}`}
-              testID={`listing-photo-${i}`}
-            >
-              <Image source={{ uri: img.uri }} style={styles.photo} />
-              {img.fromReview ? (
-                <Text style={styles.fromReview} testID={`listing-photo-from-review-${i}`}>
-                  {FROM_REVIEW_LABEL}
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={bottomInset}
+        scrollEnabled={!photoDragging}
+        testID="location-ready"
+      >
+        {/* Photo Gallery or Placeholder */}
+        {galleryImages.length > 0 ? (
+          <ScrollView horizontal style={styles.photoGallery}>
+            {galleryImages.map((img, i) => (
+              <TouchableOpacity
+                key={img.key}
+                onPress={() => openPhotoViewer(galleryImages, i, 'gallery')}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`Photo ${i + 1} of ${galleryImages.length}`}
+                testID={`listing-photo-${i}`}
+              >
+                <Image source={{ uri: img.uri }} style={styles.photo} />
+                {img.fromReview ? (
+                  <Text style={styles.fromReview} testID={`listing-photo-from-review-${i}`}>
+                    {FROM_REVIEW_LABEL}
+                  </Text>
+                ) : null}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={styles.photoPlaceholder}>
+            <Text style={styles.photoPlaceholderText}>📷 No photos available</Text>
+          </View>
+        )}
+
+        <View style={styles.content}>
+          <View style={styles.header}>
+            <View style={styles.titleRow}>
+              <Text style={styles.title}>{location.name}</Text>
+              {location.is_free ? (
+                <Text style={styles.freeBadge} testID="listing-free">
+                  Free
                 </Text>
               ) : null}
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      ) : (
-        <View style={styles.photoPlaceholder}>
-          <Text style={styles.photoPlaceholderText}>📷 No photos available</Text>
-        </View>
-      )}
-
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Text style={styles.title}>{location.name}</Text>
-          <TouchableOpacity
-            onPress={() => setTab('reviews')}
-            accessibilityRole="button"
-            accessibilityLabel={`${ratingText}. Show reviews`}
-            style={styles.headerRating}
-            testID="header-rating"
-          >
-            <Text style={[styles.headerRatingText, !reviewCount && styles.headerNotRated]}>
-              {ratingText}
-            </Text>
-          </TouchableOpacity>
-          <Text style={styles.address}>{location.address}</Text>
-          {distanceLine ? (
-            <Text style={styles.distance} numberOfLines={2} testID="listing-distance">
-              {distanceLine}
-            </Text>
-          ) : null}
-          {owner ? (
-            <View style={styles.listedBy} testID="listing-owner">
-              <Avatar
-                url={owner.avatar_url}
-                size={24}
-                name={owner.display_name}
-                testID="listing-owner-avatar"
-              />
-              <Text style={styles.listedByText} numberOfLines={1}>
-                Listed by {owner.display_name || 'the owner'}
-              </Text>
-            </View>
-          ) : null}
-          <Text
-            style={styles.viewers}
-            accessibilityLabel={`${viewers} ${viewers === 1 ? 'person' : 'people'} viewing now`}
-            accessibilityLiveRegion="polite"
-            testID="listing-viewers"
-          >
-            {viewersLabel(viewers)}
-          </Text>
-
-          <View style={styles.availability}>
-            <AvailabilityBadge
-              trackingMode={location.tracking_mode}
-              availableCount={location.free_spaces === null ? null : freeSpaces(location)}
-              openStatus={location.listing_full == null ? undefined : !location.listing_full}
-              updatedAt={location.availability_updated_at}
-              staleThresholdMin={location.stale_after_min}
-            />
-          </View>
-          {/* rj t139u: with several areas, each one's availability and vehicle types. */}
-          {(location.areas || []).length > 1 ? (
-            <View style={styles.areaList} testID="location-areas">
-              {sortAreas(location.areas as Area[]).map((a) => (
-                <Text key={a.id} style={styles.areaLine} testID={`location-area-${a.name}`}>
-                  {a.name}:{' '}
-                  {a.monitored
-                    ? a.area_full
-                      ? 'Full'
-                      : listingAvailability(a.area_free, true).text
-                    : a.marked_full
-                      ? 'Full'
-                      : 'Available'}
-                  {a.vehicle_types?.length
-                    ? ` · ${vehicleTypesLabel(a.vehicle_types, VEHICLE_TYPE_LABELS)} only`
-                    : ''}
-                </Text>
-              ))}
-            </View>
-          ) : null}
-
-          <View style={styles.listingActions}>
-            <TouchableOpacity
-              onPress={toggleShortcut}
-              disabled={shortcutBusy}
-              style={[styles.actionChip, hasShortcut && styles.actionChipOn]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: hasShortcut }}
-              testID="shortcut-toggle"
-            >
-              <Text style={[styles.actionChipText, hasShortcut && styles.actionChipTextOn]}>
-                {hasShortcut ? '★ Remove shortcut' : '☆ Add shortcut'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-          {shortcutNotice ? (
-            <Text style={styles.shortcutNotice} testID="shortcut-notice">
-              {shortcutNotice}
-            </Text>
-          ) : null}
-        </View>
-
-        <View style={styles.tabs} accessibilityRole="tablist" testID="details-tabs">
-          {DETAIL_TABS.map((t) => (
-            <TouchableOpacity
-              key={t.key}
-              style={[styles.tab, tab === t.key && styles.tabActive]}
-              onPress={() => setTab(t.key)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab === t.key }}
-              testID={`tab-${t.key}`}
-            >
+              {/* PAD-9: EV chargers indicator. */}
+              {location.has_ev_chargers ? (
+                <View
+                  style={styles.evBadge}
+                  accessibilityLabel="Has EV chargers"
+                  testID="listing-ev"
+                >
+                  <Ionicons name={EV_ICON} size={14} color={EV_COLOR} />
+                  <Text style={styles.evBadgeText}>{EV_LABEL}</Text>
+                </View>
+              ) : null}
               <Text
-                style={[styles.tabText, tab === t.key && styles.tabTextActive]}
-                numberOfLines={1}
+                style={[
+                  styles.verifyBadge,
+                  location.verification_status === 'verified'
+                    ? styles.verifyBadgeOn
+                    : styles.verifyBadgeOff,
+                ]}
+                testID={
+                  location.verification_status === 'verified'
+                    ? 'listing-verified'
+                    : 'listing-unverified'
+                }
               >
-                {tabLabel(t.key, reviewCount, galleryImages.length)}
+                {location.verification_status === 'verified' ? 'Verified' : 'Unverified'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => selectTab('reviews')}
+              accessibilityRole="button"
+              accessibilityLabel={`${ratingText}. Show reviews`}
+              style={styles.headerRating}
+              testID="header-rating"
+            >
+              <Text style={[styles.headerRatingText, !reviewCount && styles.headerNotRated]}>
+                {ratingText}
               </Text>
             </TouchableOpacity>
-          ))}
-        </View>
+            {hoursLine ? (
+              <Text style={styles.address} testID="location-hours">
+                {hoursLine}
+              </Text>
+            ) : null}
+            {distanceLine ? (
+              <Text style={styles.distance} numberOfLines={2} testID="listing-distance">
+                {distanceLine}
+              </Text>
+            ) : null}
+            <Text
+              style={styles.viewers}
+              accessibilityLabel={`${viewers} ${viewers === 1 ? 'person' : 'people'} viewing now`}
+              accessibilityLiveRegion="polite"
+              testID="listing-viewers"
+            >
+              {viewersLabel(viewers)}
+            </Text>
 
-        {tab === 'overview' ? (
-          <View testID="tab-panel-overview">
+            <View style={styles.availability}>
+              <AvailabilityBadge
+                trackingMode={location.tracking_mode}
+                availableCount={location.free_spaces === null ? null : freeSpaces(location)}
+                openStatus={location.listing_full == null ? undefined : !location.listing_full}
+                updatedAt={location.availability_updated_at}
+                staleThresholdMin={location.stale_after_min}
+              />
+            </View>
+
+            <View style={styles.listingActions}>
+              <TouchableOpacity
+                onPress={toggleShortcut}
+                disabled={shortcutBusy}
+                style={[styles.actionChip, hasShortcut && styles.actionChipOn]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: hasShortcut }}
+                testID="shortcut-toggle"
+              >
+                <Text style={[styles.actionChipText, hasShortcut && styles.actionChipTextOn]}>
+                  {hasShortcut ? '★ Remove shortcut' : '☆ Add shortcut'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+            {shortcutNotice ? (
+              <Text style={styles.shortcutNotice} testID="shortcut-notice">
+                {shortcutNotice}
+              </Text>
+            ) : null}
+            <Button
+              title={navigateLabel(navApp)}
+              icon="navigate-outline"
+              onPress={openNav}
+              testID="navigate"
+              style={{ marginTop: theme.spacing.md, marginBottom: theme.spacing.sm }}
+            />
             {reservationsAllowed(location.location_policies) ? (
               <Button
                 title="Reserve a spot"
+                variant="outline"
                 onPress={() => {
+                  if (location?.id) {
+                    logActivity('listing_reserve_start', {
+                      locationId: location.id,
+                      source: 'details',
+                    });
+                  }
                   const path = `/reserve/${id}`;
                   if (!user) router.push(`/auth?next=${encodeURIComponent(path)}` as never);
                   else router.push(path as never);
@@ -601,344 +885,503 @@ export default function LocationDetailScreen() {
                 testID="reserve-spot"
                 style={{ marginBottom: theme.spacing.sm }}
               />
-            ) : (
-              <Text style={styles.reservationsOff} testID="reservations-not-allowed">
-                Reservations not allowed
-              </Text>
-            )}
+            ) : null}
             <Button
-              title={navigateLabel(navApp)}
-              onPress={openNav}
-              testID="navigate"
-              style={{ marginBottom: theme.spacing.sm }}
-            />
-            <Button
-              title="Message"
+              title="Open Chat"
+              icon="chatbubble-outline"
               variant="outline"
               onPress={() => router.push(`/chat/${id}`)}
               testID="location-message"
-              style={{ marginBottom: theme.spacing.sm }}
             />
-            {user ? (
-              <Button
-                title="Report listing"
-                variant="outline"
-                onPress={() => {
-                  setReportTarget({ type: 'location', id: String(id) });
-                  setReportReason('Inaccurate rates');
-                }}
-                testID="report-listing"
-                style={{ marginBottom: theme.spacing.lg }}
-              />
-            ) : null}
+          </View>
+
+          <View style={styles.tabs} accessibilityRole="tablist" testID="details-tabs">
+            {DETAIL_TABS.map((t) => (
+              <TouchableOpacity
+                key={t.key}
+                style={[styles.tab, tab === t.key && styles.tabActive]}
+                onPress={() => selectTab(t.key)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: tab === t.key }}
+                testID={`tab-${t.key}`}
+              >
+                <Text
+                  style={[styles.tabText, tab === t.key && styles.tabTextActive]}
+                  numberOfLines={1}
+                >
+                  {tabLabel(t.key, reviewCount, galleryImages.length)}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {tab === 'overview' ? (
+            <View testID="tab-panel-overview">
+              {owner ? (
+                <View style={styles.listedBy} testID="listing-owner">
+                  <Avatar
+                    url={owner.avatar_url}
+                    size={24}
+                    name={owner.display_name}
+                    testID="listing-owner-avatar"
+                  />
+                  <Text style={styles.listedByText} numberOfLines={1}>
+                    Listed by {owner.display_name || 'the owner'}
+                  </Text>
+                </View>
+              ) : null}
+              {location.address ? (
+                <View style={styles.section} testID="listing-address">
+                  <Text style={styles.sectionTitle}>Address</Text>
+                  <Text style={styles.policyText}>{location.address}</Text>
+                </View>
+              ) : null}
+              {reservationsAllowed(location.location_policies) ? null : (
+                <Text style={styles.reservationsOff} testID="reservations-not-allowed">
+                  Reservations not allowed
+                </Text>
+              )}
+
+              {/* Rates */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Rates</Text>
+                {location.is_free ? (
+                  <Text style={styles.placeholderText} testID="rates-free">
+                    Free parking
+                  </Text>
+                ) : (location.rates || []).some((r: any) => r.active && !r.deleted_at) ? (
+                  // The seeded default is left out once every area has a rate of its own.
+                  (() => {
+                    const areas = location.areas || [];
+                    const listed = ratesForListing(
+                      (location.rates || []).filter((r: any) => r.active && !r.deleted_at),
+                      areas
+                    );
+                    if (!listed.length) {
+                      return (
+                        <Text style={styles.placeholderText}>Contact the listing for rates</Text>
+                      );
+                    }
+                    if (!showAreaHeadings(areas)) return listed.map(renderRateItem);
+                    const g = groupRatesByArea(listed, areas);
+                    return (
+                      <>
+                        {g.defaults.map(renderRateItem)}
+                        {g.sections
+                          .filter((sec) => sec.rates.length > 0)
+                          .map((sec) => (
+                            <View key={sec.area.id} testID={`rates-area-${sec.area.name}`}>
+                              <Text style={styles.rateAreaTitle}>{sec.area.name}</Text>
+                              {sec.rates.map(renderRateItem)}
+                            </View>
+                          ))}
+                      </>
+                    );
+                  })()
+                ) : (
+                  <Text style={styles.placeholderText}>Contact the listing for rates</Text>
+                )}
+              </View>
+
+              {location.is_free ? null : (
+                <OvernightSetting
+                  locationId={String(id)}
+                  operatorId={location.operator_id}
+                  policy={
+                    Array.isArray(location.location_policies)
+                      ? location.location_policies[0]
+                      : location.location_policies
+                  }
+                  userId={userId}
+                  onSaved={loadLocation}
+                />
+              )}
+
+              {/* Rules & Policies */}
+              {location.location_policies?.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>Rules & Policies</Text>
+                  {location.location_policies.map((policy: any) => (
+                    <Text key={policy.id} style={styles.policyText}>
+                      • {policy.label}: {policy.value_text}
+                    </Text>
+                  ))}
+                </View>
+              )}
+
+              {/* Contact */}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Contact</Text>
+                <Text style={styles.contactText}>{location.contact || 'No contact provided'}</Text>
+              </View>
+            </View>
+          ) : null}
+
+          {tab === 'reviews' ? (
+            <View testID="tab-panel-reviews">
+              <View style={styles.section}>
+                {/* Write a review, above the reviews list */}
+                {user ? (
+                  <View style={styles.reviewForm} testID="review-form">
+                    <Text style={styles.sectionTitle}>Write a review</Text>
+                    <View style={styles.ratingRow}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Button
+                          key={n}
+                          title={`${n}`}
+                          size="small"
+                          variant={rating === n ? 'primary' : 'outline'}
+                          onPress={() => setRating(n)}
+                          testID={`review-rating-${n}`}
+                        />
+                      ))}
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      value={comment}
+                      onChangeText={setComment}
+                      placeholder="How was parking here?"
+                      testID="review-comment"
+                    />
+                    {(() => {
+                      const mine = location.reviews?.find((r: any) => r.author_id === user.id);
+                      const saved = sortReviewPhotos<any>(mine?.review_photos);
+                      const room = photosLeft(saved.length, stagedPhotos.length);
+                      return (
+                        <View style={styles.formPhotos} testID="review-form-photos">
+                          {saved.length + stagedPhotos.length > 0 ? (
+                            <View style={styles.thumbRow}>
+                              {saved.map((p: any) => (
+                                <View key={p.id}>
+                                  <Image
+                                    source={{ uri: reviewPhotoPublicUrl(p.storage_path) || '' }}
+                                    style={styles.thumb}
+                                    resizeMode="cover"
+                                  />
+                                  <TouchableOpacity
+                                    style={styles.thumbRemove}
+                                    onPress={() => removeSavedPhoto(p)}
+                                    accessibilityLabel="Remove photo"
+                                    testID={`review-photo-remove-${p.id}`}
+                                  >
+                                    <Text style={styles.thumbRemoveText}>✕</Text>
+                                  </TouchableOpacity>
+                                </View>
+                              ))}
+                              {stagedPhotos.map((p) => (
+                                <View key={p.key}>
+                                  <Image
+                                    source={{ uri: p.uri }}
+                                    style={[styles.thumb, styles.thumbStaged]}
+                                    resizeMode="cover"
+                                  />
+                                  <TouchableOpacity
+                                    style={styles.thumbRemove}
+                                    onPress={() =>
+                                      setStagedPhotos((prev) => prev.filter((x) => x.key !== p.key))
+                                    }
+                                    accessibilityLabel="Remove photo"
+                                    testID="review-photo-unstage"
+                                  >
+                                    <Text style={styles.thumbRemoveText}>✕</Text>
+                                  </TouchableOpacity>
+                                </View>
+                              ))}
+                            </View>
+                          ) : null}
+                          {Platform.OS === 'web' ? (
+                            <input
+                              type="file"
+                              accept="image/*"
+                              multiple
+                              data-testid="review-photo-file"
+                              style={{ display: 'none' }}
+                              onChange={(e) => {
+                                const files = Array.from(e.target.files || []);
+                                e.target.value = '';
+                                onReviewFiles(files, room);
+                              }}
+                            />
+                          ) : null}
+                          <Button
+                            title={`Add photos (${saved.length + stagedPhotos.length}/${REVIEW_PHOTO_MAX})`}
+                            size="small"
+                            variant="outline"
+                            onPress={addReviewPhoto}
+                            disabled={room === 0 || reviewBusy}
+                            testID="review-add-photo"
+                          />
+                          {stagedPhotos.length > 0 ? (
+                            <Text style={styles.formPhotosHint}>
+                              Photos are added when you submit the review
+                            </Text>
+                          ) : null}
+                        </View>
+                      );
+                    })()}
+                    <Button
+                      title={reviewBusy ? 'Saving…' : 'Submit review'}
+                      onPress={submitReview}
+                      disabled={reviewBusy}
+                      testID="review-submit"
+                    />
+                    {reviewNotice ? <Text style={styles.reviewNotice}>{reviewNotice}</Text> : null}
+                  </View>
+                ) : (
+                  <Button
+                    title="Sign in to review"
+                    variant="outline"
+                    onPress={() => router.push('/auth')}
+                    style={styles.reviewSignIn}
+                    testID="review-sign-in"
+                  />
+                )}
+
+                {/* Reviews */}
+                {(() => {
+                  const stats = Array.isArray(location.location_rating_stats)
+                    ? location.location_rating_stats[0]
+                    : location.location_rating_stats;
+                  const count = Number(stats?.review_count ?? location.reviews?.length ?? 0);
+                  const avg = Number(stats?.avg_rating ?? 0);
+                  return (
+                    <>
+                      <Text style={styles.sectionTitle} testID="reviews-heading">
+                        Reviews ({count})
+                      </Text>
+                      {count > 0 && avg > 0 ? (
+                        <View style={styles.ratingDisplay} testID="reviews-average">
+                          <Text style={styles.ratingNumber}>{avg.toFixed(1)}</Text>
+                          <Text style={styles.ratingStars}>⭐</Text>
+                        </View>
+                      ) : null}
+                    </>
+                  );
+                })()}
+
+                {location.reviews?.map((review: any) => (
+                  <View
+                    key={review.id}
+                    style={styles.reviewItem}
+                    testID={`review-${review.author_id}`}
+                  >
+                    <View style={styles.reviewAuthorRow}>
+                      <Avatar
+                        url={embeddedOne<any>(review.public_profiles)?.avatar_url}
+                        size={28}
+                        name={embeddedOne<any>(review.public_profiles)?.display_name}
+                        testID={`review-avatar-${review.author_id}`}
+                      />
+                      <Text style={styles.reviewAuthor}>
+                        {embeddedOne<any>(review.public_profiles)?.display_name || 'Anonymous'}
+                      </Text>
+                    </View>
+                    {review.session_id || review.reservation_id ? (
+                      <Text style={styles.bookedLabel} testID="booked-via-app">
+                        Booked via app
+                      </Text>
+                    ) : null}
+                    <Text style={styles.reviewRating}>{'⭐'.repeat(review.rating)}</Text>
+                    {(() => {
+                      const images = reviewImages(review);
+                      if (!images.length) return null;
+                      return (
+                        <View style={styles.thumbRow} testID={`review-photos-${review.id}`}>
+                          {images.map((img, i) => (
+                            <TouchableOpacity
+                              key={img.key}
+                              onPress={() => openPhotoViewer(images, i, 'reviews')}
+                              accessibilityRole="imagebutton"
+                              accessibilityLabel={`Review photo ${i + 1} of ${images.length}`}
+                              testID={`review-photo-${review.id}-${i}`}
+                            >
+                              <Image
+                                source={{ uri: img.uri }}
+                                style={styles.thumb}
+                                resizeMode="cover"
+                              />
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      );
+                    })()}
+                    {review.comment ? (
+                      <Text style={styles.reviewText}>{review.comment}</Text>
+                    ) : null}
+                    {user ? (
+                      <Button
+                        title="Report review"
+                        size="small"
+                        variant="outline"
+                        onPress={() => {
+                          setReportTarget({ type: 'review', id: review.id });
+                          setReportReason('Inappropriate');
+                        }}
+                        testID={`report-review-${review.id}`}
+                      />
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {tab === 'photos' ? (
+            <View testID="tab-panel-photos">
+              {canManagePhotos ? (
+                <View style={styles.photoManage}>
+                  {Platform.OS === 'web' ? (
+                    <input
+                      ref={photoFileRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={onPickListingFiles}
+                      style={{ display: 'none' }}
+                      data-testid="add-listing-photos-input"
+                    />
+                  ) : null}
+                  <Button
+                    title="Add photos"
+                    variant="outline"
+                    onPress={() => {
+                      if (Platform.OS === 'web') photoFileRef.current?.click();
+                      else void pickListingPhotos();
+                    }}
+                    loading={photoBusy}
+                    disabled={photoRoom < 1 || photoBusy}
+                    testID="add-listing-photos"
+                  />
+                  {listingGallery.length > 1 ? (
+                    <Text style={styles.photoHint}>
+                      Drag to reorder. The first photo is the cover.
+                    </Text>
+                  ) : null}
+                  {photoNotice ? (
+                    <Text style={styles.reviewNotice} testID="photo-manage-notice">
+                      {photoNotice}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+              {galleryImages.length ? (
+                <ListingPhotoGrid
+                  images={galleryImages}
+                  cellSize={gridSize}
+                  gap={GRID_GAP}
+                  columns={3}
+                  canManage={canManagePhotos}
+                  busy={photoBusy}
+                  onOpen={(index) => openPhotoViewer(galleryImages, index, 'photos')}
+                  onDelete={setPendingDelete}
+                  onReorder={(from, to) => void reorderPhotos(from, to)}
+                  onDraggingChange={setPhotoDragging}
+                />
+              ) : (
+                <Text style={styles.placeholderText} testID="photos-empty">
+                  No photos yet
+                </Text>
+              )}
+            </View>
+          ) : null}
+          {user && !worksListing ? (
+            <Button
+              title="Report listing"
+              variant="outline"
+              onPress={() => {
+                setReportNotice(null);
+                setReportTarget({ type: 'location', id: String(id) });
+                setReportReason('Inaccurate rates');
+              }}
+              testID="report-listing"
+              style={{ marginTop: theme.spacing.lg }}
+            />
+          ) : null}
+        </View>
+        <ImageCarousel
+          images={carousel?.images ?? []}
+          startIndex={carousel ? carousel.start : null}
+          onClose={() => setCarousel(null)}
+        />
+      </ScrollView>
+      <AdBanner onShownChange={onBannerShownChange} testID="location-ad" />
+      <Modal
+        visible={reportTarget != null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setReportTarget(null)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <TouchableOpacity
+            style={styles.backdropTap}
+            onPress={() => setReportTarget(null)}
+            accessibilityLabel="Close report"
+          />
+          <View
+            style={[styles.sheet, { paddingBottom: insets.bottom + theme.spacing.md }]}
+            testID="report-form"
+          >
+            <View style={styles.sheetTitleRow}>
+              <Text style={styles.sheetHeading}>
+                Report {reportTarget?.type === 'review' ? 'review' : 'listing'}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setReportTarget(null)}
+                accessibilityRole="button"
+                testID="report-close"
+              >
+                <Text style={styles.sheetClose}>Close</Text>
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              style={styles.input}
+              value={reportReason}
+              onChangeText={setReportReason}
+              testID="report-reason"
+            />
             {reportNotice ? (
               <Text style={styles.reviewNotice} testID="report-sent">
                 {reportNotice}
               </Text>
             ) : null}
-            {reportTarget ? (
-              <View style={styles.reviewForm} testID="report-form">
-                <Text style={styles.sectionTitle}>
-                  Report {reportTarget.type === 'location' ? 'listing' : 'review'}
-                </Text>
-                <TextInput
-                  style={styles.input}
-                  value={reportReason}
-                  onChangeText={setReportReason}
-                  testID="report-reason"
-                />
-                <Button title="Send report" onPress={submitReport} testID="report-submit" />
-              </View>
-            ) : null}
-
-            {/* Rates */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Rates</Text>
-              {location.rates?.filter((r: any) => r.active).length > 0 ? (
-                location.rates
-                  .filter((r: any) => r.active)
-                  .map((rate: any) => (
-                    <View key={rate.id} style={styles.rateItem}>
-                      <Text style={styles.rateType}>
-                        {rate.name || rate.rate_type}{' '}
-                        {rate.vehicle_type && `(${rate.vehicle_type})`}
-                      </Text>
-                      <Text style={styles.ratePrice}>
-                        {rateSummary(rate, formatPeso) ?? 'Contact for rates'}
-                      </Text>
-                    </View>
-                  ))
-              ) : (
-                <Text style={styles.placeholderText}>Contact location for rates</Text>
-              )}
-            </View>
-
-            {/* Rules & Policies */}
-            {location.location_policies?.length > 0 && (
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Rules & Policies</Text>
-                {location.location_policies.map((policy: any) => (
-                  <Text key={policy.id} style={styles.policyText}>
-                    • {policy.label}: {policy.value_text}
-                  </Text>
-                ))}
-              </View>
-            )}
-
-            {/* Contact */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Contact</Text>
-              <Text style={styles.contactText}>{location.contact || 'No contact provided'}</Text>
-            </View>
+            <Button title="Send report" onPress={submitReport} testID="report-submit" />
           </View>
-        ) : null}
-
-        {tab === 'reviews' ? (
-          <View testID="tab-panel-reviews">
-            <View style={styles.section}>
-              {/* Write a review, above the reviews list */}
-              {user ? (
-                <View style={styles.reviewForm} testID="review-form">
-                  <Text style={styles.sectionTitle}>Write a review</Text>
-                  <View style={styles.ratingRow}>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <Button
-                        key={n}
-                        title={`${n}`}
-                        size="small"
-                        variant={rating === n ? 'primary' : 'outline'}
-                        onPress={() => setRating(n)}
-                        testID={`review-rating-${n}`}
-                      />
-                    ))}
-                  </View>
-                  <TextInput
-                    style={styles.input}
-                    value={comment}
-                    onChangeText={setComment}
-                    placeholder="How was parking here?"
-                    testID="review-comment"
-                  />
-                  {(() => {
-                    const mine = location.reviews?.find((r: any) => r.author_id === user.id);
-                    const saved = sortReviewPhotos<any>(mine?.review_photos);
-                    const room = photosLeft(saved.length, stagedPhotos.length);
-                    return (
-                      <View style={styles.formPhotos} testID="review-form-photos">
-                        {saved.length + stagedPhotos.length > 0 ? (
-                          <View style={styles.thumbRow}>
-                            {saved.map((p: any) => (
-                              <View key={p.id}>
-                                <Image
-                                  source={{ uri: reviewPhotoPublicUrl(p.storage_path) || '' }}
-                                  style={styles.thumb}
-                                  resizeMode="cover"
-                                />
-                                <TouchableOpacity
-                                  style={styles.thumbRemove}
-                                  onPress={() => removeSavedPhoto(p)}
-                                  accessibilityLabel="Remove photo"
-                                  testID={`review-photo-remove-${p.id}`}
-                                >
-                                  <Text style={styles.thumbRemoveText}>✕</Text>
-                                </TouchableOpacity>
-                              </View>
-                            ))}
-                            {stagedPhotos.map((p) => (
-                              <View key={p.key}>
-                                <Image
-                                  source={{ uri: p.uri }}
-                                  style={[styles.thumb, styles.thumbStaged]}
-                                  resizeMode="cover"
-                                />
-                                <TouchableOpacity
-                                  style={styles.thumbRemove}
-                                  onPress={() =>
-                                    setStagedPhotos((prev) => prev.filter((x) => x.key !== p.key))
-                                  }
-                                  accessibilityLabel="Remove photo"
-                                  testID="review-photo-unstage"
-                                >
-                                  <Text style={styles.thumbRemoveText}>✕</Text>
-                                </TouchableOpacity>
-                              </View>
-                            ))}
-                          </View>
-                        ) : null}
-                        {Platform.OS === 'web' ? (
-                          <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            data-testid="review-photo-file"
-                            style={{ display: 'none' }}
-                            onChange={(e) => {
-                              const files = Array.from(e.target.files || []);
-                              e.target.value = '';
-                              onReviewFiles(files, room);
-                            }}
-                          />
-                        ) : null}
-                        <Button
-                          title={`Add photos (${saved.length + stagedPhotos.length}/${REVIEW_PHOTO_MAX})`}
-                          size="small"
-                          variant="outline"
-                          onPress={addReviewPhoto}
-                          disabled={room === 0 || reviewBusy}
-                          testID="review-add-photo"
-                        />
-                        {stagedPhotos.length > 0 ? (
-                          <Text style={styles.formPhotosHint}>
-                            Photos are added when you submit the review
-                          </Text>
-                        ) : null}
-                      </View>
-                    );
-                  })()}
-                  <Button
-                    title={reviewBusy ? 'Saving…' : 'Submit review'}
-                    onPress={submitReview}
-                    disabled={reviewBusy}
-                    testID="review-submit"
-                  />
-                  {reviewNotice ? <Text style={styles.reviewNotice}>{reviewNotice}</Text> : null}
-                </View>
-              ) : (
-                <Button
-                  title="Sign in to review"
-                  variant="outline"
-                  onPress={() => router.push('/auth')}
-                  style={styles.reviewSignIn}
-                  testID="review-sign-in"
-                />
-              )}
-
-              {/* Reviews */}
-              {(() => {
-                const stats = Array.isArray(location.location_rating_stats)
-                  ? location.location_rating_stats[0]
-                  : location.location_rating_stats;
-                const count = Number(stats?.review_count ?? location.reviews?.length ?? 0);
-                const avg = Number(stats?.avg_rating ?? 0);
-                return (
-                  <>
-                    <Text style={styles.sectionTitle} testID="reviews-heading">
-                      Reviews ({count})
-                    </Text>
-                    {count > 0 && avg > 0 ? (
-                      <View style={styles.ratingDisplay} testID="reviews-average">
-                        <Text style={styles.ratingNumber}>{avg.toFixed(1)}</Text>
-                        <Text style={styles.ratingStars}>⭐</Text>
-                      </View>
-                    ) : null}
-                  </>
-                );
-              })()}
-
-              {location.reviews?.map((review: any) => (
-                <View
-                  key={review.id}
-                  style={styles.reviewItem}
-                  testID={`review-${review.author_id}`}
-                >
-                  <View style={styles.reviewAuthorRow}>
-                    <Avatar
-                      url={embeddedOne<any>(review.public_profiles)?.avatar_url}
-                      size={28}
-                      name={embeddedOne<any>(review.public_profiles)?.display_name}
-                      testID={`review-avatar-${review.author_id}`}
-                    />
-                    <Text style={styles.reviewAuthor}>
-                      {embeddedOne<any>(review.public_profiles)?.display_name || 'Anonymous'}
-                    </Text>
-                  </View>
-                  {review.session_id || review.reservation_id ? (
-                    <Text style={styles.bookedLabel} testID="booked-via-app">
-                      Booked via app
-                    </Text>
-                  ) : null}
-                  <Text style={styles.reviewRating}>{'⭐'.repeat(review.rating)}</Text>
-                  {(() => {
-                    const images = reviewImages(review);
-                    if (!images.length) return null;
-                    return (
-                      <View style={styles.thumbRow} testID={`review-photos-${review.id}`}>
-                        {images.map((img, i) => (
-                          <TouchableOpacity
-                            key={img.key}
-                            onPress={() => setCarousel({ images, start: i })}
-                            accessibilityRole="imagebutton"
-                            accessibilityLabel={`Review photo ${i + 1} of ${images.length}`}
-                            testID={`review-photo-${review.id}-${i}`}
-                          >
-                            <Image
-                              source={{ uri: img.uri }}
-                              style={styles.thumb}
-                              resizeMode="cover"
-                            />
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    );
-                  })()}
-                  {review.comment ? <Text style={styles.reviewText}>{review.comment}</Text> : null}
-                  {user ? (
-                    <Button
-                      title="Report review"
-                      size="small"
-                      variant="outline"
-                      onPress={() => {
-                        setReportTarget({ type: 'review', id: review.id });
-                        setReportReason('Inappropriate');
-                      }}
-                      testID={`report-review-${review.id}`}
-                    />
-                  ) : null}
-                </View>
-              ))}
-            </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={pendingDelete != null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPendingDelete(null)}
+      >
+        <View style={styles.dialogBackdrop}>
+          <View style={styles.dialog} testID="photo-delete-dialog">
+            <Text style={styles.dialogTitle}>Delete this photo?</Text>
+            <Text style={styles.dialogBody}>This removes it from the listing.</Text>
+            <Button
+              title="Delete"
+              variant="danger"
+              onPress={() => {
+                if (pendingDelete) void deleteListingPhoto(pendingDelete);
+              }}
+              loading={photoBusy}
+              testID="photo-delete-confirm"
+            />
+            <Button
+              title="Cancel"
+              variant="outline"
+              onPress={() => setPendingDelete(null)}
+              testID="photo-delete-cancel"
+            />
           </View>
-        ) : null}
-
-        {tab === 'photos' ? (
-          <View testID="tab-panel-photos">
-            {galleryImages.length ? (
-              <View style={styles.grid}>
-                {galleryImages.map((img, i) => (
-                  <TouchableOpacity
-                    key={img.key}
-                    onPress={() => setCarousel({ images: galleryImages, start: i })}
-                    accessibilityRole="imagebutton"
-                    accessibilityLabel={`Photo ${i + 1} of ${galleryImages.length}${img.fromReview ? ', from a review' : ''}`}
-                    testID={`grid-photo-${i}`}
-                  >
-                    <Image
-                      source={{ uri: img.uri }}
-                      style={[styles.gridImage, { width: gridSize, height: gridSize }]}
-                      resizeMode="cover"
-                    />
-                    {img.fromReview ? <Text style={styles.gridFromReview}>Review</Text> : null}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            ) : (
-              <Text style={styles.placeholderText} testID="photos-empty">
-                No photos yet
-              </Text>
-            )}
-          </View>
-        ) : null}
-      </View>
-      <ImageCarousel
-        images={carousel?.images ?? []}
-        startIndex={carousel ? carousel.start : null}
-        onClose={() => setCarousel(null)}
-      />
-    </ScrollView>
+        </View>
+      </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: theme.colors.background },
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
@@ -979,19 +1422,38 @@ const styles = StyleSheet.create({
   tabActive: { borderBottomColor: theme.colors.primary },
   tabText: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
   tabTextActive: { color: theme.colors.primary, fontWeight: '700' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
-  gridImage: { backgroundColor: theme.colors.surfaceDark },
-  gridFromReview: {
-    position: 'absolute',
-    left: 4,
-    bottom: 4,
-    color: '#fff',
-    fontSize: 10,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    paddingHorizontal: 4,
-    borderRadius: 6,
-    overflow: 'hidden',
+  photoManage: { gap: theme.spacing.md, marginBottom: theme.spacing.md },
+  photoHint: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  backdropTap: { flex: 1 },
+  sheet: {
+    maxHeight: '85%',
+    padding: theme.spacing.md,
+    backgroundColor: theme.colors.background,
+    borderTopLeftRadius: theme.borderRadius.lg,
+    borderTopRightRadius: theme.borderRadius.lg,
+    gap: theme.spacing.md,
   },
+  sheetTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  sheetHeading: { ...theme.typography.h3, flex: 1 },
+  sheetClose: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
+  dialogBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    padding: theme.spacing.lg,
+  },
+  dialog: {
+    backgroundColor: theme.colors.background,
+    borderRadius: 16,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+  },
+  dialogTitle: { ...theme.typography.h3 },
+  dialogBody: { ...theme.typography.body, color: theme.colors.text.secondary },
   fromReview: {
     position: 'absolute',
     left: 8,
@@ -1010,15 +1472,60 @@ const styles = StyleSheet.create({
   header: {
     marginBottom: theme.spacing.lg,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.xs,
+  },
   title: {
     ...theme.typography.h2,
-    marginBottom: theme.spacing.xs,
+    flexShrink: 1,
+  },
+  freeBadge: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.text.inverse,
+    backgroundColor: theme.colors.success,
+    fontWeight: '700',
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 2,
+    borderRadius: theme.borderRadius.full,
+    overflow: 'hidden',
+  },
+  evBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 2,
+    borderRadius: theme.borderRadius.full,
+    borderWidth: 1,
+    borderColor: EV_COLOR,
+  },
+  evBadgeText: { ...theme.typography.bodySmall, fontWeight: '700', color: EV_COLOR },
+  verifyBadge: {
+    ...theme.typography.bodySmall,
+    fontWeight: '700',
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 2,
+    borderRadius: theme.borderRadius.full,
+    overflow: 'hidden',
+  },
+  verifyBadgeOn: {
+    color: theme.colors.text.inverse,
+    backgroundColor: theme.colors.success,
+  },
+  verifyBadgeOff: {
+    color: '#fff',
+    backgroundColor: theme.colors.warning,
   },
   listedBy: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-    marginBottom: theme.spacing.xs,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.lg,
   },
   listedByText: { ...theme.typography.body, color: theme.colors.text.secondary, flexShrink: 1 },
   address: {
@@ -1036,8 +1543,6 @@ const styles = StyleSheet.create({
     color: theme.colors.text.secondary,
     marginBottom: theme.spacing.md,
   },
-  areaList: { marginTop: theme.spacing.xs, gap: 2 },
-  areaLine: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
   availability: {
     marginTop: theme.spacing.sm,
   },
@@ -1073,6 +1578,13 @@ const styles = StyleSheet.create({
   sectionTitle: {
     ...theme.typography.h3,
     marginBottom: theme.spacing.md,
+  },
+  rateAreaTitle: {
+    ...theme.typography.bodySmall,
+    fontWeight: '600',
+    color: theme.colors.text.secondary,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.xs,
   },
   rateItem: {
     flexDirection: 'row',
@@ -1179,7 +1691,7 @@ const styles = StyleSheet.create({
   },
   reviewNotice: {
     ...theme.typography.bodySmall,
-    color: theme.colors.success,
+    color: theme.colors.danger,
     marginTop: theme.spacing.sm,
   },
   contactText: {

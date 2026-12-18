@@ -1,16 +1,30 @@
 import React from 'react';
-import { Animated, StyleSheet, Text } from 'react-native';
+import { Animated, Platform, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToastStore } from '../stores/toastStore';
+import { toastAppearance } from '../lib/toastColors';
 import { theme } from '../lib/theme';
 
-const DURATION_MS = 3500;
+/** How long a toast stays on screen before it fades out. */
+export const TOAST_DURATION_MS = 3000;
+/** Default stack header height below the status bar / safe-area inset. */
+const HEADER_CONTENT_HEIGHT = 56;
 
-/** Shows the current toast at the bottom of the screen for a few seconds. */
+const webBlur =
+  Platform.OS === 'web'
+    ? ({ backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' } as const)
+    : null;
+
+/**
+ * App-wide toast: one design, at the top, just below the header (or the status
+ * bar inset on the web). Error is red-orange with white text. Info is yellow
+ * and success is green, both with dark text.
+ */
 export function Toast() {
   const { message, kind, seq, hide } = useToastStore();
   const opacity = React.useRef(new Animated.Value(0)).current;
   const insets = useSafeAreaInsets();
+  const appearance = toastAppearance(kind);
 
   React.useEffect(() => {
     if (!message) return;
@@ -20,24 +34,25 @@ export function Toast() {
       Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: false }).start(() =>
         hide()
       );
-    }, DURATION_MS);
+    }, TOAST_DURATION_MS);
     return () => clearTimeout(t);
   }, [message, seq, opacity, hide]);
 
   if (!message) return null;
   return (
     <Animated.View
-      pointerEvents="none"
+      pointerEvents="box-none"
       style={[
         styles.toast,
-        kind === 'success' && styles.success,
-        kind === 'error' && styles.error,
-        { opacity, bottom: insets.bottom + theme.spacing.xl },
+        { backgroundColor: appearance.backgroundColor },
+        webBlur,
+        { opacity, top: insets.top + HEADER_CONTENT_HEIGHT + theme.spacing.sm },
       ]}
       accessibilityLiveRegion="polite"
+      accessibilityRole="alert"
       testID={`toast-${kind}`}
     >
-      <Text style={styles.text}>{message}</Text>
+      <Text style={[styles.text, { color: appearance.color }]}>{message}</Text>
     </Animated.View>
   );
 }
@@ -48,18 +63,22 @@ const styles = StyleSheet.create({
     left: theme.spacing.lg,
     right: theme.spacing.lg,
     alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
     maxWidth: 480,
     paddingVertical: theme.spacing.sm + 4,
     paddingHorizontal: theme.spacing.md,
     borderRadius: 12,
-    backgroundColor: '#1f2937',
-    elevation: 6,
+    zIndex: 100,
+    elevation: 100,
     shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
     shadowOffset: { width: 0, height: 2 },
   },
-  success: { backgroundColor: '#047857' },
-  error: { backgroundColor: '#b91c1c' },
-  text: { ...theme.typography.body, color: theme.colors.text.inverse, textAlign: 'center' },
+  text: {
+    ...theme.typography.body,
+    textAlign: 'center',
+    flex: 1,
+  },
 });

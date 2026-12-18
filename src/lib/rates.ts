@@ -2,6 +2,9 @@
 export const RATE_TYPES = ['hourly', 'daily', 'flat_then_hourly', 'monthly'] as const;
 export type RateType = (typeof RATE_TYPES)[number];
 
+/** List Your Space starts on flat then hourly and lists it first. */
+export const LISTING_RATE_TYPES: RateType[] = ['flat_then_hourly', 'hourly', 'daily', 'monthly'];
+
 export const RATE_TYPE_LABELS: Record<RateType, string> = {
   hourly: 'Hourly',
   daily: 'Daily',
@@ -25,26 +28,43 @@ function amount(value: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-/** Returns an error message, or null when the rate fields are valid for the chosen type. */
-export function validateDefaultRate(input: DefaultRateInput): string | null {
+export type DefaultRateField =
+  'hourly' | 'daily' | 'monthly' | 'firstHours' | 'firstAmount' | 'succeeding';
+
+const RATE_FIELD_MESSAGE: Record<DefaultRateField, string> = {
+  hourly: 'Hourly rate is required',
+  daily: 'Daily rate is required',
+  monthly: 'Monthly rate is required',
+  firstHours: 'First hours must be a whole number of 1 or more',
+  firstAmount: 'Flat amount is required',
+  succeeding: 'Succeeding hourly rate is required',
+};
+
+/** The first rate input that cannot be saved, or null when the chosen type is complete. */
+export function invalidDefaultRateField(input: DefaultRateInput): DefaultRateField | null {
   switch (input.rateType) {
     case 'hourly':
-      return amount(input.hourly) == null ? 'Hourly rate is required' : null;
+      return amount(input.hourly) == null ? 'hourly' : null;
     case 'daily':
-      return amount(input.daily) == null ? 'Daily rate is required' : null;
+      return amount(input.daily) == null ? 'daily' : null;
     case 'monthly':
-      return amount(input.monthly) == null ? 'Monthly rate is required' : null;
+      return amount(input.monthly) == null ? 'monthly' : null;
     case 'flat_then_hourly': {
       const hours = Number(input.firstHours);
-      if (!Number.isInteger(hours) || hours < 1)
-        return 'First hours must be a whole number of 1 or more';
-      if (amount(input.firstAmount) == null) return 'Flat amount is required';
-      if (amount(input.succeeding) == null) return 'Succeeding hourly rate is required';
+      if (!Number.isInteger(hours) || hours < 1) return 'firstHours';
+      if (amount(input.firstAmount) == null) return 'firstAmount';
+      if (amount(input.succeeding) == null) return 'succeeding';
       return null;
     }
     default:
-      return 'Choose a rate type';
+      return null;
   }
+}
+
+/** Returns an error message, or null when the rate fields are valid for the chosen type. */
+export function validateDefaultRate(input: DefaultRateInput): string | null {
+  const field = invalidDefaultRateField(input);
+  return field ? RATE_FIELD_MESSAGE[field] : null;
 }
 
 /** upsert_rate amount params for the chosen type; other amounts are null. */
@@ -111,6 +131,12 @@ export function canBeDefault(rate: DefaultCandidate): boolean {
 }
 
 const RATE_ERRORS: Record<string, string> = {
+  // PAD-6 (0096): rates belong to areas.
+  area_required: 'Pick the area this rate is for.',
+  area_not_found: 'That area no longer exists. Refresh the list.',
+  vehicle_not_in_area: "This rate's area doesn't take that vehicle type.",
+  rate_deleted: "This rate's area was deleted, so the rate can't be used again.",
+  default_exists: 'This listing already has a default rate. Edit it instead.',
   cannot_delete_default:
     "The default rate can't be deleted. Make another rate the default first, then delete this one.",
   not_found: 'That rate no longer exists. Refresh the list.',
@@ -119,6 +145,8 @@ const RATE_ERRORS: Record<string, string> = {
   cannot_archive_default: "The default rate can't be archived.",
   archive_needs_inactive: 'Deactivate the rate before archiving it.',
   rate_archived: 'That rate is archived. Restore it first (Show archived).',
+  rate_assigned:
+    "This rate is assigned to an area. Change that area's rates before deactivating or archiving it.",
   rate_in_use:
     'An open session uses this rate. End it or switch it to another rate, then deactivate.',
   rate_has_sessions: 'Past sessions use this rate, so it can only be archived.',
@@ -189,6 +217,8 @@ export function rateSummary(
       return present(rate.daily_amount) ? `${peso(rate.daily_amount!)}/day` : null;
     case 'monthly':
       return present(rate.monthly_amount) ? `${peso(rate.monthly_amount!)}/mo` : null;
+    case 'free':
+      return 'Free';
     case 'flat_then_hourly':
       return present(rate.first_hours) &&
         present(rate.first_amount) &&
@@ -203,9 +233,14 @@ export function rateSummary(
 /** Result card price: the hourly starting rate as before, else the listing's other rate
  *  (search_nearby.starting_rate_info, 0061: flat then hourly, daily, monthly), else 'See rates'. */
 export function cardRateText(
-  item: { starting_rate?: number | string | null; starting_rate_info?: RateAmounts | null },
+  item: {
+    is_free?: boolean | null;
+    starting_rate?: number | string | null;
+    starting_rate_info?: RateAmounts | null;
+  },
   peso: (n: number | string) => string
 ): string {
+  if (item.is_free || item.starting_rate_info?.rate_type === 'free') return 'Free';
   if (present(item.starting_rate)) return `${peso(item.starting_rate!)}/h`;
   return (item.starting_rate_info && rateSummary(item.starting_rate_info, peso)) || 'See rates';
 }

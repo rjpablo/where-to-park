@@ -24,6 +24,8 @@ function listingParent(params: RouteParams, key = 'locationId'): string {
 const PARENTS: Record<string, (p: RouteParams) => string> = {
   // Driver screens
   auth: () => SEARCH,
+  'reset-password': () => '/auth',
+  'verify-email': () => LISTINGS,
   profile: () => SEARCH,
   notifications: () => SEARCH,
   shortcuts: () => SEARCH,
@@ -40,6 +42,11 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   },
   // Operator workspace
   'operator/listings': () => SEARCH,
+  'operator/reports/index': () => SEARCH,
+  'operator/reports/collections': (p) => {
+    const id = one(p, 'operatorId');
+    return id ? `/operator/reports?operatorId=${encodeURIComponent(id)}` : '/operator/reports';
+  },
   'operator/onboarding': () => LISTINGS,
   'operator/hub/[id]': () => LISTINGS,
   'operator/edit/[id]': (p) => listingParent(p, 'id'),
@@ -48,6 +55,14 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   'operator/area-edit': (p) => {
     const id = one(p, 'locationId');
     return id ? `/operator/areas?locationId=${encodeURIComponent(id)}` : LISTINGS;
+  },
+  'operator/area-rates': (p) => {
+    const id = one(p, 'locationId');
+    const area = one(p, 'areaId');
+    if (!id) return LISTINGS;
+    return `/operator/area-edit?locationId=${encodeURIComponent(id)}${
+      area ? `&areaId=${encodeURIComponent(area)}` : ''
+    }`;
   },
   'operator/rates': (p) => listingParent(p),
   // New / Edit rate: back to that listing's Rates list.
@@ -90,6 +105,9 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   'admin/contact': () => SEARCH,
   'admin/contact-item': () => '/admin/contact',
   'admin/push': () => SEARCH,
+  'admin/activity/index': () => SEARCH,
+  'admin/activity/[locationId]': () => '/admin/activity',
+  'admin/settings': () => SEARCH,
 };
 
 function sessionParent(p: RouteParams | undefined): string {

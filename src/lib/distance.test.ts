@@ -4,13 +4,19 @@ import {
   DEFAULT_DISTANCE_KM,
   SEARCH_START_ZOOM,
   centerToCornerMeters,
+  zoomForCornerMeters,
   distanceAfterSearch,
   fitDistanceToMax,
   formatDistanceKm,
   kmToPosition,
   positionToKm,
+  parseSearchCapKm,
+  resultsWithinKm,
   roundDistanceKm,
-  sliderMaxKm,
+  searchCapKm,
+  searchLimitMessage,
+  visibleDistanceKm,
+  visibleMapExceedsCap,
   stepDistanceKm,
 } from './distance.ts';
 
@@ -24,7 +30,7 @@ test('slider ends map to the range limits', () => {
 test('position and km round-trip on the default', () => {
   assert.equal(positionToKm(kmToPosition(DEFAULT_DISTANCE_KM)), DEFAULT_DISTANCE_KM);
   assert.ok(kmToPosition(5) > 0.4 && kmToPosition(5) < 0.6, 'log scale puts 5 km mid-track');
-  assert.equal(DEFAULT_DISTANCE_KM, 3);
+  assert.equal(DEFAULT_DISTANCE_KM, 1.5);
 });
 
 test('rounding and steps', () => {
@@ -43,12 +49,58 @@ test('formatting', () => {
   assert.equal(formatDistanceKm(12), '12 km');
 });
 
-test('slider max follows the farthest visible edge, rounded up, min 0.5 km', () => {
-  assert.equal(sliderMaxKm(1230), 1.5);
-  assert.equal(sliderMaxKm(1500), 1.5);
-  assert.equal(sliderMaxKm(120), 0.5);
-  assert.equal(sliderMaxKm(12_300), 13);
-  assert.equal(sliderMaxKm(400_000), 50, 'hard cap');
+test('visible distance follows the farthest corner, rounded up, and stops at the cap', () => {
+  assert.equal(visibleDistanceKm(1230), 1.5);
+  assert.equal(visibleDistanceKm(1500), 1.5);
+  assert.equal(visibleDistanceKm(120), 0.5);
+  assert.equal(visibleDistanceKm(12_300), 13);
+  assert.equal(visibleDistanceKm(400_000), 50, 'wider than the default cap');
+  assert.equal(visibleDistanceKm(400_000, 80), 80, 'admin cap');
+  assert.equal(visibleDistanceKm(12_300, 80), 13);
+  assert.equal(searchCapKm(null), 50);
+  assert.equal(searchCapKm(0), 50);
+});
+
+test('a map wider than the search limit is the one that zooms in', () => {
+  assert.equal(visibleMapExceedsCap(80_000, 50), true);
+  assert.equal(visibleMapExceedsCap(50_000, 50), false);
+  assert.equal(visibleMapExceedsCap(12_300, 50), false);
+  assert.equal(visibleMapExceedsCap(6_000, 5), true);
+  assert.equal(visibleMapExceedsCap(4_000, 5), false);
+  assert.equal(searchLimitMessage(12_300), null);
+  assert.equal(searchLimitMessage(50_000), null);
+  assert.equal(searchLimitMessage(80_000), 'Search limited to 50 km.');
+  assert.equal(searchLimitMessage(6_000, 5), 'Search limited to 5 km.');
+  assert.equal(searchLimitMessage(6_000, 80), null);
+});
+
+test('the slider hides results farther than its value', () => {
+  const rows = [{ distance_m: 400 }, { distance_m: 1500 }, { distance_m: 1600 }];
+  assert.deepEqual(
+    resultsWithinKm(rows, 1.5).map((row) => row.distance_m),
+    [400, 1500]
+  );
+  assert.equal(resultsWithinKm([{ distance_m: Number.NaN }], 5).length, 0);
+});
+
+test('zooming to the search cap puts that distance at the farthest corner', () => {
+  const lat = 16.4023;
+  const zoom = zoomForCornerMeters(412, 638, 50_000, lat);
+  assert.ok(zoom != null);
+  const back = centerToCornerMeters(412, 638, zoom, lat);
+  assert.ok(Math.abs(back - 50_000) < 1, `corner ${back}`);
+  const wider = zoomForCornerMeters(412, 638, 80_000, lat);
+  assert.ok(wider != null && zoom > wider);
+  assert.equal(zoomForCornerMeters(0, 638, 50_000, lat), null);
+});
+
+test('an admin search cap is a whole number of kilometres from 1 to 500', () => {
+  assert.deepEqual(parseSearchCapKm('50'), { km: 50 });
+  assert.deepEqual(parseSearchCapKm(' 80 '), { km: 80 });
+  assert.ok('error' in parseSearchCapKm(''));
+  assert.ok('error' in parseSearchCapKm('0'));
+  assert.ok('error' in parseSearchCapKm('0.5'));
+  assert.ok('error' in parseSearchCapKm('501'));
 });
 
 test('preferred/default distance is kept only when it fits under the max', () => {
@@ -65,26 +117,30 @@ test('slider scale ends at the dynamic max', () => {
   assert.ok(roundDistanceKm(14, 13) <= 13);
 });
 
-test('opening zoom makes the 3 km default selectable at launch', () => {
+test('opening zoom keeps at least 3 km of map in view, so the 1.5 km start fits', () => {
   const lat = 16.4023; // Baguio
   const typical = centerToCornerMeters(412, 800, SEARCH_START_ZOOM, lat);
   assert.ok(typical >= 3000, `typical phone corner ${Math.round(typical)} m`);
-  assert.ok(sliderMaxKm(typical) >= DEFAULT_DISTANCE_KM);
+  assert.ok(visibleDistanceKm(typical) >= DEFAULT_DISTANCE_KM);
   const small = centerToCornerMeters(360, 580, SEARCH_START_ZOOM, lat);
-  assert.ok(sliderMaxKm(small) >= DEFAULT_DISTANCE_KM, `small phone corner ${Math.round(small)} m`);
-  assert.equal(fitDistanceToMax(DEFAULT_DISTANCE_KM, sliderMaxKm(typical)), 3);
-  // "just enough": a quarter zoom closer would no longer reach 3 km on a small phone
-  assert.ok(sliderMaxKm(centerToCornerMeters(360, 580, SEARCH_START_ZOOM + 0.25, lat)) < 3);
+  assert.ok(
+    visibleDistanceKm(small) >= DEFAULT_DISTANCE_KM,
+    `small phone corner ${Math.round(small)} m`
+  );
+  assert.equal(fitDistanceToMax(DEFAULT_DISTANCE_KM, visibleDistanceKm(typical)), 1.5);
+  // The zoom is just wide enough for 3 km: a quarter zoom closer falls short on a small phone.
+  assert.ok(visibleDistanceKm(centerToCornerMeters(360, 580, SEARCH_START_ZOOM + 0.25, lat)) < 3);
 });
 
-test('new searches start at the max; filter re-runs keep the chosen value', () => {
-  assert.equal(distanceAfterSearch(true, 3, 4.5), 4.5);
-  assert.equal(distanceAfterSearch(true, 1, 12), 12);
-  assert.equal(distanceAfterSearch(true, 50, 2), 2);
+test('a new search uses the visible map inside the cap, and keeps a chosen slider value', () => {
+  assert.equal(distanceAfterSearch('area', 8, 4.5, 50), 4.5);
+  assert.equal(distanceAfterSearch('area', 8, 80, 50), 50);
+  assert.equal(distanceAfterSearch('area', 50, 1, 50), 1);
+  assert.equal(distanceAfterSearch('area', 50, 0.5, 30), 0.5);
+  assert.equal(distanceAfterSearch('area', 1, visibleDistanceKm(400_000, 80), 80), 80);
   // same search, filter/sort changed: the slid-down value stays
-  assert.equal(distanceAfterSearch(false, 1.5, 4.5), 1.5);
-  // ...but never above the max
-  assert.equal(distanceAfterSearch(false, 8, 4.5), 4.5);
-  // stable: re-running with the max as current value keeps it
-  assert.equal(distanceAfterSearch(false, 4.5, 4.5), 4.5);
+  assert.equal(distanceAfterSearch('keep', 1.5, 4.5, 50), 1.5);
+  // ...but never above the configured maximum
+  assert.equal(distanceAfterSearch('keep', 40, 4.5, 30), 30);
+  assert.equal(distanceAfterSearch('keep', 4.5, 4.5, 50), 4.5);
 });

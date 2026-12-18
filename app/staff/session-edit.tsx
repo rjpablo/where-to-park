@@ -5,11 +5,13 @@ import { Button } from '../../src/components/Button';
 import { WalkInForm, type WalkInValues } from '../../src/components/WalkInForm';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
+import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import {
-  canEditSession,
+  canEditSessionDetails,
   fullAreaPrompt,
+  isReservation,
   plateActiveMessage,
   plateConflict,
   type FullAreaPrompt,
@@ -67,13 +69,13 @@ export default function SessionEditScreen() {
       return walkInErrorMessage('no_longer_available_area');
     if (data?.error) return walkInErrorMessage(data.error);
     // Back to this session's page (already under us); it reloads on focus.
+    showToast('Session saved', 'success');
     router.dismissTo({
       pathname: '/staff/session',
       params: {
         id: id!,
         locationId: s.location_id,
         ...(from ? { from } : {}),
-        notice: 'Session saved',
       },
     });
     return null;
@@ -103,7 +105,7 @@ export default function SessionEditScreen() {
       <Text style={styles.title}>
         {s.plate} · {s.location_name}
       </Text>
-      {canEditSession(s) ? (
+      {canEditSessionDetails(s) ? (
         <>
           <WalkInForm
             locationId={s.location_id}
@@ -137,7 +139,9 @@ export default function SessionEditScreen() {
         </>
       ) : (
         <Text style={styles.meta} testID="session-edit-closed">
-          This session has ended, so its details can't be edited.
+          {isReservation(s)
+            ? "A reservation's details can't be edited. Change its area from the session screen."
+            : "This session has ended, so its details can't be edited."}
         </Text>
       )}
     </ScrollView>

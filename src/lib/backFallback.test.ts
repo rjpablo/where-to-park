@@ -28,7 +28,17 @@ test('New / Edit rate falls back to the Rates list', () => {
   assert.equal(backFallback('operator/rate-edit', {}), '/operator/listings');
 });
 
+test('Reports falls back to Find Parking, and Collections to Reports', () => {
+  assert.equal(backFallback('operator/reports/index'), '/search');
+  assert.equal(
+    backFallback('operator/reports/collections', { operatorId: 'op-1' }),
+    '/operator/reports?operatorId=op-1'
+  );
+  assert.equal(backFallback('operator/reports/collections', {}), '/operator/reports');
+});
+
 test('listing page and List Your Space fall back to My listings, My listings to search', () => {
+  assert.equal(backFallback('verify-email'), '/operator/listings');
   assert.equal(backFallback('operator/onboarding'), '/operator/listings');
   assert.equal(backFallback('operator/hub/[id]', { id: L }), '/operator/listings');
   assert.equal(backFallback('operator/listings'), '/search');
@@ -116,4 +126,13 @@ test('area screens go back to Areas / the same area (rj t139u)', () => {
     '/operator/areas?locationId=L'
   );
   assert.equal(backFallback('operator/area-edit', {}), '/operator/listings');
+  assert.equal(
+    backFallback('operator/area-rates', { locationId: 'L', areaId: 'A' }),
+    '/operator/area-edit?locationId=L&areaId=A'
+  );
+});
+
+test('admin activity routes fall back cleanly', () => {
+  assert.equal(backFallback('admin/activity/index'), '/search');
+  assert.equal(backFallback('admin/activity/[locationId]'), '/admin/activity');
 });

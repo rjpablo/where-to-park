@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   allowedVehicleTypes,
+  vehicleTypesToStore,
+  vehicleTypesForForm,
+  vehicleSelectionIssue,
   vehicleForArea,
   areaAllowsVehicle,
   areaErrorMessage,
@@ -87,11 +90,11 @@ test('area error messages', () => {
   assert.equal(areaErrorMessage('weird'), 'weird');
 });
 
-test('map pin labels (rj t140u)', () => {
+test('map pin labels', () => {
   assert.equal(listingPinLabel(12, true), '12');
-  // available, no monitored count: empty green pin
-  assert.equal(listingPinLabel(null, true), '');
-  assert.equal(listingPinLabel(0, true), '');
+  // free spots are not tracked
+  assert.equal(listingPinLabel(null, true), 'P');
+  assert.equal(listingPinLabel(0, true), 'P');
   // full (monitored or unmonitored): grey pin with 0
   assert.equal(listingPinLabel(0, false), '0');
   assert.equal(listingPinLabel(null, false), '0');
@@ -121,6 +124,21 @@ test("allowedVehicleTypes: the area's types in form order; none set = all", () =
   assert.deepEqual(allowedVehicleTypes({ vehicle_types: [] }, ALL), [...ALL]);
   assert.deepEqual(allowedVehicleTypes({ vehicle_types: null }, ALL), [...ALL]);
   assert.deepEqual(allowedVehicleTypes(null, ALL), [...ALL]);
+});
+
+test('vehicleTypesForForm: a saved list stays; none stored shows every type', () => {
+  const all = ['car', 'suv', 'van', 'motorcycle', 'truck'] as const;
+  assert.deepEqual(vehicleTypesForForm(['motorcycle'], all), ['motorcycle']);
+  assert.deepEqual(vehicleTypesForForm(null, all), [...all]);
+  assert.deepEqual(vehicleTypesForForm([], all), [...all]);
+  assert.equal(vehicleSelectionIssue(0), 'Choose at least one vehicle type');
+  assert.equal(vehicleSelectionIssue(1), null);
+});
+
+test('vehicleTypesToStore: none or every type is all vehicles', () => {
+  assert.equal(vehicleTypesToStore([], 5), null);
+  assert.equal(vehicleTypesToStore(['car', 'suv', 'van', 'motorcycle', 'truck'], 5), null);
+  assert.deepEqual(vehicleTypesToStore(['motorcycle', 'car'], 5), ['motorcycle', 'car']);
 });
 
 test('vehicleForArea: keep, select the only one, or clear', () => {
