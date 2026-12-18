@@ -1,10 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { parseSearchCapKm, searchCapKm } from '../../src/lib/distance';
 import { parseMinAppVersion, parseMinAppVersionInput } from '../../src/lib/appVersion';
+import {
+  defaultCenterPlaceLabel,
+  parseDefaultMapCenter,
+  type MapCenter,
+} from '../../src/lib/defaultMapCenter';
+import { getGeocoder } from '../../src/lib/geocoding';
 import { supabase } from '../../src/lib/supabase';
 import { theme } from '../../src/lib/theme';
 import { showToast } from '../../src/stores/toastStore';
@@ -15,8 +21,11 @@ import { useAuthStore } from '../../src/stores/authStore';
  * get_search_radius_cap; saving goes through admin_set_search_radius_cap, which refuses
  * anyone who is not an admin. PAD-35: the minimum app version (get_min_app_version /
  * admin_set_min_app_version); empty means no minimum and the update check is skipped.
+ * The default map centre (get_default_map_center) is where Find Parking opens when
+ * location access is denied. Edit opens a map; Clear removes it.
  */
 export default function AdminSettingsScreen() {
+  const router = useRouter();
   const bottomInset = useBottomInset(theme.spacing.lg);
   const user = useAuthStore((s) => s.user);
   const [km, setKm] = useState('50');
@@ -28,6 +37,12 @@ export default function AdminSettingsScreen() {
   const [minLoading, setMinLoading] = useState(true);
   const [minSaving, setMinSaving] = useState(false);
   const [minError, setMinError] = useState<string | null>(null);
+  const [center, setCenter] = useState<MapCenter | null>(null);
+  const [centerLoaded, setCenterLoaded] = useState(false);
+  const [placeName, setPlaceName] = useState<string | null>(null);
+  const [placeLoading, setPlaceLoading] = useState(false);
+  const [centerSaving, setCenterSaving] = useState(false);
+  const [centerError, setCenterError] = useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -77,13 +92,71 @@ export default function AdminSettingsScreen() {
     setMinSaving(false);
   };
 
+  const loadCenter = React.useCallback(async () => {
+    setCenterLoaded(false);
+    setCenterError(null);
+    const { data, error: rpcError } = await supabase.rpc('get_default_map_center');
+    if (rpcError) {
+      setCenterError(rpcError.message || 'Could not load the default map center');
+      setCenter(null);
+    } else {
+      setCenter(parseDefaultMapCenter(data));
+    }
+    setCenterLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!centerLoaded || !center) {
+      setPlaceName(null);
+      setPlaceLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setPlaceLoading(true);
+    void (async () => {
+      let name: string | null = null;
+      try {
+        name = await getGeocoder().reverseAddress({
+          latitude: center.lat,
+          longitude: center.lng,
+        });
+      } catch {
+        name = null;
+      }
+      if (cancelled) return;
+      setPlaceName(name);
+      setPlaceLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [center, centerLoaded]);
+
+  const clearCenter = async () => {
+    setCenterSaving(true);
+    setCenterError(null);
+    const { data, error: rpcError } = await supabase.rpc('admin_set_default_map_center', {
+      p_lat: null,
+      p_lng: null,
+    });
+    if (rpcError || data?.error) {
+      setCenterError(rpcError?.message || String(data?.error));
+    } else {
+      setCenter(null);
+      setPlaceName(null);
+      showToast('Default map center cleared', 'success');
+    }
+    setCenterSaving(false);
+  };
+
   useFocusEffect(
     React.useCallback(() => {
       if (user?.is_admin) {
         void load();
         void loadMinVersion();
+        void loadCenter();
       }
-    }, [load, loadMinVersion, user?.is_admin])
+    }, [load, loadCenter, loadMinVersion, user?.is_admin])
   );
 
   const save = async () => {
@@ -145,6 +218,39 @@ export default function AdminSettingsScreen() {
         disabled={loading}
         testID="settings-search-cap-save"
       />
+
+      <View style={styles.divider} />
+      <Text style={styles.sectionTitle}>Default map center</Text>
+      <Text style={styles.intro}>
+        When location access is denied, Find Parking opens the map here. No search runs until the
+        driver searches this area or picks a place.
+      </Text>
+      <Text style={styles.place} testID="settings-default-center-place">
+        {centerError
+          ? 'The default map center could not be loaded.'
+          : !centerLoaded || (center && placeLoading)
+            ? 'Loading…'
+            : defaultCenterPlaceLabel(placeName, center)}
+      </Text>
+      {centerError ? <Text style={styles.error}>{centerError}</Text> : null}
+      <View style={styles.row}>
+        <Button
+          title="Edit"
+          onPress={() => router.push('/admin/map-center')}
+          disabled={centerSaving}
+          style={styles.rowButton}
+          testID="settings-default-center-edit"
+        />
+        <Button
+          title="Clear"
+          variant="outline"
+          onPress={() => void clearCenter()}
+          loading={centerSaving}
+          disabled={!centerLoaded || centerSaving || !center}
+          style={styles.rowButton}
+          testID="settings-default-center-clear"
+        />
+      </View>
 
       <View style={styles.divider} />
       <Text style={styles.sectionTitle}>Minimum app version</Text>
@@ -230,6 +336,7 @@ const styles = StyleSheet.create({
     marginVertical: theme.spacing.lg,
   },
   sectionTitle: { ...theme.typography.body, fontWeight: '700', marginBottom: theme.spacing.sm },
+  place: { ...theme.typography.body, fontWeight: '600', marginBottom: theme.spacing.md },
   row: { flexDirection: 'row', gap: theme.spacing.sm },
   rowButton: { flex: 1 },
   error: {

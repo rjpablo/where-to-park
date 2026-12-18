@@ -40,6 +40,7 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
   onCoordinateSelect,
   savedCoordinate,
   onMapGestureChange,
+  showAddress = true,
   address = '',
   onAddressChange,
   addressDerived = false,
@@ -227,27 +228,31 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
 
       <Text style={styles.hint}>Search a place, tap ◎, or tap the map to drop the pin</Text>
 
-      <Text style={styles.label}>Address</Text>
-      <Text style={styles.meta}>Optional. Leave this blank and it is taken from the pin.</Text>
-      <TextInput
-        style={styles.input}
-        value={address}
-        onChangeText={(text) => {
-          addressRef.current = text;
-          onAddressChange?.(text);
-          if (!text.trim()) {
-            derivedRef.current = null;
-            placedKey.current = null;
-            onDerivedRef.current?.(true);
-            void fillFromPin(selectedCoordinate);
-          } else if (text.trim() !== derivedRef.current) {
-            onDerivedRef.current?.(false);
-          }
-        }}
-        placeholder="Street, city"
-        multiline
-        testID={addressTestID}
-      />
+      {showAddress ? (
+        <>
+          <Text style={styles.label}>Address</Text>
+          <Text style={styles.meta}>Optional. Leave this blank and it is taken from the pin.</Text>
+          <TextInput
+            style={styles.input}
+            value={address}
+            onChangeText={(text) => {
+              addressRef.current = text;
+              onAddressChange?.(text);
+              if (!text.trim()) {
+                derivedRef.current = null;
+                placedKey.current = null;
+                onDerivedRef.current?.(true);
+                void fillFromPin(selectedCoordinate);
+              } else if (text.trim() !== derivedRef.current) {
+                onDerivedRef.current?.(false);
+              }
+            }}
+            placeholder="Street, city"
+            multiline
+            testID={addressTestID}
+          />
+        </>
+      ) : null}
     </View>
   );
 };

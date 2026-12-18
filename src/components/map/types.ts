@@ -89,6 +89,8 @@ export interface MapPinPickerProps {
   /** True while a finger is on the map, false when the touch ends: the screen's ScrollView
    *  turns scrolling off meanwhile so drags and pinches pan / zoom the map, not the page. */
   onMapGestureChange?: (active: boolean) => void;
+  /** False hides the address field. The pin is still the saved point. */
+  showAddress?: boolean;
   /** Optional street address, edited under the map. Blank means "use the pin". */
   address?: string;
   onAddressChange?: (address: string) => void;

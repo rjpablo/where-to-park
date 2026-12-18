@@ -32,6 +32,11 @@ import { followUpForMapMove, resultsSheetForSearch, type MapMoveReason } from '.
 import { Sidebar } from '../components/Sidebar';
 import { useLocateMe } from '../hooks/useLocateMe';
 import { deviceLocationPending, RECENTER_ZOOM } from '../lib/userLocation';
+import {
+  mapCenterWhenLocationDenied,
+  parseDefaultMapCenter,
+  type MapCenter,
+} from '../lib/defaultMapCenter';
 import { LocateButton, LocationNotice } from '../components/map/LocateButton';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -158,8 +163,9 @@ const CENTRE_CURSOR = 28;
 const MAP_UNDER_SHEET = 8;
 /**
  * Bug fix (map missing): the map shows the Philippines while there is no search
- * centre yet (no link, device location pending, denied, or unavailable). It is
- * only a view: no search runs there. The first real centre flies the map to it.
+ * centre yet (no link, device location pending, location off, or access denied
+ * with no saved default). It is only a view: no search runs there. When access
+ * is denied and a default centre is saved, the map opens there instead.
  */
 const PLACEHOLDER_REGION: MapRegion = {
   latitude: 12.8797,
@@ -223,6 +229,9 @@ export function SearchScreen() {
   // Slider maximum is the configured search limit, not the visible map.
   const [distanceMaxKm, setDistanceMaxKm] = useState(MAX_DISTANCE_KM);
   const [searchCap, setSearchCap] = useState(MAX_DISTANCE_KM);
+  // Saved map centre for when location access is denied. Null keeps the country view.
+  const [configuredCenter, setConfiguredCenter] = useState<MapCenter | null>(null);
+  const deniedRegionRef = useRef<MapRegion | null>(null);
   // Identifies the current search (centre + 'Search this area' nonce) so the
   // effect can tell a new search from a filter/sort re-run.
   const lastSearchKey = useRef<string | null>(null);
@@ -351,8 +360,6 @@ export function SearchScreen() {
     };
   }
   const region = regionRef.current;
-  const mapRegion = region ?? PLACEHOLDER_REGION;
-  const mapZoom = region ? SEARCH_START_ZOOM : PLACEHOLDER_ZOOM;
 
   const handleViewportChange = useCallback((viewport: MapViewport) => {
     const user = viewport.isUserInteraction;
@@ -413,6 +420,28 @@ export function SearchScreen() {
     notice: locationNotice,
     locate: handleRecenter,
   } = useLocateMe(recenter);
+
+  // Camera only. Setting a search location here would look up listings at that city.
+  const deniedCenter = mapCenterWhenLocationDenied(
+    permission,
+    configuredCenter,
+    !!(openingCenter || location)
+  );
+  if (
+    deniedCenter &&
+    !region &&
+    !deniedRegionRef.current &&
+    !latestViewport.current?.isUserInteraction
+  ) {
+    deniedRegionRef.current = {
+      latitude: deniedCenter.lat,
+      longitude: deniedCenter.lng,
+      latitudeDelta: 0.05,
+      longitudeDelta: 0.05,
+    };
+  }
+  const mapRegion = region ?? deniedRegionRef.current ?? PLACEHOLDER_REGION;
+  const mapZoom = region || deniedRegionRef.current ? SEARCH_START_ZOOM : PLACEHOLDER_ZOOM;
 
   const handlePlaceSelect = useCallback((place: PlaceSuggestion, fromRecent = false) => {
     searchSourceRef.current = fromRecent ? 'recent_pick' : 'place_pick';
@@ -842,6 +871,18 @@ export function SearchScreen() {
       const cap = searchCapKm(Number(data));
       setSearchCap(cap);
       setDistanceMaxKm(cap);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase.rpc('get_default_map_center');
+      if (cancelled || error) return;
+      setConfiguredCenter(parseDefaultMapCenter(data));
     })();
     return () => {
       cancelled = true;

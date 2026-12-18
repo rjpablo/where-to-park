@@ -99,7 +99,8 @@ Unit: `src/lib/sheetLayout.test.ts`
 **SEARCH-15.** 🟧 Search an area whose farthest corner is beyond the search limit, and one whose map is inside the limit. **Expect:** both searches use the configured maximum. The slider maximum is that limit. The wider map leaves the slider at the limit and zooms in so the farthest corner is that limit. A toast at the top, the same design as other toasts, on a yellow background below the header, says the search was limited to that distance. It fades after a few seconds and has no close button. The smaller map does not show that toast. The smaller map moves the slider to the visible area, hides results beyond it, and does not zoom in.
 Unit: `src/lib/distance.test.ts`
 
-**SEARCH-20.** Open Find Parking with location denied, with location off, and with location allowed but before the first fix (web and Android). **Expect:** the map is always drawn: a view of the Philippines while there is no location, with no search there. Denied shows the short location message. When the fix arrives the map opens on it at the usual zoom and searches at the configured maximum, with the slider at the visible map when that is smaller. Panning the Philippines view offers Search this area.
+**SEARCH-20.** Open Find Parking with location denied, with location off, and with location allowed but before the first fix (web and Android). **Expect:** the map is always drawn, and nothing is searched until there is a location. While the fix has not arrived, or location is off, or access is denied and no default center is saved, the map is a view of the Philippines. When access is denied or blocked and a default center is saved, the map opens on that place at the usual zoom and still does not search. Denied shows the short location message. When the fix arrives the map opens on it at the usual zoom and searches at the configured maximum, with the slider at the visible map when that is smaller. Panning that view offers Search this area.
+Unit: `src/lib/defaultMapCenter.test.ts`
 
 **SEARCH-16.** Run a search, set Car, Hourly, Free parking and sort by price, then tap Share on the results sheet. **Expect:** Android opens the share sheet; the web opens the browser share sheet or shows 'Link copied'. The link is `https://where-to-park.expo.app/search?lat=…&lng=…&place=…&r=…&v=car&rate=hourly&free=1&ev=0&full=0&sort=price` (🟧 `ev` added).
 Unit: `src/lib/searchLink.test.ts`
@@ -448,6 +449,9 @@ Unit: `src/lib/contact.test.ts`
 Unit: `supabase/functions/send-push/lib.test.ts`
 
 **ADMIN-07.** As an admin, open System Settings and save a search radius limit. **Expect:** a whole number of kilometres from 1 to 500 is saved. The field starts at the current limit, 50 by default. Someone who is not an admin does not see System settings in the sidebar.
+
+**ADMIN-08.** On System Settings, read the default map center, tap Edit, move the pin, and save. **Expect:** the settings screen shows the place name of the saved coordinates. Edit opens a map. Saving that pin changes the center, and the place name updates. Clear removes it. When location access is denied, Find Parking opens the map on the saved place and does not search. With nothing saved, that map stays on the Philippines.
+Unit: `src/lib/defaultMapCenter.test.ts`
 Unit: `src/lib/distance.test.ts`, `src/lib/sidebar.test.ts`
 
 ## Ads
