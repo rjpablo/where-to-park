@@ -12,8 +12,9 @@ import {
   withListingSource,
 } from './activity.ts';
 
-test('ACTIVITY_TYPES contains all 24 tracked activity types with labels', () => {
-  assert.equal(ACTIVITY_TYPES.length, 24);
+test('ACTIVITY_TYPES contains all 25 tracked activity types with labels', () => {
+  assert.equal(ACTIVITY_TYPES.length, 25);
+  assert.equal(activityLabel('app_install'), 'App installed');
   for (const t of ACTIVITY_TYPES) {
     assert.equal(isActivityType(t), true);
     assert.ok(activityLabel(t).length > 0);

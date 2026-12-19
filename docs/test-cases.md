@@ -480,3 +480,9 @@ Unit: `src/lib/activity.test.ts`
 
 **ACT-02.** Sign in as an admin and open Sidebar → Activity (`/admin/activity`). **Expect:** Overview, Listings, and Recent Log tabs load with date range, platform, and "Exclude admins & listing staff" filters; tapping a listing opens `/admin/activity/[locationId]` with engagement counts, traffic sources, nav apps, and daily views/navigations. Non-admin accounts are denied both in UI and RPCs.
 Unit: `src/lib/adminActivity.test.ts`
+
+**ACT-03.** On Recent Log, open the activity type menu. **Expect:** several types can be on at once. Select all turns every type on. Deselect all turns every type off. The log stays as it was while the menu is open, then reloads when the menu closes. Deselect all leaves the log empty. A subset shows only those types. The menu scrolls when the list is taller than the screen.
+Unit: `src/lib/adminActivity.test.ts`
+
+**ACT-04.** Install the Android or iOS app on a device that has not had it, and open it. **Expect:** Recent Log shows one App installed row for that device. Opening the app again does not add another. Updating an install that already had the app before this was recorded does not add a row. The website does not record an install.
+Unit: `src/lib/appInstall.test.ts`

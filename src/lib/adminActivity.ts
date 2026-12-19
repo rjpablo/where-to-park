@@ -38,6 +38,36 @@ export function buildActivityTypeOptions(
   ];
 }
 
+/** Chip text for the Recent Log activity multi-select. */
+export function activityTypeFilterSummary(
+  selected: readonly string[],
+  all: readonly string[],
+  labelFor: (type: string) => string
+): string {
+  if (all.length > 0 && selected.length === all.length && all.every((t) => selected.includes(t))) {
+    return 'All activities';
+  }
+  if (selected.length === 0) return 'No activities';
+  if (selected.length === 1) return labelFor(selected[0]);
+  return `${selected.length} activities`;
+}
+
+/**
+ * Feed filter argument. Null means every type (no filter). An empty list means
+ * nothing matches. A subset is those types, in the master list's order.
+ */
+export function activityTypesForFeed(
+  selected: readonly string[],
+  all: readonly string[]
+): string[] | null {
+  if (selected.length === 0) return [];
+  if (all.length > 0 && selected.length === all.length && all.every((t) => selected.includes(t))) {
+    return null;
+  }
+  const chosen = new Set(selected);
+  return all.filter((t) => chosen.has(t));
+}
+
 export type OverviewSummary = {
   activeActors: number;
   activeUsers: number;

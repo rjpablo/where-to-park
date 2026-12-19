@@ -15,6 +15,7 @@ import { FilterDropdown } from '../../../src/components/FilterDropdown';
 import { useBottomInset } from '../../../src/hooks/useBottomInset';
 import { ACTIVITY_TYPES, activityLabel } from '../../../src/lib/activity';
 import {
+  activityTypesForFeed,
   buildActivityTypeOptions,
   ACTOR_KIND_OPTIONS,
   actorDisplay,
@@ -88,7 +89,7 @@ export default function AdminActivityScreen() {
   const [listingsError, setListingsError] = React.useState<string | null>(null);
 
   // Recent Log state
-  const [feedType, setFeedType] = React.useState<string | null>(null);
+  const [feedTypes, setFeedTypes] = React.useState<string[]>(() => [...ACTIVITY_TYPES]);
   const [feedActor, setFeedActor] = React.useState<ActivityActorKind | null>(null);
   const [feedItems, setFeedItems] = React.useState<ActivityFeedItem[]>([]);
   const [feedHasMore, setFeedHasMore] = React.useState(false);
@@ -206,7 +207,7 @@ export default function AdminActivityScreen() {
       const { data, error } = await supabase.rpc('admin_activity_feed', {
         p_start: range.from,
         p_end: range.to,
-        p_activity_type: feedType,
+        p_activity_types: activityTypesForFeed(feedTypes, ACTIVITY_TYPES),
         p_location_id: null,
         p_actor_kind: feedActor,
         p_platform: platform,
@@ -229,7 +230,7 @@ export default function AdminActivityScreen() {
     return () => {
       cancelled = true;
     };
-  }, [user?.is_admin, tab, range, platform, excludeInternal, feedType, feedActor]);
+  }, [user?.is_admin, tab, range, platform, excludeInternal, feedTypes, feedActor]);
 
   const loadMoreFeed = async () => {
     if (!user?.is_admin || feedMoreLoading || !feedHasMore || 'error' in range) return;
@@ -237,7 +238,7 @@ export default function AdminActivityScreen() {
     const { data, error } = await supabase.rpc('admin_activity_feed', {
       p_start: range.from,
       p_end: range.to,
-      p_activity_type: feedType,
+      p_activity_types: activityTypesForFeed(feedTypes, ACTIVITY_TYPES),
       p_location_id: null,
       p_actor_kind: feedActor,
       p_platform: platform,
@@ -484,9 +485,12 @@ export default function AdminActivityScreen() {
             <FilterDropdown
               label="Activity"
               showLabel={false}
-              value={feedType}
-              options={ACTIVITY_TYPE_FILTER_OPTIONS}
-              onChange={setFeedType}
+              multiple
+              values={feedTypes}
+              options={ACTIVITY_TYPE_FILTER_OPTIONS.filter((o) => o.value != null)}
+              onChangeMany={setFeedTypes}
+              allLabel="All activities"
+              emptyLabel="No activities"
               highlightActive={false}
               style={styles.dropdown}
               testID="activity-feed-type"

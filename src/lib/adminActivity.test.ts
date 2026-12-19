@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACTIVITY_TYPES, activityLabel } from './activity.ts';
 import {
+  activityTypeFilterSummary,
+  activityTypesForFeed,
   buildActivityTypeOptions,
   actorDisplay,
   formatPct,
@@ -124,5 +126,22 @@ test('parseActivityFeed and actorDisplay handle signed-in users and guests', () 
     actorDisplay({ userId: 'u1', userName: 'RJ', deviceId: 'd1234567890' }),
     'RJ'
   );
-  assert.equal(buildActivityTypeOptions(ACTIVITY_TYPES, activityLabel).length, 25);
+  assert.equal(buildActivityTypeOptions(ACTIVITY_TYPES, activityLabel).length, 26);
+});
+
+test('activity type multi-select: all, none, and a subset', () => {
+  const all = ['listing_view', 'listing_navigate', 'sign_in'];
+  assert.equal(activityTypeFilterSummary(all, all, activityLabel), 'All activities');
+  assert.equal(activityTypesForFeed(all, all), null);
+  assert.equal(activityTypeFilterSummary([], all, activityLabel), 'No activities');
+  assert.deepEqual(activityTypesForFeed([], all), []);
+  assert.equal(
+    activityTypeFilterSummary(['listing_navigate'], all, activityLabel),
+    'Navigate'
+  );
+  assert.deepEqual(activityTypesForFeed(['sign_in', 'listing_view'], all), [
+    'listing_view',
+    'sign_in',
+  ]);
+  assert.equal(activityTypeFilterSummary(['listing_view', 'sign_in'], all, activityLabel), '2 activities');
 });

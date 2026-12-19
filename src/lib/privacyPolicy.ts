@@ -207,7 +207,7 @@ export const PRIVACY_POLICY: PolicyBlock[] = [
     type: 'p',
     segments: [
       {
-        text: 'Parkaboo also logs basic app and listing usage activity (such as parking searches, listing views, navigation taps, shortcuts, and reservation or chat interactions) to improve the Service and generate aggregate listing reports. For guests who are not signed in, this activity is associated with a random device identifier stored on Your device.',
+        text: 'Parkaboo also logs basic app and listing usage activity (such as parking searches, listing views, navigation taps, shortcuts, reservation or chat interactions, and the first open after install) to improve the Service and generate aggregate listing reports. For guests who are not signed in, this activity is associated with a random device identifier stored on Your device.',
       },
     ],
   },

@@ -15,6 +15,7 @@ import { FallbackBackButton } from '../src/components/FallbackBackButton';
 import { OpenInAppPrompt } from '../src/components/OpenInAppPrompt';
 import { ForceUpdateGate } from '../src/components/ForceUpdateGate';
 import { RateAppPrompt } from '../src/components/RateAppPrompt';
+import { noteAppInstall } from '../src/lib/appInstallStorage';
 import { backFallback, type RouteParams } from '../src/lib/backFallback';
 import { theme } from '../src/lib/theme';
 
@@ -38,6 +39,7 @@ export default function RootLayout() {
     initAds();
     // PAD-17: read the map provider setting at startup (cached; MapLibre on error).
     void useMapProviderStore.getState().load();
+    void noteAppInstall();
   }, []);
 
   // Push permission is asked once someone is signed in; the token follows the account.

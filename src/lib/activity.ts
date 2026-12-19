@@ -28,6 +28,7 @@ export const ACTIVITY_TYPES = [
   'vehicle_select',
   'push_opt_in',
   'web_open_in_app_tap',
+  'app_install',
 ] as const;
 
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
@@ -65,6 +66,7 @@ const ACTIVITY_LABELS: Record<ActivityType, string> = {
   vehicle_select: 'Vehicle selected',
   push_opt_in: 'Push notifications enabled',
   web_open_in_app_tap: 'Open in app tapped',
+  app_install: 'App installed',
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -325,5 +325,5 @@ Candidates for a Reports screen for an owner or a manager, covering only that op
 
 | Status | Feature |
 | ------ | ------- |
-| 🟢 | User activity logging (`user_activities`, 24 events, guest device ID, 10-min `listing_view` dedupe, `/privacy` notice) |
-| 🟢 | Admin Activity reports (`/admin/activity`: Overview, Listings + per-listing detail, Recent Log) |
+| 🟢 | User activity logging (`user_activities`, 25 events including a first app install, guest device ID, 10-min `listing_view` dedupe, `/privacy` notice) |
+| 🟢 | Admin Activity reports (`/admin/activity`: Overview, Listings + per-listing detail, Recent Log). Recent Log activity types are a scrolling multi-select with Select all and Deselect all. The log reloads when that menu closes |

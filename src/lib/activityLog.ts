@@ -15,20 +15,28 @@ import { supabase } from './supabase';
  * Never throws and never blocks UI; safe for both guests (via wtp-device-id) and
  * signed-in users (server reads auth.uid()).
  */
+/** Resolves true when the server accepted the event (including a deduplicated one). */
+export async function logActivityResult(
+  type: ActivityType,
+  payload: ActivityPayload = {}
+): Promise<boolean> {
+  try {
+    const deviceId = await getDeviceId();
+    const { data, error } = await supabase.rpc('log_user_activity', {
+      p_activity_type: type,
+      p_location_id: normalizeLocationId(payload.locationId),
+      p_device_id: deviceId,
+      p_platform: normalizePlatform(Platform.OS),
+      p_source: normalizeSource(payload.source),
+      p_metadata: sanitizeMetadata(payload.metadata),
+    });
+    if (error) return false;
+    return (data as { ok?: boolean } | null)?.ok === true;
+  } catch {
+    return false;
+  }
+}
+
 export function logActivity(type: ActivityType, payload: ActivityPayload = {}): void {
-  void (async () => {
-    try {
-      const deviceId = await getDeviceId();
-      await supabase.rpc('log_user_activity', {
-        p_activity_type: type,
-        p_location_id: normalizeLocationId(payload.locationId),
-        p_device_id: deviceId,
-        p_platform: normalizePlatform(Platform.OS),
-        p_source: normalizeSource(payload.source),
-        p_metadata: sanitizeMetadata(payload.metadata),
-      });
-    } catch {
-      // Activity logging is best-effort and must never disrupt the user.
-    }
-  })();
+  void logActivityResult(type, payload);
 }
