@@ -8,15 +8,15 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Button } from '../../../src/components/Button';
 import { DateTimeField } from '../../../src/components/DateTimeField';
 import { FilterDropdown } from '../../../src/components/FilterDropdown';
 import { useBottomInset } from '../../../src/hooks/useBottomInset';
 import { ACTIVITY_TYPES, activityLabel } from '../../../src/lib/activity';
+import { parseDisabledActivityTypes } from '../../../src/lib/activityLogging';
 import {
-  activityTypesForFeed,
-  buildActivityTypeOptions,
+  recentLogActivityTypes,
   ACTOR_KIND_OPTIONS,
   actorDisplay,
   formatPct,
@@ -61,7 +61,6 @@ const PRESETS: { value: RangePreset | 'custom'; label: string }[] = [
 ];
 
 const PAGE_SIZE = 50;
-const ACTIVITY_TYPE_FILTER_OPTIONS = buildActivityTypeOptions(ACTIVITY_TYPES, activityLabel);
 
 export default function AdminActivityScreen() {
   const bottomInset = useBottomInset(theme.spacing.lg);
@@ -90,12 +89,29 @@ export default function AdminActivityScreen() {
 
   // Recent Log state
   const [feedTypes, setFeedTypes] = React.useState<string[]>(() => [...ACTIVITY_TYPES]);
+  const [disabledLogging, setDisabledLogging] = React.useState<string[]>([]);
+  const logTypes = React.useMemo(
+    () => recentLogActivityTypes(feedTypes, disabledLogging, ACTIVITY_TYPES),
+    [feedTypes, disabledLogging]
+  );
   const [feedActor, setFeedActor] = React.useState<ActivityActorKind | null>(null);
   const [feedItems, setFeedItems] = React.useState<ActivityFeedItem[]>([]);
   const [feedHasMore, setFeedHasMore] = React.useState(false);
   const [feedLoading, setFeedLoading] = React.useState(false);
   const [feedMoreLoading, setFeedMoreLoading] = React.useState(false);
   const [feedError, setFeedError] = React.useState<string | null>(null);
+
+  const loadLogging = React.useCallback(async () => {
+    const { data, error } = await supabase.rpc('admin_activity_logging');
+    if (error || data?.error) return;
+    setDisabledLogging(parseDisabledActivityTypes(data, ACTIVITY_TYPES));
+  }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      if (user?.is_admin) void loadLogging();
+    }, [loadLogging, user?.is_admin])
+  );
 
   const range = React.useMemo(
     () =>
@@ -207,7 +223,7 @@ export default function AdminActivityScreen() {
       const { data, error } = await supabase.rpc('admin_activity_feed', {
         p_start: range.from,
         p_end: range.to,
-        p_activity_types: activityTypesForFeed(feedTypes, ACTIVITY_TYPES),
+        p_activity_types: logTypes.filter,
         p_location_id: null,
         p_actor_kind: feedActor,
         p_platform: platform,
@@ -230,7 +246,7 @@ export default function AdminActivityScreen() {
     return () => {
       cancelled = true;
     };
-  }, [user?.is_admin, tab, range, platform, excludeInternal, feedTypes, feedActor]);
+  }, [user?.is_admin, tab, range, platform, excludeInternal, logTypes.filter, feedActor]);
 
   const loadMoreFeed = async () => {
     if (!user?.is_admin || feedMoreLoading || !feedHasMore || 'error' in range) return;
@@ -238,7 +254,7 @@ export default function AdminActivityScreen() {
     const { data, error } = await supabase.rpc('admin_activity_feed', {
       p_start: range.from,
       p_end: range.to,
-      p_activity_types: activityTypesForFeed(feedTypes, ACTIVITY_TYPES),
+      p_activity_types: logTypes.filter,
       p_location_id: null,
       p_actor_kind: feedActor,
       p_platform: platform,
@@ -486,8 +502,8 @@ export default function AdminActivityScreen() {
               label="Activity"
               showLabel={false}
               multiple
-              values={feedTypes}
-              options={ACTIVITY_TYPE_FILTER_OPTIONS.filter((o) => o.value != null)}
+              values={logTypes.selection}
+              options={logTypes.options.map((type) => ({ value: type, label: activityLabel(type) }))}
               onChangeMany={setFeedTypes}
               allLabel="All activities"
               emptyLabel="No activities"

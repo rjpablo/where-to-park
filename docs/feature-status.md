@@ -192,7 +192,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | Moderation: resolve, hide, or dismiss a report of a listing or a review                                     |
 | 🟢     | Contact messages: open, mark resolved or open, delete. Images must be cleared before the message is deleted |
 | 🟢     | One switch per push type                                                                                    |
-| 🟢     | System Settings, admins only: the search radius limit, and the default map center. The center shows its place name. Edit opens a map to move it |
+| 🟢     | System Settings, admins only: the search radius limit, the default map center, and activity logging. The center shows its place name. Edit opens a map to move it. Activity logging shows how many types are on, in the normal text style, with an edit icon that opens a sheet of switches in alphabetical order. Every type is recorded until its switch is turned off |
 
 ## Admin reports
 
@@ -326,4 +326,4 @@ Candidates for a Reports screen for an owner or a manager, covering only that op
 | Status | Feature |
 | ------ | ------- |
 | 🟢 | User activity logging (`user_activities`, 25 events including a first app install, guest device ID, 10-min `listing_view` dedupe, `/privacy` notice) |
-| 🟢 | Admin Activity reports (`/admin/activity`: Overview, Listings + per-listing detail, Recent Log). Recent Log activity types are a scrolling multi-select with Select all and Deselect all. The log reloads when that menu closes |
+| 🟢 | Admin Activity reports (`/admin/activity`: Overview, Listings + per-listing detail, Recent Log). Recent Log activity types are a scrolling multi-select with Select all and Deselect all. The log reloads when that menu closes. Types turned off in System Settings are left out of the menu |

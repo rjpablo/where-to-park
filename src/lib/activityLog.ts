@@ -7,6 +7,7 @@ import {
   type ActivityPayload,
   type ActivityType,
 } from './activity';
+import { activityLogStored } from './activityLogging';
 import { getDeviceId } from './deviceId';
 import { supabase } from './supabase';
 
@@ -15,7 +16,7 @@ import { supabase } from './supabase';
  * Never throws and never blocks UI; safe for both guests (via wtp-device-id) and
  * signed-in users (server reads auth.uid()).
  */
-/** Resolves true when the server accepted the event (including a deduplicated one). */
+/** Resolves true when the server stored the event. A turned-off type is not stored. */
 export async function logActivityResult(
   type: ActivityType,
   payload: ActivityPayload = {}
@@ -31,7 +32,7 @@ export async function logActivityResult(
       p_metadata: sanitizeMetadata(payload.metadata),
     });
     if (error) return false;
-    return (data as { ok?: boolean } | null)?.ok === true;
+    return activityLogStored(data);
   } catch {
     return false;
   }

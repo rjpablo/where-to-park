@@ -68,6 +68,23 @@ export function activityTypesForFeed(
   return all.filter((t) => chosen.has(t));
 }
 
+/**
+ * Recent Log's activity menu and the feed filter. Types turned off in System
+ * Settings are left out of both. Null means every known type is selected.
+ */
+export function recentLogActivityTypes(
+  selected: readonly string[],
+  disabled: readonly string[],
+  all: readonly string[]
+): { options: string[]; selection: string[]; filter: string[] | null } {
+  const off = new Set(disabled);
+  const options = all.filter((type) => !off.has(type));
+  const chosen = new Set(selected);
+  const coversVisible = options.length > 0 && options.every((type) => chosen.has(type));
+  const selection = coversVisible ? options : options.filter((type) => chosen.has(type));
+  return { options, selection, filter: activityTypesForFeed(selection, all) };
+}
+
 export type OverviewSummary = {
   activeActors: number;
   activeUsers: number;

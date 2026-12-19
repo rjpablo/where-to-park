@@ -4,6 +4,7 @@ import { ACTIVITY_TYPES, activityLabel } from './activity.ts';
 import {
   activityTypeFilterSummary,
   activityTypesForFeed,
+  recentLogActivityTypes,
   buildActivityTypeOptions,
   actorDisplay,
   formatPct,
@@ -144,4 +145,16 @@ test('activity type multi-select: all, none, and a subset', () => {
     'sign_in',
   ]);
   assert.equal(activityTypeFilterSummary(['listing_view', 'sign_in'], all, activityLabel), '2 activities');
+});
+
+test('recent log hides activity types that logging has turned off', () => {
+  const all = ['listing_view', 'listing_navigate', 'sign_in'];
+  const shown = recentLogActivityTypes(all, ['sign_in'], all);
+  assert.deepEqual(shown.options, ['listing_view', 'listing_navigate']);
+  assert.deepEqual(shown.selection, ['listing_view', 'listing_navigate']);
+  assert.deepEqual(shown.filter, ['listing_view', 'listing_navigate']);
+  const subset = recentLogActivityTypes(['listing_navigate', 'sign_in'], ['sign_in'], all);
+  assert.deepEqual(subset.selection, ['listing_navigate']);
+  assert.deepEqual(subset.filter, ['listing_navigate']);
+  assert.equal(recentLogActivityTypes(all, [], all).filter, null);
 });

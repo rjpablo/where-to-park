@@ -1,8 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
+import { ACTIVITY_TYPES, activityLabel } from '../../src/lib/activity';
+import {
+  activityLoggingOrder,
+  activityLoggingSummary,
+  parseDisabledActivityTypes,
+  withActivityLogging,
+} from '../../src/lib/activityLogging';
 import { parseSearchCapKm, searchCapKm } from '../../src/lib/distance';
 import { parseMinAppVersion, parseMinAppVersionInput } from '../../src/lib/appVersion';
 import {
@@ -43,6 +61,12 @@ export default function AdminSettingsScreen() {
   const [placeLoading, setPlaceLoading] = useState(false);
   const [centerSaving, setCenterSaving] = useState(false);
   const [centerError, setCenterError] = useState<string | null>(null);
+  const [disabledLogging, setDisabledLogging] = useState<string[]>([]);
+  const [logLoaded, setLogLoaded] = useState(false);
+  const [logSaving, setLogSaving] = useState<string | null>(null);
+  const [logError, setLogError] = useState<string | null>(null);
+  const [logSheet, setLogSheet] = useState(false);
+  const { height: windowHeight } = useWindowDimensions();
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -149,14 +173,43 @@ export default function AdminSettingsScreen() {
     setCenterSaving(false);
   };
 
+  const loadLogging = React.useCallback(async () => {
+    setLogError(null);
+    const { data, error: rpcError } = await supabase.rpc('admin_activity_logging');
+    if (rpcError || data?.error) {
+      setLogError(rpcError?.message || String(data?.error));
+    } else {
+      setDisabledLogging(parseDisabledActivityTypes(data, ACTIVITY_TYPES));
+      setLogLoaded(true);
+    }
+  }, []);
+
+  const toggleLogging = async (type: string, enabled: boolean) => {
+    setLogError(null);
+    setLogSaving(type);
+    setDisabledLogging((prev) => withActivityLogging(prev, type, enabled));
+    const { data, error: rpcError } = await supabase.rpc('admin_set_activity_logging', {
+      p_type: type,
+      p_enabled: enabled,
+    });
+    if (rpcError || data?.error) {
+      setDisabledLogging((prev) => withActivityLogging(prev, type, !enabled));
+      setLogError(rpcError?.message || String(data?.error));
+    } else {
+      setDisabledLogging(parseDisabledActivityTypes(data, ACTIVITY_TYPES));
+    }
+    setLogSaving(null);
+  };
+
   useFocusEffect(
     React.useCallback(() => {
       if (user?.is_admin) {
         void load();
         void loadMinVersion();
         void loadCenter();
+        void loadLogging();
       }
-    }, [load, loadCenter, loadMinVersion, user?.is_admin])
+    }, [load, loadCenter, loadLogging, loadMinVersion, user?.is_admin])
   );
 
   const save = async () => {
@@ -188,6 +241,7 @@ export default function AdminSettingsScreen() {
   }
 
   return (
+    <>
     <ScrollView
       style={styles.container}
       contentContainerStyle={bottomInset}
@@ -304,7 +358,82 @@ export default function AdminSettingsScreen() {
           testID="settings-min-version-clear"
         />
       </View>
+
+      <View style={styles.divider} />
+      <Text style={styles.sectionTitle}>Activity logging</Text>
+      {logError ? <Text style={styles.error}>{logError}</Text> : null}
+      {!logLoaded ? (
+        logError ? null : (
+          <Text style={styles.meta}>Loading…</Text>
+        )
+      ) : (
+        <View style={styles.logSummary}>
+          <Text style={styles.logCount} testID="settings-activity-logging-count">
+            {activityLoggingSummary(disabledLogging.length, ACTIVITY_TYPES.length)}
+          </Text>
+          <TouchableOpacity
+            onPress={() => setLogSheet(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Edit activity logging"
+            hitSlop={8}
+            testID="settings-activity-logging"
+          >
+            <Ionicons name="pencil" size={18} color={theme.colors.primary} />
+          </TouchableOpacity>
+        </View>
+      )}
     </ScrollView>
+    <Modal
+      visible={logSheet}
+      transparent
+      animationType="slide"
+      onRequestClose={() => setLogSheet(false)}
+    >
+      <View style={styles.sheetBackdrop}>
+        <TouchableOpacity
+          style={styles.sheetBackdropTap}
+          onPress={() => setLogSheet(false)}
+          accessibilityLabel="Close activity logging"
+        />
+        <View
+          style={[styles.sheet, { maxHeight: Math.max(240, Math.round(windowHeight * 0.85)) }]}
+          testID="settings-activity-logging-sheet"
+        >
+          <View style={styles.sheetTitleRow}>
+            <Text style={styles.sheetHeading}>Activity logging</Text>
+            <TouchableOpacity
+              onPress={() => setLogSheet(false)}
+              accessibilityRole="button"
+              testID="settings-activity-logging-close"
+            >
+              <Text style={styles.sheetClose}>Close</Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.intro}>
+            Every type is on until it is turned off. A type that is off is not stored, and it is left
+            out of Recent Log.
+          </Text>
+          <ScrollView
+            style={{ maxHeight: Math.max(180, Math.round(windowHeight * 0.62)) }}
+            contentContainerStyle={bottomInset}
+          >
+            {activityLoggingOrder(ACTIVITY_TYPES, activityLabel).map((type) => (
+              <View key={type} style={styles.logRow} testID={`settings-activity-log-${type}`}>
+                <Text style={styles.logLabel}>{activityLabel(type)}</Text>
+                <Switch
+                  value={!disabledLogging.includes(type)}
+                  disabled={logSaving === type}
+                  onValueChange={(enabled) => void toggleLogging(type, enabled)}
+                  accessibilityLabel={`Record ${activityLabel(type)}`}
+                  testID={`settings-activity-log-switch-${type}`}
+                />
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+    </>
   );
 }
 
@@ -339,6 +468,42 @@ const styles = StyleSheet.create({
   place: { ...theme.typography.body, fontWeight: '600', marginBottom: theme.spacing.md },
   row: { flexDirection: 'row', gap: theme.spacing.sm },
   rowButton: { flex: 1 },
+  logRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.colors.border,
+  },
+  logSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.md,
+  },
+  logCount: { ...theme.typography.body },
+  logLabel: { ...theme.typography.body, flex: 1 },
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'flex-end',
+  },
+  sheetBackdropTap: { flex: 1 },
+  sheet: {
+    padding: theme.spacing.md,
+    backgroundColor: theme.colors.background,
+    borderTopLeftRadius: theme.borderRadius.lg,
+    borderTopRightRadius: theme.borderRadius.lg,
+  },
+  sheetTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
+  },
+  sheetHeading: { ...theme.typography.h3, flex: 1 },
+  sheetClose: { ...theme.typography.body, color: theme.colors.primary, fontWeight: '600' },
   error: {
     ...theme.typography.bodySmall,
     color: theme.colors.danger,

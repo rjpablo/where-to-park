@@ -457,6 +457,9 @@ Unit: `supabase/functions/send-push/lib.test.ts`
 Unit: `src/lib/defaultMapCenter.test.ts`
 Unit: `src/lib/distance.test.ts`, `src/lib/sidebar.test.ts`
 
+**ADMIN-09.** On System Settings, look at Activity logging, open it, turn one type off, then turn it back on. **Expect:** the screen shows how many of the types are on, such as 25 of 25 enabled, in the normal text style. The edit icon opens a sheet. The switches are in alphabetical order. Turning one off stops new rows of that type and removes it from the Recent Log activity menu. The other types stay in the menu and are still recorded. Turning it back on records it again and returns it to the menu. The count on System Settings changes with the switch.
+Unit: `src/lib/activityLogging.test.ts`
+
 ## Ads
 
 **ADS-01.** On an Android build, open Find Parking, a Location Details page, Notifications, Sessions, and Availability (switch between the Sessions and Reservations tabs) as a driver, then as staff. **Expect:** a banner sits at the bottom of each screen, above the navigation bar. The banner is only as tall as the ad. There is no empty band under it. It covers no button: the results sheet, the ◎ button, Open Chat, and the + button stay above it. Lists scroll to their end above the banner.
@@ -481,7 +484,7 @@ Unit: `src/lib/activity.test.ts`
 **ACT-02.** Sign in as an admin and open Sidebar → Activity (`/admin/activity`). **Expect:** Overview, Listings, and Recent Log tabs load with date range, platform, and "Exclude admins & listing staff" filters; tapping a listing opens `/admin/activity/[locationId]` with engagement counts, traffic sources, nav apps, and daily views/navigations. Non-admin accounts are denied both in UI and RPCs.
 Unit: `src/lib/adminActivity.test.ts`
 
-**ACT-03.** On Recent Log, open the activity type menu. **Expect:** several types can be on at once. Select all turns every type on. Deselect all turns every type off. The log stays as it was while the menu is open, then reloads when the menu closes. Deselect all leaves the log empty. A subset shows only those types. The menu scrolls when the list is taller than the screen.
+**ACT-03.** On Recent Log, open the activity type menu. **Expect:** several types can be on at once. Select all turns every type on. Deselect all turns every type off. The log stays as it was while the menu is open, then reloads when the menu closes. Deselect all leaves the log empty. A subset shows only those types. The menu scrolls when the list is taller than the screen. A type turned off in System Settings is not in the menu.
 Unit: `src/lib/adminActivity.test.ts`
 
 **ACT-04.** Install the Android or iOS app on a device that has not had it, and open it. **Expect:** Recent Log shows one App installed row for that device. Opening the app again does not add another. Updating an install that already had the app before this was recorded does not add a row. The website does not record an install.
