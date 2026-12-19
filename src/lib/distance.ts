@@ -133,6 +133,19 @@ export function visibleDistanceKm(farthestVisibleMeters: number, capKm = MAX_DIS
   return Math.min(searchCapKm(capKm), roundedUpKm(farthestVisibleMeters));
 }
 
+/**
+ * Metres sent to a parking search. Refresh-on-move uses the visible map, rounded
+ * up, and does not stop at the configured maximum.
+ */
+export function searchFetchRadiusM(
+  farthestVisibleMeters: number,
+  capKm = MAX_DISTANCE_KM,
+  refreshOnMove = false
+): number {
+  const km = refreshOnMove ? roundedUpKm(farthestVisibleMeters) : searchCapKm(capKm);
+  return Math.round(km * 1000);
+}
+
 /** The visible map reaches past the configured search limit. */
 export function visibleMapExceedsCap(
   farthestVisibleMeters: number,

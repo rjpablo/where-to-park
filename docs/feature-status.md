@@ -192,7 +192,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | Moderation: resolve, hide, or dismiss a report of a listing or a review                                     |
 | 🟢     | Contact messages: open, mark resolved or open, delete. Images must be cleared before the message is deleted |
 | 🟢     | One switch per push type                                                                                    |
-| 🟢     | System Settings, admins only: the search radius limit, the default map center, and activity logging. The center shows its place name. Edit opens a map to move it. Activity logging shows how many types are on, in the normal text style, with an edit icon that opens a sheet of switches in alphabetical order. Every type is recorded until its switch is turned off |
+| 🟢     | System Settings, admins only: the search radius limit, refresh when the map moves, the default map center, and activity logging. The center shows its place name. Edit opens a map to move it. Refresh when the map moves is off until an admin turns it on. A search stays valid for 5 minutes unless that time is changed. That search leaves the map where the move settled. Activity logging shows how many types are on, in the normal text style, with an edit icon that opens a sheet of switches in alphabetical order. Every type is recorded until its switch is turned off |
 
 ## Admin reports
 

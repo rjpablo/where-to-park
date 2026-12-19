@@ -17,6 +17,7 @@ import {
   resultsWithinKm,
   roundDistanceKm,
   searchCapKm,
+  searchFetchRadiusM,
   searchLimitMessage,
   visibleDistanceKm,
   visibleMapExceedsCap,
@@ -81,6 +82,12 @@ test('visible distance follows the farthest corner, rounded up, and stops at the
   assert.equal(visibleDistanceKm(12_300, 80), 13);
   assert.equal(searchCapKm(null), 50);
   assert.equal(searchCapKm(0), 50);
+});
+
+test('refresh on move searches the visible map past the cap', () => {
+  assert.equal(searchFetchRadiusM(400_000, 50, false), 50_000);
+  assert.equal(searchFetchRadiusM(400_000, 50, true), 400_000);
+  assert.equal(searchFetchRadiusM(1230, 50, true), 1500);
 });
 
 test('a map wider than the search limit is the one that zooms in', () => {

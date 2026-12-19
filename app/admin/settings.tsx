@@ -22,6 +22,11 @@ import {
   withActivityLogging,
 } from '../../src/lib/activityLogging';
 import { parseSearchCapKm, searchCapKm } from '../../src/lib/distance';
+import {
+  parseSearchRefreshMaxAgeInput,
+  parseSearchRefreshMaxAgeMin,
+  parseSearchRefreshOnMove,
+} from '../../src/lib/searchOnMove';
 import { parseMinAppVersion, parseMinAppVersionInput } from '../../src/lib/appVersion';
 import {
   defaultCenterPlaceLabel,
@@ -50,6 +55,12 @@ export default function AdminSettingsScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refreshOnMove, setRefreshOnMove] = useState(false);
+  const [refreshLoaded, setRefreshLoaded] = useState(false);
+  const [refreshSaving, setRefreshSaving] = useState(false);
+  const [refreshAge, setRefreshAge] = useState('5');
+  const [refreshAgeSaving, setRefreshAgeSaving] = useState(false);
+  const [refreshAgeError, setRefreshAgeError] = useState<string | null>(null);
   const [minVersion, setMinVersion] = useState('');
   const [savedMinVersion, setSavedMinVersion] = useState<string | null>(null);
   const [minLoading, setMinLoading] = useState(true);
@@ -79,6 +90,51 @@ export default function AdminSettingsScreen() {
     }
     setLoading(false);
   }, []);
+
+  const loadRefresh = React.useCallback(async () => {
+    const [{ data, error: rpcError }, age] = await Promise.all([
+      supabase.rpc('get_search_refresh_on_move'),
+      supabase.rpc('get_search_refresh_max_age_min'),
+    ]);
+    if (!rpcError) setRefreshOnMove(parseSearchRefreshOnMove(data));
+    if (!age.error) setRefreshAge(String(parseSearchRefreshMaxAgeMin(age.data)));
+    setRefreshLoaded(true);
+  }, []);
+
+  const saveRefreshAge = async () => {
+    const parsed = parseSearchRefreshMaxAgeInput(refreshAge);
+    if ('error' in parsed) {
+      setRefreshAgeError(parsed.error);
+      return;
+    }
+    setRefreshAgeSaving(true);
+    setRefreshAgeError(null);
+    const { data, error: rpcError } = await supabase.rpc('admin_set_search_refresh_max_age_min', {
+      p_minutes: parsed.minutes,
+    });
+    if (rpcError || data?.error) {
+      setRefreshAgeError(rpcError?.message || String(data?.error));
+    } else {
+      setRefreshAge(String(parsed.minutes));
+      showToast('Saved', 'success');
+    }
+    setRefreshAgeSaving(false);
+  };
+
+  const toggleRefresh = async (enabled: boolean) => {
+    setRefreshSaving(true);
+    setRefreshOnMove(enabled);
+    const { data, error: rpcError } = await supabase.rpc('admin_set_search_refresh_on_move', {
+      p_enabled: enabled,
+    });
+    if (rpcError || data?.error) {
+      setRefreshOnMove(!enabled);
+      setError(rpcError?.message || String(data?.error));
+    } else {
+      setError(null);
+    }
+    setRefreshSaving(false);
+  };
 
   const loadMinVersion = React.useCallback(async () => {
     setMinLoading(true);
@@ -205,11 +261,12 @@ export default function AdminSettingsScreen() {
     React.useCallback(() => {
       if (user?.is_admin) {
         void load();
+        void loadRefresh();
         void loadMinVersion();
         void loadCenter();
         void loadLogging();
       }
-    }, [load, loadCenter, loadLogging, loadMinVersion, user?.is_admin])
+    }, [load, loadCenter, loadLogging, loadMinVersion, loadRefresh, user?.is_admin])
   );
 
   const save = async () => {
@@ -271,6 +328,42 @@ export default function AdminSettingsScreen() {
         loading={saving}
         disabled={loading}
         testID="settings-search-cap-save"
+      />
+      <View style={styles.refreshRow}>
+        <View style={styles.logCopy}>
+          <Text style={styles.label}>Refresh when the map moves</Text>
+          <Text style={styles.meta}>
+            After the map settles on an area outside the last search, Find Parking searches it. A
+            move also searches again once that search is older than the time below. The search
+            radius limit is not used, its notice is not shown, and Search this area is hidden.
+          </Text>
+        </View>
+        <Switch
+          value={refreshOnMove}
+          disabled={!refreshLoaded || refreshSaving}
+          onValueChange={(enabled) => void toggleRefresh(enabled)}
+          accessibilityLabel="Refresh when the map moves"
+          testID="settings-search-refresh"
+        />
+      </View>
+      {refreshAgeError ? <Text style={styles.error}>{refreshAgeError}</Text> : null}
+      <Text style={styles.label}>Search stays valid (minutes)</Text>
+      <TextInput
+        value={refreshAge}
+        onChangeText={setRefreshAge}
+        keyboardType="number-pad"
+        editable={refreshLoaded && !refreshAgeSaving}
+        style={styles.input}
+        accessibilityLabel="Minutes a search stays valid"
+        testID="settings-search-refresh-age"
+      />
+      <Text style={styles.meta}>A whole number from 1 to 120. The default is 5.</Text>
+      <Button
+        title="Save"
+        onPress={() => void saveRefreshAge()}
+        loading={refreshAgeSaving}
+        disabled={!refreshLoaded}
+        testID="settings-search-refresh-age-save"
       />
 
       <View style={styles.divider} />
@@ -481,6 +574,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: theme.spacing.sm,
     marginBottom: theme.spacing.md,
+  },
+  logCopy: { flex: 1 },
+  refreshRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.md,
+    marginTop: theme.spacing.lg,
   },
   logCount: { ...theme.typography.body },
   logLabel: { ...theme.typography.body, flex: 1 },

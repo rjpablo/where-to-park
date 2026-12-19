@@ -29,6 +29,14 @@ import {
 } from '../components/map/types';
 import { PlaceSearchBox } from '../components/PlaceSearchBox';
 import { followUpForMapMove, resultsSheetForSearch, type MapMoveReason } from '../lib/placeSearch';
+import {
+  MAP_MOVE_SETTLE_MS,
+  parseSearchRefreshMaxAgeMin,
+  parseSearchRefreshOnMove,
+  searchKeepsCamera,
+  shouldRefreshAfterMove,
+  type SearchedArea,
+} from '../lib/searchOnMove';
 import { Sidebar } from '../components/Sidebar';
 import { useLocateMe } from '../hooks/useLocateMe';
 import { deviceLocationPending, RECENTER_ZOOM } from '../lib/userLocation';
@@ -70,6 +78,7 @@ import {
   formatDistanceKm,
   resultsWithinKm,
   searchCapKm,
+  searchFetchRadiusM,
   searchLimitMessage,
   visibleDistanceKm,
   zoomForCornerMeters,
@@ -137,6 +146,8 @@ const SITE_ORIGIN = `https://${webHost.hosts[0]}`;
 
 const NO_SEARCH_YET =
   'Search for a location or move the map and then select "Search this area" to search for parking spots';
+const NO_SEARCH_YET_ON_MOVE =
+  'Search for a location or move the map to search for parking spots';
 
 // Results sheet, three modes (snap points, drag the handle between them):
 // - Minimized: fits its top part (title, summary, one row of filters, distance slider);
@@ -229,15 +240,17 @@ export function SearchScreen() {
   // Slider maximum is the configured search limit, not the visible map.
   const [distanceMaxKm, setDistanceMaxKm] = useState(MAX_DISTANCE_KM);
   const [searchCap, setSearchCap] = useState(MAX_DISTANCE_KM);
+  const [refreshOnMove, setRefreshOnMove] = useState(false);
+  const [refreshMaxAgeMin, setRefreshMaxAgeMin] = useState(5);
   // Saved map centre for when location access is denied. Null keeps the country view.
   const [configuredCenter, setConfiguredCenter] = useState<MapCenter | null>(null);
   const deniedRegionRef = useRef<MapRegion | null>(null);
   // Identifies the current search (centre + 'Search this area' nonce) so the
   // effect can tell a new search from a filter/sort re-run.
   const lastSearchKey = useRef<string | null>(null);
-  const searchSourceRef = useRef<'initial' | 'shared_link' | 'place_pick' | 'recent_pick' | 'search_area' | 'recenter'>(
-    openingLink ? 'shared_link' : 'initial'
-  );
+  const searchSourceRef = useRef<
+    'initial' | 'shared_link' | 'place_pick' | 'recent_pick' | 'search_area' | 'recenter' | 'map_move'
+  >(openingLink ? 'shared_link' : 'initial');
   const pendingSearchLog = useRef(false);
   // The last search_nearby call. A slider move filters those rows and does not search again.
   const fetchedKey = useRef<string | null>(null);
@@ -245,7 +258,15 @@ export function SearchScreen() {
   const limitToCap = useRef(false);
   const limitToastKey = useRef<string | null>(null);
   const searchedCapM = useRef<number | null>(null);
+  const searchedAreaRef = useRef<SearchedArea | null>(null);
+  const nextFetchM = useRef<number | null>(null);
+  const refreshOnMoveRef = useRef(false);
+  const refreshMaxAgeRef = useRef(5);
+  const sliderMaxRef = useRef(MAX_DISTANCE_KM);
+  const moveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestViewport = useRef<MapViewport | null>(null);
+  refreshOnMoveRef.current = refreshOnMove;
+  refreshMaxAgeRef.current = refreshMaxAgeMin;
   // After jumping to a searched place, offer "Search this area" there too.
   const offerSearchAfterMove = useRef(false);
   // A chosen place searches again once the map has finished moving there,
@@ -377,6 +398,53 @@ export function SearchScreen() {
     if (reason === 'place') searchAfterPlace.current = false;
     if (reason === 'recenter') offerSearchAfterMove.current = false;
     const follow = followUpForMapMove(reason);
+    // Refresh-on-move searches a settled pan that leaves the last search,
+    // and does not offer Search this area.
+    if (
+      follow === 'offer' &&
+      refreshOnMoveRef.current &&
+      shouldRefreshAfterMove(
+        true,
+        reason,
+        viewport.bounds,
+        searchedAreaRef.current,
+        Date.now(),
+        refreshMaxAgeRef.current
+      )
+    ) {
+      setMapCenter(viewport.center);
+      setMovedViewport(null);
+      if (moveTimer.current) clearTimeout(moveTimer.current);
+      moveTimer.current = setTimeout(() => {
+        moveTimer.current = null;
+        const view = latestViewport.current;
+        if (
+          !view ||
+          !shouldRefreshAfterMove(
+            true,
+            reason,
+            view.bounds,
+            searchedAreaRef.current,
+            Date.now(),
+            refreshMaxAgeRef.current
+          )
+        ) {
+          return;
+        }
+        searchSourceRef.current = reason === 'recenter' ? 'recenter' : 'map_move';
+        beginAreaSearchRef.current(
+          { lat: view.center.latitude, lng: view.center.longitude },
+          view,
+          true
+        );
+      }, MAP_MOVE_SETTLE_MS);
+      return;
+    }
+    if (follow === 'offer' && refreshOnMoveRef.current) {
+      setMapCenter(viewport.center);
+      setMovedViewport(null);
+      return;
+    }
     // A chosen place searches that view. ◎ and a finger on the map only
     // offer Search this area.
     if (follow === 'search') {
@@ -871,11 +939,35 @@ export function SearchScreen() {
       const cap = searchCapKm(Number(data));
       setSearchCap(cap);
       setDistanceMaxKm(cap);
+      sliderMaxRef.current = cap;
     })();
     return () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [{ data, error }, age] = await Promise.all([
+        supabase.rpc('get_search_refresh_on_move'),
+        supabase.rpc('get_search_refresh_max_age_min'),
+      ]);
+      if (cancelled) return;
+      if (!error) setRefreshOnMove(parseSearchRefreshOnMove(data));
+      if (!age.error) setRefreshMaxAgeMin(parseSearchRefreshMaxAgeMin(age.data));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (moveTimer.current) clearTimeout(moveTimer.current);
+    },
+    []
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -903,7 +995,8 @@ export function SearchScreen() {
     lastSearchKey.current = searchKey;
     if (isNewSearch) {
       pendingSearchLog.current = true;
-      pendingFit.current = true;
+      // A refresh from a pan, zoom, or recenter keeps the view that move settled on.
+      pendingFit.current = !searchKeepsCamera(refreshOnMove, searchSourceRef.current);
     }
     // A new parking search minimizes the sheet. A filter or sort re-run keeps it.
     if (isNewSearch) {
@@ -912,7 +1005,6 @@ export function SearchScreen() {
       sheetRef.current?.snapToIndex(sheetModeIndex(mode));
     }
     const capKm = searchCapKm(searchCap);
-    setDistanceMaxKm(capKm);
     const origin: [number, number] = [location.lng, location.lat];
     const viewport = latestViewport.current;
     const farthest = viewport
@@ -927,12 +1019,29 @@ export function SearchScreen() {
       : // Before the map reports its first viewport: estimate from the opening zoom.
         centerToCornerMeters(windowWidth, mapHeight, SEARCH_START_ZOOM, location.lat);
     const visibleKm = visibleDistanceKm(farthest, capKm);
-    const capM = Math.round(capKm * 1000);
-    const capChanged = searchedCapM.current != null && searchedCapM.current !== capM;
-    const limited = isNewSearch || capChanged ? searchLimitMessage(farthest, capKm) : null;
+    const visibleFetchM = searchFetchRadiusM(farthest, capKm, refreshOnMove);
+    // A new search sets the slider, then this effect runs again. Keep that radius.
+    if (isNewSearch) nextFetchM.current = visibleFetchM;
+    const fetchM =
+      refreshOnMove && !isNewSearch && nextFetchM.current != null
+        ? nextFetchM.current
+        : visibleFetchM;
+    const areaKm = fetchM / 1000;
+    const activeMaxKm = refreshOnMove
+      ? isNewSearch
+        ? areaKm
+        : sliderMaxRef.current
+      : capKm;
+    if (!refreshOnMove || isNewSearch) {
+      sliderMaxRef.current = activeMaxKm;
+      setDistanceMaxKm(activeMaxKm);
+    }
+    const capChanged = searchedCapM.current != null && searchedCapM.current !== fetchM;
+    const limited =
+      refreshOnMove || !(isNewSearch || capChanged) ? null : searchLimitMessage(farthest, capKm);
     if (limited) {
       limitToCap.current = true;
-      const toastKey = `${location.lat},${location.lng},${searchNonce},${capM}`;
+      const toastKey = `${location.lat},${location.lng},${searchNonce},${fetchM}`;
       if (limitToastKey.current !== toastKey) {
         limitToastKey.current = toastKey;
         showToast(limited, 'info');
@@ -940,8 +1049,13 @@ export function SearchScreen() {
     }
     const next =
       isNewSearch && linkRadiusKm.current != null
-        ? fitDistanceToMax(linkRadiusKm.current, capKm)
-        : distanceAfterSearch(isNewSearch ? 'area' : 'keep', filters.distanceKm, visibleKm, capKm);
+        ? fitDistanceToMax(linkRadiusKm.current, activeMaxKm)
+        : distanceAfterSearch(
+            isNewSearch ? 'area' : 'keep',
+            filters.distanceKm,
+            refreshOnMove ? areaKm : visibleKm,
+            activeMaxKm
+          );
     if (next !== filters.distanceKm) {
       setFilters({ distanceKm: next }); // re-runs this effect with the slider in place
       return;
@@ -956,11 +1070,17 @@ export function SearchScreen() {
       filters.freeOnly,
       filters.evOnly,
       filters.showFull,
-      capM,
+      fetchM,
     ].join('|');
     if (fetchedKey.current === queryKey) return;
     fetchedKey.current = queryKey;
-    searchedCapM.current = capM;
+    searchedCapM.current = fetchM;
+    searchedAreaRef.current = {
+      lat: location.lat,
+      lng: location.lng,
+      radiusM: fetchM,
+      at: Date.now(),
+    };
     if (pendingFit.current || limitToCap.current) {
       pendingFit.current = false;
       fitToken.current += 1;
@@ -976,7 +1096,7 @@ export function SearchScreen() {
       show_full: filters.showFull,
       radius_km: filters.distanceKm,
     };
-    void search(location.lat, location.lng, capM).then(
+    void search(location.lat, location.lng, fetchM).then(
       (resultCount) => {
         if (shouldLog && resultCount !== null) {
           logActivity('parking_search', {
@@ -996,6 +1116,7 @@ export function SearchScreen() {
     searchNonce,
     search,
     searchCap,
+    refreshOnMove,
     vehiclesReady,
     savedVehicles,
   ]);
@@ -1416,7 +1537,7 @@ export function SearchScreen() {
               <Text style={styles.vehicleAddText}>Enter vehicle details</Text>
             </TouchableOpacity>
           )}
-          {movedViewport ? (
+          {movedViewport && !refreshOnMove ? (
             <TouchableOpacity
               style={styles.searchAreaButton}
               onPress={searchThisArea}
@@ -1494,7 +1615,9 @@ export function SearchScreen() {
                       {loading
                         ? 'Searching…'
                         : !lastSearch
-                          ? NO_SEARCH_YET
+                          ? refreshOnMove
+                            ? NO_SEARCH_YET_ON_MOVE
+                            : NO_SEARCH_YET
                           : error
                             ? 'Search failed'
                             : searchSummary(shown)}
@@ -1690,7 +1813,9 @@ export function SearchScreen() {
                 <View style={styles.emptyState}>
                   <Text style={styles.emptyText}>
                     {!lastSearch
-                      ? NO_SEARCH_YET
+                      ? refreshOnMove
+                        ? NO_SEARCH_YET_ON_MOVE
+                        : NO_SEARCH_YET
                       : loading
                         ? 'Searching...'
                         : error
