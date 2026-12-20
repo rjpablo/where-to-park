@@ -1549,7 +1549,7 @@ export function SearchScreen() {
             onClear={() => {
               pickedName.current = null;
             }}
-            boxStyle={styles.mapControl}
+            collapseWhenIdle
           />
           {movedViewport && !refreshOnMove ? (
             <TouchableOpacity

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getGeocoder, type PlaceSuggestion } from '../lib/geocoding';
+import { LOCATE_BUTTON_SIZE } from './map/LocateButton';
 import {
   loadRecentPlaceSearches,
   saveRecentPlaceSearch,
@@ -33,6 +34,12 @@ type Props = {
   onSuggestionsVisibleChange?: (visible: boolean) => void;
   /** Extra style for the field itself. Suggestions stay fully opaque. */
   boxStyle?: StyleProp<ViewStyle>;
+  /**
+   * When set, a field that is not focused is a circle with only the search icon.
+   * Tapping the circle focuses the field and opens the full box. The pin picker
+   * leaves this off so its search stays the full box.
+   */
+  collapseWhenIdle?: boolean;
 };
 
 /** Map place search with debounced as-you-type suggestions. */
@@ -43,6 +50,7 @@ export function PlaceSearchBox({
   onClear,
   onSuggestionsVisibleChange,
   boxStyle,
+  collapseWhenIdle = false,
 }: Props) {
   const geocoder = getGeocoder();
   const [query, setQuery] = useState('');
@@ -195,14 +203,50 @@ export function PlaceSearchBox({
   }, [listVisible, recentVisible, onSuggestionsVisibleChange]);
 
   const listOpen = listVisible || recentVisible;
+  const collapsed = collapseWhenIdle && !focused;
 
   return (
-    <View style={styles.wrap} testID="place-search" collapsable={false}>
-      <View style={[styles.box, boxStyle]} collapsable={false}>
-        <Text style={styles.icon}>⌕</Text>
+    <View
+      style={[styles.wrap, collapsed && styles.wrapCollapsed]}
+      testID="place-search"
+      collapsable={false}
+    >
+      <View
+        style={[
+          styles.box,
+          collapsed && styles.boxCollapsed,
+          boxStyle,
+          collapseWhenIdle && (collapsed ? styles.boxIdle : styles.boxFocused),
+        ]}
+        collapsable={false}
+      >
+        {collapsed ? (
+          <TouchableOpacity
+            style={styles.collapsedHit}
+            focusable={false}
+            onPress={() => {
+              // Open the box from the tap itself. Focusing the tiny field does not
+              // always report focus, and the circle would stay on screen.
+              if (blurTimer.current) clearTimeout(blurTimer.current);
+              focusedRef.current = true;
+              setFocused(true);
+              inputRef.current?.focus();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Search a place or address"
+            testID="place-search-collapsed"
+          >
+            <Text style={styles.icon}>⌕</Text>
+          </TouchableOpacity>
+        ) : (
+          <Text style={styles.icon}>⌕</Text>
+        )}
         <TextInput
           ref={inputRef}
-          style={styles.input}
+          style={[styles.input, collapsed && styles.inputHidden]}
+          pointerEvents={collapsed ? 'none' : 'auto'}
+          accessibilityElementsHidden={collapsed}
+          importantForAccessibility={collapsed ? 'no-hide-descendants' : 'yes'}
           blurOnSubmit
           editable={!lockInput}
           value={query}
@@ -213,7 +257,9 @@ export function PlaceSearchBox({
           onFocus={() => {
             if (blurTimer.current) clearTimeout(blurTimer.current);
             focusedRef.current = true;
-            setOpen(true);
+            // Reopen a list that already has matches. An untouched place name
+            // has none, and must not show "No places found".
+            if (suggestions.length > 0) setOpen(true);
             setFocused(true);
             void loadRecentPlaceSearches().then(setRecent);
           }}
@@ -240,25 +286,29 @@ export function PlaceSearchBox({
           autoCorrect={false}
           testID="place-search-input"
         />
-        <ActivityIndicator
-          size="small"
-          color={theme.colors.primary}
-          animating={loading}
-          style={loading ? styles.spinner : styles.spinnerHidden}
-        />
-        <TouchableOpacity
-          onPress={clear}
-          focusable={false}
-          disabled={!query}
-          accessibilityElementsHidden={!query}
-          importantForAccessibility={query ? 'yes' : 'no-hide-descendants'}
-          accessibilityLabel="Clear place search"
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          style={query ? undefined : styles.hiddenControl}
-          testID="place-search-clear"
-        >
-          <Text style={styles.clear}>✕</Text>
-        </TouchableOpacity>
+        {collapsed ? null : (
+          <>
+            <ActivityIndicator
+              size="small"
+              color={theme.colors.primary}
+              animating={loading}
+              style={loading ? styles.spinner : styles.spinnerHidden}
+            />
+            <TouchableOpacity
+              onPress={clear}
+              focusable={false}
+              disabled={!query}
+              accessibilityElementsHidden={!query}
+              importantForAccessibility={query ? 'yes' : 'no-hide-descendants'}
+              accessibilityLabel="Clear place search"
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              style={query ? undefined : styles.hiddenControl}
+              testID="place-search-clear"
+            >
+              <Text style={styles.clear}>✕</Text>
+            </TouchableOpacity>
+          </>
+        )}
       </View>
 
       <View
@@ -334,6 +384,7 @@ const styles = StyleSheet.create({
   // Above the vehicle menu and Search this area. The z-index stays put: changing it
   // while the field is focused closes the keyboard.
   wrap: { width: '100%', zIndex: 2 },
+  wrapCollapsed: { width: LOCATE_BUTTON_SIZE, alignSelf: 'flex-start' },
   box: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -344,12 +395,36 @@ const styles = StyleSheet.create({
     minHeight: 46,
     ...theme.shadows.md,
   },
+  boxCollapsed: {
+    width: LOCATE_BUTTON_SIZE,
+    height: LOCATE_BUTTON_SIZE,
+    minHeight: LOCATE_BUTTON_SIZE,
+    paddingHorizontal: 0,
+    gap: 0,
+    justifyContent: 'center',
+  },
+  boxIdle: { opacity: 0.9 },
+  boxFocused: { opacity: 1 },
+  collapsedHit: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.borderRadius.full,
+  },
   icon: { fontSize: 18, color: theme.colors.text.secondary },
   input: {
     flex: 1,
     fontSize: 16,
     paddingVertical: theme.spacing.sm,
     color: theme.colors.text.primary,
+  },
+  inputHidden: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    opacity: 0,
+    paddingVertical: 0,
+    flex: 0,
   },
   clear: { fontSize: 16, color: theme.colors.text.secondary, paddingHorizontal: 4 },
   spinner: {},
