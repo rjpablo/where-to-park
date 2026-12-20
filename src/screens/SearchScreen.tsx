@@ -72,6 +72,7 @@ import {
   MAX_DISTANCE_KM,
   LISTING_FOCUS_RADIUS_M,
   SEARCH_START_ZOOM,
+  placePickRadiusM,
   centerToCornerMeters,
   distanceAfterSearch,
   fitDistanceToMax,
@@ -540,8 +541,20 @@ export function SearchScreen() {
       null,
       false
     );
-    mapRef.current?.focus(place, { atCenter: true });
-  }, [setSheetPosition]);
+    const radiusM = placePickRadiusM(searchCap);
+    const zoom = zoomForCornerMeters(
+      windowWidth,
+      mapHeight,
+      radiusM,
+      place.coordinate.latitude
+    );
+    // The place's own bounds are not the view. The circle is 3 km, or the
+    // configured limit when that is smaller.
+    mapRef.current?.focus(
+      { coordinate: place.coordinate, zoom: zoom ?? SEARCH_START_ZOOM },
+      { atCenter: true }
+    );
+  }, [mapHeight, searchCap, setSheetPosition, windowWidth]);
 
   // Writes lat/lng/place on the web and keeps the document title in step.
   // A picked name is used as-is. Otherwise one reverse lookup fills it in;
@@ -1017,10 +1030,16 @@ export function SearchScreen() {
     const searchKey = `${location.lat},${location.lng},${searchNonce}`;
     const isNewSearch = lastSearchKey.current !== searchKey;
     lastSearchKey.current = searchKey;
+    const placePick =
+      isNewSearch &&
+      (searchSourceRef.current === 'place_pick' || searchSourceRef.current === 'recent_pick');
     if (isNewSearch) {
       pendingSearchLog.current = true;
-      // A refresh from a pan, zoom, or recenter keeps the view that move settled on.
-      pendingFit.current = !searchKeepsCamera(refreshOnMove, searchSourceRef.current);
+      // A picked place already has its 3 km view. A refresh from a pan, zoom,
+      // or recenter keeps the view that move settled on.
+      pendingFit.current = placePick
+        ? false
+        : !searchKeepsCamera(refreshOnMove, searchSourceRef.current);
     }
     // A new parking search minimizes the sheet. A filter or sort re-run keeps it.
     if (isNewSearch) {
@@ -1044,12 +1063,14 @@ export function SearchScreen() {
         centerToCornerMeters(windowWidth, mapHeight, SEARCH_START_ZOOM, location.lat);
     const visibleKm = visibleDistanceKm(farthest, capKm);
     const visibleFetchM = searchFetchRadiusM(farthest, capKm, refreshOnMove);
-    // A new search sets the slider, then this effect runs again. Keep that radius.
-    if (isNewSearch) nextFetchM.current = visibleFetchM;
+    const placeRadiusM = placePick ? placePickRadiusM(capKm) : null;
+    // A new search sets the slider, then this effect runs again. Keep that radius,
+    // including the 3 km circle from a picked place.
+    if (isNewSearch) nextFetchM.current = placeRadiusM ?? visibleFetchM;
     const fetchM =
-      refreshOnMove && !isNewSearch && nextFetchM.current != null
+      !isNewSearch && nextFetchM.current != null
         ? nextFetchM.current
-        : visibleFetchM;
+        : (placeRadiusM ?? visibleFetchM);
     const areaKm = fetchM / 1000;
     const activeMaxKm = refreshOnMove
       ? isNewSearch
@@ -1062,7 +1083,9 @@ export function SearchScreen() {
     }
     const capChanged = searchedCapM.current != null && searchedCapM.current !== fetchM;
     const limited =
-      refreshOnMove || !(isNewSearch || capChanged) ? null : searchLimitMessage(farthest, capKm);
+      placePick || refreshOnMove || !(isNewSearch || capChanged)
+        ? null
+        : searchLimitMessage(farthest, capKm);
     if (limited) {
       limitToCap.current = true;
       const toastKey = `${location.lat},${location.lng},${searchNonce},${fetchM}`;
@@ -1071,8 +1094,9 @@ export function SearchScreen() {
         showToast(limited, 'info');
       }
     }
-    const next =
-      isNewSearch && linkRadiusKm.current != null
+    const next = placeRadiusM
+      ? fitDistanceToMax(placeRadiusM / 1000, activeMaxKm)
+      : isNewSearch && linkRadiusKm.current != null
         ? fitDistanceToMax(linkRadiusKm.current, activeMaxKm)
         : distanceAfterSearch(
             isNewSearch ? 'area' : 'keep',

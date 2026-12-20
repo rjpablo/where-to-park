@@ -4,6 +4,7 @@ import {
   DEFAULT_DISTANCE_KM,
   DISTANCE_SLIDER_SETTLE_MS,
   LISTING_FOCUS_RADIUS_M,
+  PLACE_PICK_RADIUS_M,
   SEARCH_START_ZOOM,
   distanceFilterStep,
   centerToCornerMeters,
@@ -17,6 +18,7 @@ import {
   resultsInBounds,
   resultsWithinKm,
   roundDistanceKm,
+  placePickRadiusM,
   searchCapKm,
   searchFetchRadiusM,
   searchLimitMessage,
@@ -24,6 +26,19 @@ import {
   visibleMapExceedsCap,
   stepDistanceKm,
 } from './distance.ts';
+
+test('a picked place searches a 3 km circle and the map shows that circle', () => {
+  assert.equal(PLACE_PICK_RADIUS_M, 3000);
+  assert.equal(placePickRadiusM(50), 3000);
+  assert.equal(placePickRadiusM(undefined), 3000);
+  assert.equal(placePickRadiusM(2), 2000);
+  const lat = 16.41;
+  const radius = placePickRadiusM(50);
+  const zoom = zoomForCornerMeters(412, 800, radius, lat);
+  assert.ok(zoom != null);
+  const corner = centerToCornerMeters(412, 800, zoom!, lat);
+  assert.ok(Math.abs(corner - radius) < 30, `corner ${Math.round(corner)} m`);
+});
 
 test('showing a listing on the map uses a 0.5 km radius', () => {
   assert.equal(LISTING_FOCUS_RADIUS_M, 500);

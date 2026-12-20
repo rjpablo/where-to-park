@@ -16,6 +16,18 @@ export const SEARCH_START_ZOOM = 13.25;
 /** Radius used when a search result is shown on the map: the farthest corner is 0.5 km out. */
 export const LISTING_FOCUS_RADIUS_M = 500;
 
+/**
+ * A picked suggestion. The map's farthest corner is this far from the place,
+ * and the search covers that circle, not the wider map or the place's own bounds.
+ * A smaller configured search limit wins.
+ */
+export const PLACE_PICK_RADIUS_M = 3_000;
+
+/** Metres searched and shown for a picked suggestion. */
+export function placePickRadiusM(capKm: number | null | undefined = MAX_DISTANCE_KM): number {
+  return Math.min(PLACE_PICK_RADIUS_M, Math.round(searchCapKm(capKm) * 1000));
+}
+
 /** How long a dragged distance must stay put before the list and pins use it. */
 export const DISTANCE_SLIDER_SETTLE_MS = 100;
 
