@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   filterSummaryOpacity,
   readonlyFilterSummary,
+  sheetFilterOrder,
   showSortAndDistanceNote,
   searchFilterParams,
   type SearchFilters,
@@ -27,6 +28,30 @@ test('the filter summary fades in as the full block scrolls past it', () => {
   assert.equal(filterSummaryOpacity(-8, 200, 40), 0);
   assert.equal(filterSummaryOpacity(40, 0, 40), 0);
   assert.equal(filterSummaryOpacity(40, 200, 0), 0);
+});
+
+test('the vehicle filter stays first and selected filters move in front', () => {
+  assert.deepEqual(sheetFilterOrder({ rate: false, free: false, ev: false, full: false }), [
+    'vehicle',
+    'rate',
+    'ev',
+    'free',
+    'full',
+  ]);
+  assert.deepEqual(sheetFilterOrder({ rate: false, free: true, ev: true, full: false }), [
+    'vehicle',
+    'ev',
+    'free',
+    'rate',
+    'full',
+  ]);
+  assert.deepEqual(sheetFilterOrder({ rate: false, free: false, ev: true, full: true }), [
+    'vehicle',
+    'ev',
+    'full',
+    'rate',
+    'free',
+  ]);
 });
 
 test('an empty result list hides sort and the distance note', () => {

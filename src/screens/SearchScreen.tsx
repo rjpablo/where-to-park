@@ -111,6 +111,7 @@ import {
   isVehicleType,
   optionLabel,
   readonlyFilterSummary,
+  sheetFilterOrder,
   showSortAndDistanceNote,
   SORT_LABELS,
   SORT_OPTIONS,
@@ -1550,34 +1551,6 @@ export function SearchScreen() {
             }}
             boxStyle={styles.mapControl}
           />
-          {savedVehicles.length > 0 ? (
-            <FilterDropdown
-              label="Vehicle"
-              showLabel={false}
-              highlightActive={false}
-              value={selectedVehicle?.id ?? null}
-              options={savedVehicles.map((vehicle) => ({
-                value: vehicle.id,
-                label: vehicle.nickname,
-                icon: vehicleTypeIcon(vehicle.vehicle_type),
-              }))}
-              onChange={(id) => {
-                if (id) void selectSavedVehicle(id);
-              }}
-              onEdit={() => router.push('/vehicles')}
-              testID="search-vehicle"
-              style={[styles.vehicleDropdown, styles.mapControl]}
-            />
-          ) : (
-            <TouchableOpacity
-              onPress={() => setVehicleFormOpen(true)}
-              accessibilityRole="button"
-              testID="search-vehicle-add"
-              style={styles.vehicleAdd}
-            >
-              <Text style={styles.vehicleAddText}>Enter vehicle details</Text>
-            </TouchableOpacity>
-          )}
           {movedViewport && !refreshOnMove ? (
             <TouchableOpacity
               style={styles.searchAreaButton}
@@ -1707,8 +1680,8 @@ export function SearchScreen() {
                     setRegularHeight(height);
                   }}
                 >
-                {/* Rate, Free parking, EV chargers, then Show Full. The row scrolls sideways on
-                  narrow screens. These controls scroll away with the results. */}
+                {/* Vehicle stays first. A filter that is on, or set past All, moves ahead of
+                  the ones still at their default. The row scrolls sideways on narrow screens. */}
                 <View
                   style={styles.filterControls}
                   onLayout={(e) => {
@@ -1724,77 +1697,156 @@ export function SearchScreen() {
                   keyboardShouldPersistTaps="handled"
                   testID="filter-row"
                 >
-                  <FilterDropdown
-                    label="Rate type"
-                    showLabel={false}
-                    value={isRateType(filters.rateType) ? filters.rateType : null}
-                    options={RATE_FILTER_OPTIONS}
-                    onChange={(rateType) => {
-                      setFilters({ rateType });
-                      logActivity('search_filter_change', {
-                        source: 'search',
-                        metadata: { filter: 'rate_type', value: rateType ?? 'all' },
-                      });
-                    }}
-                    testID="filter-rate-type"
-                  />
-                  <TouchableOpacity
-                    style={[styles.filterChip, filters.freeOnly && styles.filterChipActive]}
-                    onPress={() => {
-                      const next = !filters.freeOnly;
-                      setFilters({ freeOnly: next });
-                      logActivity('search_filter_change', {
-                        source: 'search',
-                        metadata: { filter: 'free_only', value: next },
-                      });
-                    }}
-                    accessibilityState={{ selected: filters.freeOnly }}
-                    accessibilityLabel="Free parking"
-                    testID="filter-free"
-                  >
-                    <Text style={styles.filterChipText}>Free parking</Text>
-                  </TouchableOpacity>
-                  {/* PAD-9: EV chargers only. */}
-                  <TouchableOpacity
-                    style={[
-                      styles.filterChip,
-                      styles.filterChipIcon,
-                      filters.evOnly && styles.filterChipActive,
-                    ]}
-                    onPress={() => {
-                      const next = !filters.evOnly;
-                      setFilters({ evOnly: next });
-                      logActivity('search_filter_change', {
-                        source: 'search',
-                        metadata: { filter: 'ev_only', value: next },
-                      });
-                    }}
-                    accessibilityState={{ selected: filters.evOnly }}
-                    accessibilityLabel="EV chargers"
-                    testID="filter-ev"
-                  >
-                    <Ionicons
-                      name={EV_ICON}
-                      size={14}
-                      color={filters.evOnly ? theme.colors.text.primary : EV_COLOR}
-                    />
-                    <Text style={styles.filterChipText}>{EV_LABEL}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.filterChip, filters.showFull && styles.filterChipActive]}
-                    onPress={() => {
-                      const next = !filters.showFull;
-                      setFilters({ showFull: next });
-                      logActivity('search_filter_change', {
-                        source: 'search',
-                        metadata: { filter: 'show_full', value: next },
-                      });
-                    }}
-                    accessibilityState={{ selected: filters.showFull }}
-                    testID="filter-show-full"
-                  >
-                    <Text style={styles.filterChipText}>Show Full</Text>
-                  </TouchableOpacity>
+                  {sheetFilterOrder({
+                    rate: isRateType(filters.rateType),
+                    free: filters.freeOnly,
+                    ev: filters.evOnly,
+                    full: filters.showFull,
+                  }).map((key) => {
+                    if (key === 'vehicle') {
+                      return savedVehicles.length > 0 ? (
+                        <FilterDropdown
+                          key="vehicle"
+                          label="Vehicle"
+                          showLabel={false}
+                          filled
+                          value={selectedVehicle?.id ?? null}
+                          options={savedVehicles.map((vehicle) => ({
+                            value: vehicle.id,
+                            label: vehicle.nickname,
+                            icon: vehicleTypeIcon(vehicle.vehicle_type),
+                          }))}
+                          onChange={(id) => {
+                            if (id) void selectSavedVehicle(id);
+                          }}
+                          onEdit={() => router.push('/vehicles')}
+                          testID="search-vehicle"
+                          style={styles.vehicleChip}
+                        />
+                      ) : (
+                        <TouchableOpacity
+                          key="vehicle"
+                          onPress={() => setVehicleFormOpen(true)}
+                          accessibilityRole="button"
+                          testID="search-vehicle-add"
+                          style={[styles.filterChip, styles.filterChipActive]}
+                        >
+                          <Text style={[styles.filterChipText, styles.filterChipTextOn]}>
+                            Enter vehicle details
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    }
+                    if (key === 'rate') {
+                      return (
+                        <FilterDropdown
+                          key="rate"
+                          label="Rate type"
+                          showLabel={false}
+                          value={isRateType(filters.rateType) ? filters.rateType : null}
+                          options={RATE_FILTER_OPTIONS}
+                          onChange={(rateType) => {
+                            setFilters({ rateType });
+                            logActivity('search_filter_change', {
+                              source: 'search',
+                              metadata: { filter: 'rate_type', value: rateType ?? 'all' },
+                            });
+                          }}
+                          testID="filter-rate-type"
+                        />
+                      );
+                    }
+                    if (key === 'free') {
+                      return (
+                        <TouchableOpacity
+                          key="free"
+                          style={[styles.filterChip, filters.freeOnly && styles.filterChipActive]}
+                          onPress={() => {
+                            const next = !filters.freeOnly;
+                            setFilters({ freeOnly: next });
+                            logActivity('search_filter_change', {
+                              source: 'search',
+                              metadata: { filter: 'free_only', value: next },
+                            });
+                          }}
+                          accessibilityState={{ selected: filters.freeOnly }}
+                          accessibilityLabel="Free parking"
+                          testID="filter-free"
+                        >
+                          <Text
+                            style={[
+                              styles.filterChipText,
+                              filters.freeOnly && styles.filterChipTextOn,
+                            ]}
+                          >
+                            Free parking
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    }
+                    if (key === 'ev') {
+                      return (
+                        <TouchableOpacity
+                          key="ev"
+                          style={[
+                            styles.filterChip,
+                            styles.filterChipIcon,
+                            filters.evOnly && styles.filterChipActive,
+                          ]}
+                          onPress={() => {
+                            const next = !filters.evOnly;
+                            setFilters({ evOnly: next });
+                            logActivity('search_filter_change', {
+                              source: 'search',
+                              metadata: { filter: 'ev_only', value: next },
+                            });
+                          }}
+                          accessibilityState={{ selected: filters.evOnly }}
+                          accessibilityLabel="EV chargers"
+                          testID="filter-ev"
+                        >
+                          <Ionicons
+                            name={EV_ICON}
+                            size={14}
+                            color={filters.evOnly ? theme.colors.text.inverse : EV_COLOR}
+                          />
+                          <Text
+                            style={[
+                              styles.filterChipText,
+                              filters.evOnly && styles.filterChipTextOn,
+                            ]}
+                          >
+                            {EV_LABEL}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    }
+                    return (
+                      <TouchableOpacity
+                        key="full"
+                        style={[styles.filterChip, filters.showFull && styles.filterChipActive]}
+                        onPress={() => {
+                          const next = !filters.showFull;
+                          setFilters({ showFull: next });
+                          logActivity('search_filter_change', {
+                            source: 'search',
+                            metadata: { filter: 'show_full', value: next },
+                          });
+                        }}
+                        accessibilityState={{ selected: filters.showFull }}
+                        testID="filter-show-full"
+                      >
+                        <Text
+                          style={[
+                            styles.filterChipText,
+                            filters.showFull && styles.filterChipTextOn,
+                          ]}
+                        >
+                          Show Full
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </GestureScrollView>
                 {refreshOnMove ? null : (
                   <DistanceSlider
@@ -2107,25 +2159,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   sheetPrompt: { fontWeight: '400' },
-  vehicleDropdown: {
-    alignSelf: 'center',
-    maxWidth: 220,
-    backgroundColor: theme.colors.surface,
-    ...theme.shadows.md,
-  },
-  vehicleAdd: {
-    alignSelf: 'center',
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.full,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
-    ...theme.shadows.md,
-  },
-  vehicleAddText: {
-    ...theme.typography.bodySmall,
-    color: theme.colors.primary,
-    fontWeight: '600',
-  },
+  vehicleChip: { maxWidth: 220 },
   filterScroll: {
     flexGrow: 0,
     // Bleed to the sheet edges so chips scroll under the side padding.
@@ -2161,6 +2195,7 @@ const styles = StyleSheet.create({
     ...theme.typography.bodySmall,
     color: theme.colors.text.primary,
   },
+  filterChipTextOn: { color: theme.colors.text.inverse },
   sortRow: {
     flexDirection: 'row',
     alignItems: 'center',

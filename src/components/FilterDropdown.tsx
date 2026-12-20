@@ -31,6 +31,8 @@ type Common<T extends string> = {
   testID?: string;
   /** Extra chip style (e.g. full width for long options). */
   style?: StyleProp<ViewStyle>;
+  /** Keep the selected look even when no value is chosen. */
+  filled?: boolean;
   /** Shown at the bottom of the menu. The vehicle menu uses it to open Vehicles. */
   onEdit?: () => void;
   /** Chip text when every option is selected (multi-select). */
@@ -66,6 +68,7 @@ export function FilterDropdown<T extends string>(props: Props<T>) {
     highlightActive = true,
     testID,
     style,
+    filled = false,
     onEdit,
     allLabel = 'All',
     emptyLabel = 'None',
@@ -100,9 +103,9 @@ export function FilterDropdown<T extends string>(props: Props<T>) {
           ? one.label
           : `${selectedValues.length} selected`
     : current.label;
-  const active = multiple
-    ? highlightActive && !allSelected
-    : highlightActive && single?.value != null;
+  const active =
+    filled ||
+    (multiple ? highlightActive && !allSelected : highlightActive && single?.value != null);
 
   const replaceDraft = (values: T[]) => {
     const chosen = new Set(values);
@@ -148,10 +151,10 @@ export function FilterDropdown<T extends string>(props: Props<T>) {
           <MaterialCommunityIcons
             name={current.icon}
             size={16}
-            color={theme.colors.text.primary}
+            color={active ? theme.colors.text.inverse : theme.colors.text.primary}
           />
         ) : null}
-        <Text style={styles.chipText} numberOfLines={1}>
+        <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>
           {showLabel ? `${label}: ` : ''}
           {chipLabel} ▾
         </Text>
@@ -262,6 +265,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   chipText: { ...theme.typography.bodySmall },
+  chipTextActive: { color: theme.colors.text.inverse },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.35)',

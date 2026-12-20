@@ -77,6 +77,23 @@ export function filterSummaryOpacity(
   return Math.min(1, Math.max(0, (offsetY - start) / span));
 }
 
+export const SHEET_FILTERS = ['vehicle', 'rate', 'ev', 'free', 'full'] as const;
+export type SheetFilter = (typeof SHEET_FILTERS)[number];
+
+/**
+ * Vehicle stays first. Filters that are on, or set to something other than All,
+ * move in front of the ones still at their default. Each group keeps its usual order.
+ */
+export function sheetFilterOrder(active: {
+  rate: boolean;
+  free: boolean;
+  ev: boolean;
+  full: boolean;
+}): SheetFilter[] {
+  const rest: Exclude<SheetFilter, 'vehicle'>[] = ['rate', 'ev', 'free', 'full'];
+  return ['vehicle', ...rest.filter((key) => active[key]), ...rest.filter((key) => !active[key])];
+}
+
 /** Sort by and the distance note describe the rows, so an empty list hides both. */
 export function showSortAndDistanceNote(resultCount: number): boolean {
   return resultCount > 0;
