@@ -1,6 +1,8 @@
 import React from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, View } from 'react-native';
 import { Stack, usePathname } from 'expo-router';
+import { getDefaultHeaderHeight } from '@react-navigation/elements';
+import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAuthStore } from '../src/stores/authStore';
 import { registerPushToken } from '../src/lib/push';
@@ -15,6 +17,11 @@ import { FallbackBackButton } from '../src/components/FallbackBackButton';
 import { OpenInAppPrompt } from '../src/components/OpenInAppPrompt';
 import { ForceUpdateGate } from '../src/components/ForceUpdateGate';
 import { RateAppPrompt } from '../src/components/RateAppPrompt';
+import {
+  BACKEND_WARNING_HEIGHT,
+  BackendEnvironmentRibbon,
+  useBackendEnvironmentWarning,
+} from '../src/components/BackendEnvironmentRibbon';
 import { noteAppInstall } from '../src/lib/appInstallStorage';
 import { backFallback, type RouteParams } from '../src/lib/backFallback';
 import { theme } from '../src/lib/theme';
@@ -29,6 +36,18 @@ export default function RootLayout() {
   // keyboard, so lift screen content ourselves. The search screen manages its own
   // layout (map + bottom sheet, search box at the top) and is left alone.
   const avoidKeyboard = Platform.OS === 'android' && pathname !== '/search' && pathname !== '/';
+  const productionWarning = useBackendEnvironmentWarning();
+  const insets = useSafeAreaInsets();
+  const frame = useSafeAreaFrame();
+  const headerless = pathname === '/' || pathname === '/onboarding';
+  const ribbonTop = headerless
+    ? insets.top
+    : getDefaultHeaderHeight(frame, false, insets.top);
+  const contentTop = productionWarning
+    ? headerless
+      ? insets.top + BACKEND_WARNING_HEIGHT
+      : BACKEND_WARNING_HEIGHT
+    : 0;
 
   React.useEffect(() => {
     initialize();
@@ -52,6 +71,7 @@ export default function RootLayout() {
   if (!initialized) {
     return (
       <View style={{ flex: 1 }}>
+        <BackendEnvironmentRibbon visible={productionWarning} top={ribbonTop} />
         <OpenInAppPrompt />
         <ForceUpdateGate />
         <View
@@ -66,6 +86,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <BackendEnvironmentRibbon visible={productionWarning} top={ribbonTop} />
       <OpenInAppPrompt />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={avoidKeyboard}>
         <Stack
@@ -78,7 +99,10 @@ export default function RootLayout() {
             return {
               // The bottom (navigation bar) inset is applied once, by each screen's content
               // (useBottomInset); headers already pad the top.
-              contentStyle: { backgroundColor: theme.colors.background },
+              contentStyle: {
+                backgroundColor: theme.colors.background,
+                paddingTop: contentTop,
+              },
               ...(fallback
                 ? {
                     headerLeft: ({ tintColor }: { tintColor?: string }) => (
@@ -147,7 +171,10 @@ export default function RootLayout() {
           <Stack.Screen name="admin/settings" options={{ title: 'System Settings' }} />
           <Stack.Screen name="admin/map-center" options={{ title: 'Default map center' }} />
           <Stack.Screen name="contact" options={{ title: 'Contact Us' }} />
-          <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen
+            name="onboarding"
+            options={{ headerShown: false, gestureEnabled: false }}
+          />
           <Stack.Screen name="accounts" options={{ title: 'Accounts' }} />
           <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
         </Stack>

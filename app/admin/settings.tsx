@@ -29,6 +29,11 @@ import {
 } from '../../src/lib/searchOnMove';
 import { parseMinAppVersion, parseMinAppVersionInput } from '../../src/lib/appVersion';
 import {
+  BACKEND_ENVIRONMENTS,
+  parseBackendEnvironment,
+  type BackendEnvironment,
+} from '../../src/lib/backendEnvironment';
+import {
   defaultCenterPlaceLabel,
   parseDefaultMapCenter,
   type MapCenter,
@@ -77,7 +82,32 @@ export default function AdminSettingsScreen() {
   const [logSaving, setLogSaving] = useState<string | null>(null);
   const [logError, setLogError] = useState<string | null>(null);
   const [logSheet, setLogSheet] = useState(false);
+  const [backendEnvironment, setBackendEnvironment] = useState<BackendEnvironment>('production');
+  const [backendLoaded, setBackendLoaded] = useState(false);
+  const [backendSaving, setBackendSaving] = useState(false);
   const { height: windowHeight } = useWindowDimensions();
+
+  const loadBackend = React.useCallback(async () => {
+    const { data, error: rpcError } = await supabase.rpc('get_backend_environment');
+    if (!rpcError) setBackendEnvironment(parseBackendEnvironment(data));
+    setBackendLoaded(true);
+  }, []);
+
+  const saveBackend = async (next: BackendEnvironment) => {
+    setBackendSaving(true);
+    setBackendEnvironment(next);
+    const { data, error: rpcError } = await supabase.rpc('admin_set_backend_environment', {
+      p_environment: next,
+    });
+    if (rpcError || data?.error) {
+      setError(rpcError?.message || String(data?.error));
+      void loadBackend();
+    } else {
+      setError(null);
+      showToast('Saved', 'success');
+    }
+    setBackendSaving(false);
+  };
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -261,12 +291,13 @@ export default function AdminSettingsScreen() {
     React.useCallback(() => {
       if (user?.is_admin) {
         void load();
+        void loadBackend();
         void loadRefresh();
         void loadMinVersion();
         void loadCenter();
         void loadLogging();
       }
-    }, [load, loadCenter, loadLogging, loadMinVersion, loadRefresh, user?.is_admin])
+    }, [load, loadBackend, loadCenter, loadLogging, loadMinVersion, loadRefresh, user?.is_admin])
   );
 
   const save = async () => {
@@ -304,6 +335,33 @@ export default function AdminSettingsScreen() {
       contentContainerStyle={bottomInset}
       testID={loading ? 'settings-admin-loading' : 'settings-admin-ready'}
     >
+      <Text style={styles.sectionTitle}>Backend environment</Text>
+      <Text style={styles.intro}>
+        Production or staging. A development or preview build shows a warning across the top of the
+        screen when this is production, and when it has not been set.
+      </Text>
+      <View style={styles.row}>
+        {BACKEND_ENVIRONMENTS.map((value) => {
+          const selected = backendEnvironment === value;
+          return (
+            <TouchableOpacity
+              key={value}
+              style={[styles.envChoice, selected && styles.envChoiceSelected]}
+              disabled={!backendLoaded || backendSaving}
+              onPress={() => void saveBackend(value)}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              accessibilityLabel={`Backend environment ${value}`}
+              testID={`settings-backend-${value}`}
+            >
+              <Text style={[styles.envChoiceText, selected && styles.envChoiceTextSelected]}>
+                {value}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      <View style={styles.divider} />
       <Text style={styles.intro}>
         A parking search never looks farther than this. When the map covers a wider area, the driver
         is told the search was limited to this distance.
@@ -561,6 +619,22 @@ const styles = StyleSheet.create({
   place: { ...theme.typography.body, fontWeight: '600', marginBottom: theme.spacing.md },
   row: { flexDirection: 'row', gap: theme.spacing.sm },
   rowButton: { flex: 1 },
+  envChoice: {
+    flex: 1,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.borderRadius.md,
+    paddingVertical: theme.spacing.sm,
+    marginBottom: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+  },
+  envChoiceSelected: {
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.primary,
+  },
+  envChoiceText: { ...theme.typography.body, color: theme.colors.text.primary },
+  envChoiceTextSelected: { color: theme.colors.text.inverse, fontWeight: '600' },
   logRow: {
     flexDirection: 'row',
     alignItems: 'center',

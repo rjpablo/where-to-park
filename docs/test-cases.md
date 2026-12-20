@@ -462,6 +462,9 @@ Unit: `src/lib/distance.test.ts`, `src/lib/sidebar.test.ts`
 **ADMIN-10.** On System Settings, turn Refresh when the map moves on, change Search stays valid, then turn the switch off. **Expect:** the switch starts off and the time starts at 5 minutes. A whole number from 1 to 120 minutes is saved. On makes Find Parking search after the map settles outside the last search, or after the map moves once that search is older than the saved time, without the radius limit, its notice, or Search this area. Off restores the current search.
 Unit: `src/lib/searchOnMove.test.ts`
 
+**ADMIN-11.** On System Settings, read Backend environment, then set it to staging and back to production. **Expect:** the value starts at production. The choice is production or staging. On a development or preview build, a warning stays under the header while the value is production or has not been set. It does not scroll with the page, and the page body starts below it. The warning is hidden when the value is staging, and a production build does not show it.
+Unit: `src/lib/backendEnvironment.test.ts`
+
 **ADMIN-09.** On System Settings, look at Activity logging, open it, turn one type off, then turn it back on. **Expect:** the screen shows how many of the types are on, such as 25 of 25 enabled, in the normal text style. The edit icon opens a sheet. The switches are in alphabetical order. Turning one off stops new rows of that type and removes it from the Recent Log activity menu. The other types stay in the menu and are still recorded. Turning it back on records it again and returns it to the menu. The count on System Settings changes with the switch.
 Unit: `src/lib/activityLogging.test.ts`
 

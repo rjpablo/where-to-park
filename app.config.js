@@ -46,6 +46,8 @@ module.exports = ({ config }) => ({
       : {}),
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+    // Unset for local Metro and the public site. EAS sets development, preview, or production.
+    buildProfile: process.env.EAS_BUILD_PROFILE,
     mapStyleUrl: process.env.EXPO_PUBLIC_MAP_STYLE_URL,
     googleMapsApiKey: googleMapsApiKey || undefined,
   },

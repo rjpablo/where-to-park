@@ -4,6 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToastStore } from '../stores/toastStore';
 import { toastAppearance } from '../lib/toastColors';
 import { theme } from '../lib/theme';
+import {
+  BACKEND_WARNING_HEIGHT,
+  useBackendEnvironmentWarning,
+} from './BackendEnvironmentRibbon';
 
 /** How long a toast stays on screen before it fades out. */
 export const TOAST_DURATION_MS = 3000;
@@ -24,6 +28,7 @@ export function Toast() {
   const { message, kind, seq, hide } = useToastStore();
   const opacity = React.useRef(new Animated.Value(0)).current;
   const insets = useSafeAreaInsets();
+  const productionWarning = useBackendEnvironmentWarning();
   const appearance = toastAppearance(kind);
 
   React.useEffect(() => {
@@ -46,7 +51,14 @@ export function Toast() {
         styles.toast,
         { backgroundColor: appearance.backgroundColor },
         webBlur,
-        { opacity, top: insets.top + HEADER_CONTENT_HEIGHT + theme.spacing.sm },
+        {
+          opacity,
+          top:
+            insets.top +
+            HEADER_CONTENT_HEIGHT +
+            theme.spacing.sm +
+            (productionWarning ? BACKEND_WARNING_HEIGHT : 0),
+        },
       ]}
       accessibilityLiveRegion="polite"
       accessibilityRole="alert"
