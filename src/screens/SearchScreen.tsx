@@ -104,7 +104,7 @@ import { theme } from '../lib/theme';
 import { EV_COLOR, EV_ICON, EV_LABEL } from '../lib/ev';
 import { FilterDropdown } from '../components/FilterDropdown';
 import { VehicleDetailsSheet } from '../components/VehicleDetailsSheet';
-import { cardRateText, isRateType, RATE_FILTER_OPTIONS } from '../lib/rates';
+import { isRateType, RATE_FILTER_OPTIONS, resultRateParts } from '../lib/rates';
 import {
   filterSummaryOpacity,
   isVehicleType,
@@ -1300,7 +1300,9 @@ export function SearchScreen() {
     [sortBy, shown, etas]
   );
   const renderListItem = useCallback(
-    ({ item }: { item: (typeof results)[0] }) => (
+    ({ item }: { item: (typeof results)[0] }) => {
+      const rate = resultRateParts(item, formatPeso);
+      return (
       <TouchableOpacity
         style={styles.listItem}
         onPress={() => router.push(`/location/${item.id}?from=list_row` as never)}
@@ -1314,6 +1316,38 @@ export function SearchScreen() {
               <Text style={styles.badgeText}>Unverified</Text>
             </View>
           )}
+        </View>
+
+        <View style={styles.rateLine} testID={`list-rate-${item.id}`}>
+          <View style={styles.ratePair}>
+            {rate.base === 'See rates' ? (
+              <Text style={styles.rateExtra}>See rates</Text>
+            ) : (
+              <View style={styles.rateBox}>
+                <Text style={styles.rateBoxText}>{rate.base}</Text>
+              </View>
+            )}
+            {rate.extra ? (
+              <Text style={styles.rateExtra} numberOfLines={1}>
+                {rate.extra}
+              </Text>
+            ) : null}
+          </View>
+          {item.has_monthly && (
+            <View style={[styles.badge, { backgroundColor: theme.colors.secondary }]}>
+              <Text style={styles.badgeText}>Monthly</Text>
+            </View>
+          )}
+          {item.has_ev_chargers ? (
+            <View
+              style={[styles.badge, styles.evBadge]}
+              accessibilityLabel={EV_LABEL}
+              testID={`ev-badge-${item.id}`}
+            >
+              <Ionicons name={EV_ICON} size={12} color="#fff" />
+              <Text style={styles.badgeText}>EV</Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.listItemInfo}>
@@ -1333,26 +1367,7 @@ export function SearchScreen() {
           >
             {formatDistance(item.distance_m)}
             {etas[item.id] ? ` · ${etaText(etas[item.id], formatDuration)}` : ''}
-            {' · '}
-            {cardRateText(item, formatPeso)}
           </Text>
-
-          {item.has_monthly && (
-            <View style={[styles.badge, { backgroundColor: theme.colors.secondary }]}>
-              <Text style={styles.badgeText}>Monthly</Text>
-            </View>
-          )}
-          {/* PAD-9: EV chargers. */}
-          {item.has_ev_chargers ? (
-            <View
-              style={[styles.badge, styles.evBadge]}
-              accessibilityLabel={EV_LABEL}
-              testID={`ev-badge-${item.id}`}
-            >
-              <Ionicons name={EV_ICON} size={12} color="#fff" />
-              <Text style={styles.badgeText}>EV</Text>
-            </View>
-          ) : null}
         </View>
 
         <View style={styles.listItemFooter}>
@@ -1419,7 +1434,8 @@ export function SearchScreen() {
           </View>
         </View>
       </TouchableOpacity>
-    ),
+      );
+    },
     [etas, mapHeight, navApp, router, windowWidth]
   );
 
@@ -2194,6 +2210,37 @@ const styles = StyleSheet.create({
     ...theme.typography.caption,
     color: '#fff',
     fontWeight: '600',
+  },
+  rateLine: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
+  },
+  ratePair: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    maxWidth: '100%',
+    gap: theme.spacing.sm,
+  },
+  rateBox: {
+    flexShrink: 0,
+    backgroundColor: theme.colors.available,
+    borderRadius: theme.borderRadius.sm,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 2,
+  },
+  rateBoxText: {
+    ...theme.typography.bodySmall,
+    color: '#fff',
+    fontWeight: '700',
+  },
+  rateExtra: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.text.secondary,
+    flexShrink: 1,
   },
   // Wraps onto a second line on narrow screens instead of running past the card;
   // the details text shrinks and ellipsizes if it still does not fit.

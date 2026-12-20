@@ -52,7 +52,8 @@ test('a custom range covers the end date and refuses a backwards one', () => {
 
 test('peso, a Manila timestamp, and the refusal text', () => {
   assert.equal(peso(1234.5), '₱1,234.50');
-  assert.equal(peso(0), '₱0.00');
+  assert.equal(peso(0), '₱0');
+  assert.equal(peso(50), '₱50');
   assert.equal(formatManilaWhen('2026-11-15T16:30:00.000Z'), '16 Nov 2026, 00:30');
   assert.equal(collectionsError('Permission denied'), 'Owners and managers only.');
   assert.equal(collectionsError('not_found'), 'That listing is not on this operator.');

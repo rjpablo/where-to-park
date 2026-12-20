@@ -201,8 +201,8 @@ export type RateAmounts = {
 const present = (v: unknown) => v != null && v !== '' && Number.isFinite(Number(v));
 
 /**
- * Short price of a rate, the wording used on the Rates screen, e.g. '₱50.00/h',
- * '₱300.00/day', '₱3,000.00/mo', '₱100.00 first 3h then ₱40.00/h'. Null when the
+ * Short price of a rate, the wording used on the Rates screen, e.g. '₱50/h',
+ * '₱300/day', '₱3,000/mo', '₱100 first 3h then ₱40/h'. Null when the
  * amounts for its type are missing (callers then show 'Contact for rates').
  * `peso` formats an amount (formatPeso in the app).
  */
@@ -230,17 +230,59 @@ export function rateSummary(
   }
 }
 
+export type ResultRateParts = { base: string; extra: string | null };
+
+type ResultRateItem = {
+  is_free?: boolean | null;
+  starting_rate?: number | string | null;
+  starting_rate_info?: RateAmounts | null;
+};
+
+/** Base price for the green box, and the follow-on text that sits after it. */
+function flatThenHourlyParts(
+  rate: RateAmounts,
+  peso: (n: number | string) => string
+): ResultRateParts | null {
+  if (
+    rate.rate_type !== 'flat_then_hourly' ||
+    !present(rate.first_hours) ||
+    !present(rate.first_amount) ||
+    !present(rate.succeeding_hourly_amount)
+  ) {
+    return null;
+  }
+  return {
+    base: `${peso(rate.first_amount!)} for ${Number(rate.first_hours)}h`,
+    extra: `then ${peso(rate.succeeding_hourly_amount!)} per succ. hour`,
+  };
+}
+
+/**
+ * Result row rate. Hourly still wins when a starting hourly amount is present.
+ * Otherwise the listing's other rate is split into the base price and any
+ * follow-on text. Missing amounts read See rates.
+ */
+export function resultRateParts(
+  item: ResultRateItem,
+  peso: (n: number | string) => string
+): ResultRateParts {
+  if (item.is_free || item.starting_rate_info?.rate_type === 'free') {
+    return { base: 'Free', extra: null };
+  }
+  if (present(item.starting_rate)) return { base: `${peso(item.starting_rate!)}/h`, extra: null };
+  const info = item.starting_rate_info;
+  if (info) {
+    const flat = flatThenHourlyParts(info, peso);
+    if (flat) return flat;
+    const summary = rateSummary(info, peso);
+    if (summary) return { base: summary, extra: null };
+  }
+  return { base: 'See rates', extra: null };
+}
+
 /** Result card price: the hourly starting rate as before, else the listing's other rate
  *  (search_nearby.starting_rate_info, 0061: flat then hourly, daily, monthly), else 'See rates'. */
-export function cardRateText(
-  item: {
-    is_free?: boolean | null;
-    starting_rate?: number | string | null;
-    starting_rate_info?: RateAmounts | null;
-  },
-  peso: (n: number | string) => string
-): string {
-  if (item.is_free || item.starting_rate_info?.rate_type === 'free') return 'Free';
-  if (present(item.starting_rate)) return `${peso(item.starting_rate!)}/h`;
-  return (item.starting_rate_info && rateSummary(item.starting_rate_info, peso)) || 'See rates';
+export function cardRateText(item: ResultRateItem, peso: (n: number | string) => string): string {
+  const { base, extra } = resultRateParts(item, peso);
+  return extra ? `${base} ${extra}` : base;
 }

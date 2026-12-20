@@ -3,13 +3,15 @@
  * Never uses floats - formats from string or number
  */
 export function formatPeso(amount: number | string | null | undefined): string {
-  if (amount == null) return '₱0.00';
+  if (amount == null) return '₱0';
 
   const num = typeof amount === 'string' ? parseFloat(amount) : amount;
 
-  if (isNaN(num)) return '₱0.00';
+  if (isNaN(num)) return '₱0';
 
-  return `₱${num.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+  const [whole, frac] = num.toFixed(2).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return frac === '00' ? `₱${grouped}` : `₱${grouped}.${frac}`;
 }
 
 /**

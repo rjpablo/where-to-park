@@ -111,7 +111,8 @@ export function peso(amount: number): string {
   const n = Number.isFinite(amount) ? amount : 0;
   const sign = n < 0 ? '-' : '';
   const [whole, frac] = Math.abs(n).toFixed(2).split('.');
-  return `₱${sign}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${frac}`;
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return frac === '00' ? `₱${sign}${grouped}` : `₱${sign}${grouped}.${frac}`;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

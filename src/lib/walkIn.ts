@@ -57,9 +57,13 @@ export type RateOption = {
   succeeding_hourly_amount?: number | null;
 };
 
-const peso = (n: unknown) => `₱${Number(n ?? 0).toFixed(2)}`;
+const peso = (n: unknown) => {
+  const num = Number(n ?? 0);
+  const fixed = (Number.isFinite(num) ? num : 0).toFixed(2);
+  return `₱${fixed.endsWith('.00') ? fixed.slice(0, -3) : fixed}`;
+};
 
-/** e.g. "Standard Rate · ₱50.00/h (default)". */
+/** e.g. "Standard Rate · ₱50/h (default)". */
 export function rateOptionLabel(r: RateOption): string {
   let price = '';
   switch (r.rate_type) {
@@ -212,7 +216,7 @@ export function startsIn(iso: string, now: number = Date.now()): string {
   return `in ${Math.floor(min / 1440)}d`;
 }
 
-/** A negative balance (credit) is shown in red (rj); the amount keeps its '₱-5.00' format. */
+/** A negative balance (credit) is shown in red (rj); the amount keeps its '₱-5' format. */
 export function isNegativeBalance(balance: unknown): boolean {
   const n = Number(balance);
   return Number.isFinite(n) && n < -0.005;
@@ -229,10 +233,12 @@ export function setRateLabel(s: {
 
 /**
  * Per-rate lines of a session's split price (0057, session_price 'breakdown'), e.g.
- * 'Standard Rate: 2h · ₱100.00'. Empty when one part is all at the set rate (nothing to break down).
+ * 'Standard Rate: 2h · ₱100'. Empty when one part is all at the set rate (nothing to break down).
  */
 function withCommas(amount: number): string {
-  return `₱${amount.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+  const [whole, frac] = amount.toFixed(2).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return frac === '00' ? `₱${grouped}` : `₱${grouped}.${frac}`;
 }
 
 export function priceBreakdownLines(

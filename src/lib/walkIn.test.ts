@@ -74,11 +74,11 @@ test('rate dropdown labels and keeping a choice', () => {
       hourly_amount: 50,
       is_default: true,
     }),
-    'Standard Rate · ₱50.00/h (default)'
+    'Standard Rate · ₱50/h (default)'
   );
   assert.equal(
     rateOptionLabel({ id: 'm', name: 'Monthly', rate_type: 'monthly', monthly_amount: 4000 }),
-    'Monthly · ₱4000.00/month'
+    'Monthly · ₱4000/month'
   );
   assert.equal(
     autoOptionLabel({ mode: 'rate', rate_name: 'Standard Rate' }),
@@ -99,7 +99,7 @@ test('payments and settling', () => {
   assert.equal(paymentAmountError('', 100), 'Enter an amount more than ₱0');
   assert.equal(paymentAmountError('0', 100), 'Enter an amount more than ₱0');
   assert.equal(paymentAmountError('abc', 100), 'Enter an amount more than ₱0');
-  assert.equal(paymentAmountError('100.01', 100), 'The amount is more than the ₱100.00 balance');
+  assert.equal(paymentAmountError('100.01', 100), 'The amount is more than the ₱100 balance');
   assert.equal(paymentAmountError('100', 100), null);
   assert.equal(paymentAmountError('40.5', 100), null);
   assert.equal(balanceToSettle('40'), 40);
@@ -108,7 +108,7 @@ test('payments and settling', () => {
   assert.equal(balanceToSettle(null), 0);
   assert.equal(
     walkInErrorMessage('balance_due', 40),
-    'Settle the ₱40.00 balance before ending the session.'
+    'Settle the ₱40 balance before ending the session.'
   );
   assert.equal(walkInErrorMessage('start_in_future'), "The start can't be in the future");
   assert.equal(walkInErrorMessage('weird_code'), 'weird_code');
@@ -150,7 +150,7 @@ test('refund amounts (0052)', async () => {
   const { refundAmountError, walkInErrorMessage } = await import('./walkIn.ts');
   assert.equal(refundAmountError('20', 30), null);
   assert.equal(refundAmountError('30', 30), null);
-  assert.match(refundAmountError('30.01', 30) || '', /up to ₱30.00/);
+  assert.match(refundAmountError('30.01', 30) || '', /up to ₱30/);
   assert.match(refundAmountError('0', 30) || '', /more than ₱0/);
   assert.match(walkInErrorMessage('refund_needs_ended'), /after the session ends/);
 });
@@ -177,23 +177,23 @@ test('session set rate label and split breakdown lines (0057)', () => {
     ],
   };
   assert.deepEqual(priceBreakdownLines(split, 'Standard Rate'), [
-    'Standard Rate: 2h · ₱100.00',
-    'Weekend: 2h · ₱160.00',
+    'Standard Rate: 2h · ₱100',
+    'Weekend: 2h · ₱160',
   ]);
   const one = { breakdown: [{ rate_name: 'Standard Rate', hours: 3, amount: 150 }] };
   assert.deepEqual(priceBreakdownLines(one, 'Standard Rate'), []);
   // all hours fell back to another rate (e.g. the set rate doesn't apply): show it
-  assert.deepEqual(priceBreakdownLines(one, 'Weekend'), ['Standard Rate: 3h · ₱150.00']);
+  assert.deepEqual(priceBreakdownLines(one, 'Weekend'), ['Standard Rate: 3h · ₱150']);
   assert.deepEqual(
     priceBreakdownLines({ breakdown: [{ rate_name: 'M', months: 2, amount: 8000 }] }, 'X'),
-    ['M: 2 mo · ₱8,000.00']
+    ['M: 2 mo · ₱8,000']
   );
   assert.deepEqual(
     priceBreakdownLines(
       { breakdown: [{ rate_name: 'Overnight', rate_type: 'overnight', nights: 1, amount: 200 }] },
       null
     ),
-    ['Overnight: 1 night · ₱200.00']
+    ['Overnight: 1 night · ₱200']
   );
   assert.deepEqual(priceBreakdownLines(null), []);
   assert.deepEqual(
@@ -214,7 +214,7 @@ test('session set rate label and split breakdown lines (0057)', () => {
       },
       'Valet'
     ),
-    ['Flat for first 3h · ₱100.00', '2 succeeding hours · ₱80.00']
+    ['Flat for first 3h · ₱100', '2 succeeding hours · ₱80']
   );
 });
 
