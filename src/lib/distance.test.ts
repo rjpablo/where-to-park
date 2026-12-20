@@ -14,6 +14,7 @@ import {
   kmToPosition,
   positionToKm,
   parseSearchCapKm,
+  resultsInBounds,
   resultsWithinKm,
   roundDistanceKm,
   searchCapKm,
@@ -110,6 +111,27 @@ test('the slider hides results farther than its value', () => {
     [400, 1500]
   );
   assert.equal(resultsWithinKm([{ distance_m: Number.NaN }], 5).length, 0);
+});
+
+test('refresh on move keeps listings inside the visible map', () => {
+  const rows = [
+    { id: 'in', latitude: 16.41, longitude: 120.59 },
+    { id: 'north', latitude: 16.5, longitude: 120.59 },
+    { id: 'edge', latitude: 16.42, longitude: 120.6 },
+    { id: 'missing', latitude: null, longitude: 120.59 },
+  ];
+  const bounds = {
+    ne: { latitude: 16.42, longitude: 120.6 },
+    sw: { latitude: 16.4, longitude: 120.58 },
+  };
+  assert.deepEqual(
+    resultsInBounds(rows, bounds).map((row) => row.id),
+    ['in', 'edge']
+  );
+  assert.deepEqual(
+    resultsInBounds(rows, null).map((row) => row.id),
+    ['in', 'north', 'edge', 'missing']
+  );
 });
 
 test('zooming to the search cap puts that distance at the farthest corner', () => {

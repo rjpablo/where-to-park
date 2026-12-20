@@ -90,13 +90,16 @@ export function readonlyFilterSummary(input: {
   evOnly: boolean;
   showFull: boolean;
   distance: string;
+  /** Refresh-on-move hides the distance filter, so the summary leaves it out. */
+  showDistance?: boolean;
   sort: string;
 }): string {
   const parts = [input.vehicle, input.rate];
   if (input.freeOnly) parts.push('Free parking');
   if (input.evOnly) parts.push('EV chargers');
   if (input.showFull) parts.push('Show Full');
-  parts.push(input.distance, `Sort by: ${input.sort}`);
+  if (input.showDistance !== false) parts.push(input.distance);
+  parts.push(`Sort by: ${input.sort}`);
   return parts.join(' · ');
 }
 

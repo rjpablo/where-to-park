@@ -7,6 +7,8 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getGeocoder, type PlaceSuggestion } from '../lib/geocoding';
@@ -29,6 +31,8 @@ type Props = {
   onClear?: () => void;
   /** Called when the suggestions list opens or closes. */
   onSuggestionsVisibleChange?: (visible: boolean) => void;
+  /** Extra style for the field itself. Suggestions stay fully opaque. */
+  boxStyle?: StyleProp<ViewStyle>;
 };
 
 /** Map place search with debounced as-you-type suggestions. */
@@ -38,6 +42,7 @@ export function PlaceSearchBox({
   onSelect,
   onClear,
   onSuggestionsVisibleChange,
+  boxStyle,
 }: Props) {
   const geocoder = getGeocoder();
   const [query, setQuery] = useState('');
@@ -193,7 +198,7 @@ export function PlaceSearchBox({
 
   return (
     <View style={styles.wrap} testID="place-search" collapsable={false}>
-      <View style={styles.box} collapsable={false}>
+      <View style={[styles.box, boxStyle]} collapsable={false}>
         <Text style={styles.icon}>⌕</Text>
         <TextInput
           ref={inputRef}

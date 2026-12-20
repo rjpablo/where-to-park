@@ -59,6 +59,19 @@ test('the collapsed filters are one read-only line of the current values', () =>
     }),
     'Car · Hourly · Free parking · EV chargers · Show Full · 1.5 km · Sort by: price'
   );
+  assert.equal(
+    readonlyFilterSummary({
+      vehicle: 'Car',
+      rate: 'Hourly',
+      freeOnly: false,
+      evOnly: false,
+      showFull: false,
+      distance: '1.5 km',
+      showDistance: false,
+      sort: 'distance',
+    }),
+    'Car · Hourly · Sort by: distance'
+  );
 });
 
 test('full listings are hidden unless Show Full is on', () => {

@@ -76,6 +76,7 @@ import {
   distanceAfterSearch,
   fitDistanceToMax,
   formatDistanceKm,
+  resultsInBounds,
   resultsWithinKm,
   searchCapKm,
   searchFetchRadiusM,
@@ -265,6 +266,8 @@ export function SearchScreen() {
   const sliderMaxRef = useRef(MAX_DISTANCE_KM);
   const moveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestViewport = useRef<MapViewport | null>(null);
+  // Visible map while refresh-on-move is on. The list keeps listings inside it.
+  const [viewBounds, setViewBounds] = useState<MapViewport['bounds'] | null>(null);
   refreshOnMoveRef.current = refreshOnMove;
   refreshMaxAgeRef.current = refreshMaxAgeMin;
   // After jumping to a searched place, offer "Search this area" there too.
@@ -386,6 +389,17 @@ export function SearchScreen() {
     const user = viewport.isUserInteraction;
     const first = latestViewport.current == null;
     latestViewport.current = viewport;
+    if (refreshOnMoveRef.current) {
+      setViewBounds((current) =>
+        current &&
+        current.ne.latitude === viewport.bounds.ne.latitude &&
+        current.ne.longitude === viewport.bounds.ne.longitude &&
+        current.sw.latitude === viewport.bounds.sw.latitude &&
+        current.sw.longitude === viewport.bounds.sw.longitude
+          ? current
+          : viewport.bounds
+      );
+    }
     const reason: MapMoveReason = searchAfterPlace.current
       ? 'place'
       : offerSearchAfterMove.current
@@ -719,12 +733,15 @@ export function SearchScreen() {
     );
   };
 
-  // Full listings stay hidden until Show Full is on. The slider then hides rows
-  // farther than its value; the search itself already used the configured maximum.
-  const shown = useMemo(
-    () => resultsWithinKm(visibleResults(results, filters.showFull), filters.distanceKm),
-    [results, filters.showFull, filters.distanceKm]
-  );
+  // Full listings stay hidden until Show Full is on. With refresh-on-move the
+  // distance slider is hidden and the visible map keeps the rows. Otherwise the
+  // slider hides rows farther than its value.
+  const shown = useMemo(() => {
+    const rows = visibleResults(results, filters.showFull);
+    return refreshOnMove
+      ? resultsInBounds(rows, viewBounds)
+      : resultsWithinKm(rows, filters.distanceKm);
+  }, [results, filters.showFull, filters.distanceKm, refreshOnMove, viewBounds]);
 
   // Convert search results to map pins
   const pins: LocationPin[] = useMemo(
@@ -962,6 +979,12 @@ export function SearchScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!refreshOnMove) return;
+    const bounds = latestViewport.current?.bounds;
+    if (bounds) setViewBounds(bounds);
+  }, [refreshOnMove]);
+
   useEffect(
     () => () => {
       if (moveTimer.current) clearTimeout(moveTimer.current);
@@ -1197,6 +1220,7 @@ export function SearchScreen() {
     evOnly: filters.evOnly,
     showFull: filters.showFull,
     distance: formatDistanceKm(filters.distanceKm),
+    showDistance: !refreshOnMove,
     sort: SORT_LABELS[sortBy],
   });
 
@@ -1524,6 +1548,7 @@ export function SearchScreen() {
             onClear={() => {
               pickedName.current = null;
             }}
+            boxStyle={styles.mapControl}
           />
           {savedVehicles.length > 0 ? (
             <FilterDropdown
@@ -1541,7 +1566,7 @@ export function SearchScreen() {
               }}
               onEdit={() => router.push('/vehicles')}
               testID="search-vehicle"
-              style={styles.vehicleDropdown}
+              style={[styles.vehicleDropdown, styles.mapControl]}
             />
           ) : (
             <TouchableOpacity
@@ -1577,6 +1602,7 @@ export function SearchScreen() {
           <LocateButton
             active={permission === 'granted' && !!userLocation}
             onPress={handleRecenter}
+            style={styles.mapControl}
           />
         </View>
 
@@ -1770,18 +1796,20 @@ export function SearchScreen() {
                     <Text style={styles.filterChipText}>Show Full</Text>
                   </TouchableOpacity>
                 </GestureScrollView>
-                <DistanceSlider
-                  valueKm={filters.distanceKm}
-                  maxKm={distanceMaxKm}
-                  onChangeKm={(km) => {
-                    setFilters({ distanceKm: km });
-                    logActivity('search_filter_change', {
-                      source: 'search',
-                      metadata: { filter: 'radius_km', value: km },
-                    });
-                  }}
-                  testID="filter-distance"
-                />
+                {refreshOnMove ? null : (
+                  <DistanceSlider
+                    valueKm={filters.distanceKm}
+                    maxKm={distanceMaxKm}
+                    onChangeKm={(km) => {
+                      setFilters({ distanceKm: km });
+                      logActivity('search_filter_change', {
+                        source: 'search',
+                        metadata: { filter: 'radius_km', value: km },
+                      });
+                    }}
+                    testID="filter-distance"
+                  />
+                )}
                 </View>
             {!showSortAndDistanceNote(listData.length) ? null : (
               <View style={styles.sortRow}>
@@ -1952,6 +1980,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
     elevation: 12,
   },
+  mapControl: { opacity: 0.8 },
   topOverlay: {
     position: 'absolute',
     top: theme.spacing.md,

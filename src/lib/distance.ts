@@ -172,6 +172,38 @@ export function resultsWithinKm<T extends { distance_m: number }>(rows: T[], km:
   });
 }
 
+export type ViewBounds = {
+  ne: { latitude: number; longitude: number };
+  sw: { latitude: number; longitude: number };
+};
+
+/**
+ * Listings whose pin is inside the visible map. A row with no point is left out.
+ * Before the map reports bounds, every row stays.
+ */
+export function resultsInBounds<T extends { latitude: unknown; longitude: unknown }>(
+  rows: T[],
+  bounds: ViewBounds | null
+): T[] {
+  if (!bounds) return rows;
+  const north = Math.max(bounds.ne.latitude, bounds.sw.latitude);
+  const south = Math.min(bounds.ne.latitude, bounds.sw.latitude);
+  const east = Math.max(bounds.ne.longitude, bounds.sw.longitude);
+  const west = Math.min(bounds.ne.longitude, bounds.sw.longitude);
+  return rows.filter((row) => {
+    const lat = Number(row.latitude);
+    const lng = Number(row.longitude);
+    return (
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      lat >= south &&
+      lat <= north &&
+      lng >= west &&
+      lng <= east
+    );
+  });
+}
+
 /** Clamp a distance under a new max (rounded to a slider step). */
 export function fitDistanceToMax(preferredKm: number, maxKm: number): number {
   return roundDistanceKm(Math.min(preferredKm, maxKm), maxKm);

@@ -392,8 +392,10 @@ export default function AdminSettingsScreen() {
           <Text style={styles.label}>Refresh when the map moves</Text>
           <Text style={styles.meta}>
             After the map settles on an area outside the last search, Find Parking searches it. A
-            move also searches again once that search is older than the time below. The search
-            radius limit is not used, its notice is not shown, and Search this area is hidden.
+            move inside that search does not. A move also searches again once that search is older
+            than the time below. The distance slider is hidden. The list and pins show only
+            listings inside the visible map. The search radius limit is not used, its notice is not
+            shown, and Search this area is hidden.
           </Text>
         </View>
         <Switch
