@@ -146,20 +146,20 @@ Unit: `src/lib/distance.test.ts`
 
 ## Listing details
 
-**LISTING-01.** Open a published listing as a guest. **Expect:** Overview, Reviews, and Photos. The header shows the name, a Verified or Unverified badge, the hours when they are set, how many people are viewing, free spots, and when availability was last updated. The header does not list the areas or who listed it. Overview shows who listed it, then the address.
+**LISTING-01.** Open a published listing as a guest. **Expect:** Rates, Reviews, Photos, and About. Rates is selected and shows the listing's rates, with each rate's name on one line and its price on the next. About is last and shows who listed it, then the address. The header shows the name, a Verified or Unverified badge, the hours when they are set, how many people are viewing, free spots, and when availability was last updated. The header does not list the areas or who listed it.
 Unit: `src/lib/detailTabs.test.ts`, `src/lib/viewerPresence.test.ts`
 
 **LISTING-02b.** 🟧 Open a listing with EV chargers, then one without. **Expect:** the first shows an outlined green ⚡ EV chargers badge next to the name; the second shows none.
 
-**LISTING-02.** Open a free listing. **Expect:** Free parking is shown instead of rate rows. The overnight line is hidden.
+**LISTING-02.** Open a free listing. **Expect:** the Rates tab shows Free parking instead of rate rows. The overnight line is hidden.
 Unit: `src/lib/rates.test.ts` (`cardRateText`)
 
-**LISTING-03.** Open a paid listing that has overnight turned on, as a guest or driver. **Expect:** a short overnight line. The overnight editor is absent.
+**LISTING-03.** Open a paid listing that has overnight turned on, as a guest or driver. **Expect:** the Rates tab shows a short overnight line. The overnight editor is absent.
 
-**LISTING-04.** Open the same listing as an owner or manager. **Expect:** Allow overnight is shown. Turning it on requires a start time, an end time, and a price greater than 0. The times must differ. A window that crosses midnight is accepted.
+**LISTING-04.** Open the same listing as an owner or manager. **Expect:** the Rates tab shows Allow overnight. Turning it on requires a start time, an end time, and a price greater than 0. The times must differ. A window that crosses midnight is accepted.
 Unit: `src/lib/overnight.test.ts`
 
-**LISTING-05.** Open a listing that allows reservation requests, then one that does not. **Expect:** the first shows Reserve a spot as an outline button under Navigate. The second says reservations are not allowed.
+**LISTING-05.** Open a listing that allows reservation requests, then one that does not. **Expect:** the first shows Reserve a spot as an outline button under Navigate. On About, the second says reservations are not allowed.
 Unit: `src/lib/reservations.test.ts`
 
 **LISTING-06.** Tap Navigate in the header. **Expect:** the button has a navigate icon and sits with Open Chat. The chosen maps app opens for that pin.

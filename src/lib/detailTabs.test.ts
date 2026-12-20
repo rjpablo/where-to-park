@@ -1,15 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DETAIL_TABS, gridCellSize, tabLabel } from './detailTabs.ts';
+import { DEFAULT_DETAIL_TAB, DETAIL_TABS, gridCellSize, tabLabel } from './detailTabs.ts';
 
-test('tabs: Overview first, then Reviews and Photos', () => {
+test('tabs: Rates first and selected, then Reviews and Photos, About last', () => {
+  assert.equal(DEFAULT_DETAIL_TAB, 'rates');
   assert.deepEqual(
     DETAIL_TABS.map((t) => t.key),
-    ['overview', 'reviews', 'photos']
+    ['rates', 'reviews', 'photos', 'about']
   );
-  assert.equal(tabLabel('overview', 3, 4), 'Overview');
+  assert.equal(tabLabel('rates', 3, 4), 'Rates');
   assert.equal(tabLabel('reviews', 3, 4), 'Reviews (3)');
   assert.equal(tabLabel('photos', 3, 4), 'Photos (4)');
+  assert.equal(tabLabel('about', 3, 4), 'About');
   assert.equal(tabLabel('reviews', 0, 0), 'Reviews');
   assert.equal(tabLabel('photos', 0, 0), 'Photos');
 });

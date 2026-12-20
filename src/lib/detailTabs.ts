@@ -1,18 +1,22 @@
-/** Listing details tabs: existing content first, then Reviews and Photos. */
+/** Listing details tabs: Rates first and selected, then Reviews and Photos, About last. */
 
-export type DetailTab = 'overview' | 'reviews' | 'photos';
+export type DetailTab = 'rates' | 'reviews' | 'photos' | 'about';
+
+export const DEFAULT_DETAIL_TAB: DetailTab = 'rates';
 
 export const DETAIL_TABS: { key: DetailTab }[] = [
-  { key: 'overview' },
+  { key: 'rates' },
   { key: 'reviews' },
   { key: 'photos' },
+  { key: 'about' },
 ];
 
-/** 'Overview', 'Reviews (3)', 'Photos (4)'; counts left off at 0. */
+/** 'Rates', 'Reviews (3)', 'Photos (4)', 'About'; counts left off at 0. */
 export function tabLabel(tab: DetailTab, reviewCount: number, photoCount: number): string {
   if (tab === 'reviews') return reviewCount > 0 ? `Reviews (${reviewCount})` : 'Reviews';
   if (tab === 'photos') return photoCount > 0 ? `Photos (${photoCount})` : 'Photos';
-  return 'Overview';
+  if (tab === 'about') return 'About';
+  return 'Rates';
 }
 
 /** Square grid cell size for `columns` across `width`, with `gap` between cells. */

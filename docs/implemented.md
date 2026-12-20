@@ -112,13 +112,13 @@ A driver picks a saved vehicle in a centered dropdown below the location search,
 
 ## Listing details
 
-**Listing details** (`/location/[id]`) is the public page for one listing. Tabs are Overview, Reviews, and Photos.
+**Listing details** (`/location/[id]`) is the public page for one listing. Tabs are Rates, Reviews, Photos, and About. Rates is first and selected when the listing opens. About is last.
 
 The header shows the name, a Verified or Unverified badge, the hours when they are set, how many people are viewing, free spots, and when availability was last updated. It does not list the areas or who listed it. **Navigate** (with an icon), **Reserve a spot**, and **Open Chat** sit in the header. Reserve a spot is an outline button under Navigate, and only when the listing allows requests. Navigate opens the chosen maps app. Open Chat opens that listing's thread. A photo strip opens a full-screen viewer. Photos are the operator's gallery plus photos attached to reviews. Review photos are tagged "From a review". A free listing shows Free parking instead of rates, and the overnight setting is hidden. 🟧 A listing with EV chargers shows an outlined green ⚡ EV chargers badge next to its name.
 
-Overview shows who listed it, then the address, then rates, rules, and contact. When the listing does not allow requests, the page says reservations are not allowed. **Report listing** is at the bottom of the tabs for a signed-in driver, and the form opens in a sheet. The listing's owner, managers, and staff do not see it. Staff assigned only to other listings still can. On the Photos tab, photos stay in a grid. An owner or manager can add listing photos (up to 8; the first is the cover), drag them into a new order, and delete one from the overlay button after confirming. Photos from reviews stay as they are.
+The Rates tab lists the rates. Each rate's name is on its own line, and the price is on the line below. About shows who listed it, then the address, then rules and contact. When the listing does not allow requests, About says reservations are not allowed. **Report listing** is at the bottom of the tabs for a signed-in driver, and the form opens in a sheet. The listing's owner, managers, and staff do not see it. Staff assigned only to other listings still can. On the Photos tab, photos stay in a grid. An owner or manager can add listing photos (up to 8; the first is the cover), drag them into a new order, and delete one from the overlay button after confirming. Photos from reviews stay as they are.
 
-Owners and managers also see **Allow overnight** on this page. When it is on, a start time, an end time, and a price are required. The two times must differ and the price must be greater than 0. The window may cross midnight. Everyone else sees a short overnight line only when it is already on.
+Owners and managers also see **Allow overnight** on the Rates tab. When it is on, a start time, an end time, and a price are required. The two times must differ and the price must be greater than 0. The window may cross midnight. Everyone else sees a short overnight line only when it is already on.
 
 Reviews can be written by a signed-in driver, with a star rating, text, and photos. A review can be reported, and that form opens in the same sheet. Guests see the Photos tab as a grid of the same collection.
 

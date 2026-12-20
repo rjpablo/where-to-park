@@ -58,7 +58,13 @@ import { openNavigation } from '../../src/lib/openNavigation';
 import { listingViewSource } from '../../src/lib/activity';
 import { logActivity } from '../../src/lib/activityLog';
 import { ImageCarousel, type CarouselImage } from '../../src/components/ImageCarousel';
-import { DETAIL_TABS, gridCellSize, tabLabel, type DetailTab } from '../../src/lib/detailTabs';
+import {
+  DEFAULT_DETAIL_TAB,
+  DETAIL_TABS,
+  gridCellSize,
+  tabLabel,
+  type DetailTab,
+} from '../../src/lib/detailTabs';
 import { formatListingRating } from '../../src/lib/rating';
 import {
   canManageListingPhotos,
@@ -122,7 +128,7 @@ export default function LocationDetailScreen() {
   // the listing has loaded (not for 'Listing not found').
   const viewers = useListingViewers(location?.id ?? null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<DetailTab>('overview');
+  const [tab, setTab] = useState<DetailTab>(DEFAULT_DETAIL_TAB);
   const { width: windowWidth } = useWindowDimensions();
   const [collection, setCollection] = useState<CollectionImage[] | null>(null);
   // Open photo viewer: which photos and the one tapped.
@@ -163,7 +169,7 @@ export default function LocationDetailScreen() {
 
   useEffect(() => {
     initialize();
-    setTab('overview');
+    setTab(DEFAULT_DETAIL_TAB);
     loadLocation();
     // Reload when the route id changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -915,36 +921,9 @@ export default function LocationDetailScreen() {
             ))}
           </View>
 
-          {tab === 'overview' ? (
-            <View testID="tab-panel-overview">
-              {owner ? (
-                <View style={styles.listedBy} testID="listing-owner">
-                  <Avatar
-                    url={owner.avatar_url}
-                    size={24}
-                    name={owner.display_name}
-                    testID="listing-owner-avatar"
-                  />
-                  <Text style={styles.listedByText} numberOfLines={1}>
-                    Listed by {owner.display_name || 'the owner'}
-                  </Text>
-                </View>
-              ) : null}
-              {location.address ? (
-                <View style={styles.section} testID="listing-address">
-                  <Text style={styles.sectionTitle}>Address</Text>
-                  <Text style={styles.policyText}>{location.address}</Text>
-                </View>
-              ) : null}
-              {reservationsAllowed(location.location_policies) ? null : (
-                <Text style={styles.reservationsOff} testID="reservations-not-allowed">
-                  Reservations not allowed
-                </Text>
-              )}
-
-              {/* Rates */}
+          {tab === 'rates' ? (
+            <View testID="tab-panel-rates">
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Rates</Text>
                 {location.is_free ? (
                   <Text style={styles.placeholderText} testID="rates-free">
                     Free parking
@@ -996,24 +975,6 @@ export default function LocationDetailScreen() {
                   onSaved={loadLocation}
                 />
               )}
-
-              {/* Rules & Policies */}
-              {location.location_policies?.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Rules & Policies</Text>
-                  {location.location_policies.map((policy: any) => (
-                    <Text key={policy.id} style={styles.policyText}>
-                      • {policy.label}: {policy.value_text}
-                    </Text>
-                  ))}
-                </View>
-              )}
-
-              {/* Contact */}
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Contact</Text>
-                <Text style={styles.contactText}>{location.contact || 'No contact provided'}</Text>
-              </View>
             </View>
           ) : null}
 
@@ -1284,6 +1245,50 @@ export default function LocationDetailScreen() {
               )}
             </View>
           ) : null}
+
+          {tab === 'about' ? (
+            <View testID="tab-panel-about">
+              {owner ? (
+                <View style={styles.listedBy} testID="listing-owner">
+                  <Avatar
+                    url={owner.avatar_url}
+                    size={24}
+                    name={owner.display_name}
+                    testID="listing-owner-avatar"
+                  />
+                  <Text style={styles.listedByText} numberOfLines={1}>
+                    Listed by {owner.display_name || 'the owner'}
+                  </Text>
+                </View>
+              ) : null}
+              {location.address ? (
+                <View style={styles.section} testID="listing-address">
+                  <Text style={styles.sectionTitle}>Address</Text>
+                  <Text style={styles.policyText}>{location.address}</Text>
+                </View>
+              ) : null}
+              {reservationsAllowed(location.location_policies) ? null : (
+                <Text style={styles.reservationsOff} testID="reservations-not-allowed">
+                  Reservations not allowed
+                </Text>
+              )}
+              {location.location_policies?.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>Rules & Policies</Text>
+                  {location.location_policies.map((policy: any) => (
+                    <Text key={policy.id} style={styles.policyText}>
+                      • {policy.label}: {policy.value_text}
+                    </Text>
+                  ))}
+                </View>
+              )}
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Contact</Text>
+                <Text style={styles.contactText}>{location.contact || 'No contact provided'}</Text>
+              </View>
+            </View>
+          ) : null}
+
           {user && !worksListing ? (
             <Button
               title="Report listing"
@@ -1587,9 +1592,6 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xs,
   },
   rateItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     padding: theme.spacing.md,
     backgroundColor: theme.colors.surface,
     borderRadius: theme.borderRadius.md,
@@ -1602,6 +1604,7 @@ const styles = StyleSheet.create({
     ...theme.typography.body,
     fontWeight: '600',
     color: theme.colors.primary,
+    marginTop: theme.spacing.xs,
   },
   policyText: {
     ...theme.typography.body,
