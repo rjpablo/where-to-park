@@ -97,3 +97,14 @@ test('slots editor: preview and errors', () => {
   );
   assert.equal(manualCountsError('x'), 'x');
 });
+
+test('closed listings contribute 0 spots to summary and cluster totals', () => {
+  const listings = [
+    { tracking_mode: 'count' as const, available_count: 4, open_status: true, is_closed: false },
+    { tracking_mode: 'count' as const, available_count: 10, open_status: true, is_closed: true },
+    { tracking_mode: 'open_full' as const, available_count: null, open_status: true, is_closed: true },
+  ];
+  assert.equal(availableSlots(listings[1]), 0);
+  assert.equal(omitsSpotCount(listings[2]), false);
+  assert.equal(searchSummary(listings), '3 listings · 4 spots available');
+});

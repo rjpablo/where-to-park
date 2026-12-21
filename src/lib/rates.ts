@@ -236,6 +236,8 @@ type ResultRateItem = {
   is_free?: boolean | null;
   starting_rate?: number | string | null;
   starting_rate_info?: RateAmounts | null;
+  overnight_active?: boolean | null;
+  overnight_amount?: number | string | null;
 };
 
 /** Base price for the green box, and the follow-on text that sits after it. */
@@ -268,6 +270,9 @@ export function resultRateParts(
 ): ResultRateParts {
   if (item.is_free || item.starting_rate_info?.rate_type === 'free') {
     return { base: 'Free', extra: null };
+  }
+  if (item.overnight_active && present(item.overnight_amount)) {
+    return { base: `${peso(item.overnight_amount!)} overnight`, extra: null };
   }
   if (present(item.starting_rate)) return { base: `${peso(item.starting_rate!)}/h`, extra: null };
   const info = item.starting_rate_info;

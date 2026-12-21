@@ -118,6 +118,9 @@ Unit: `src/lib/searchLink.test.ts`
 **SEARCH-17.** Open that link in a browser, and on an Android phone with a build that includes the host list. **Expect:** the same place, distance, filters and sort, and the same results. A signed-in driver with a different default vehicle still gets the link's vehicle. On the web the address bar shows the same full link, and changing a filter (for example Free parking) updates it.
 Unit: `src/lib/searchLink.test.ts`
 
+**SEARCH-17c.** 🟧 Search on a Sunday (or weekday) near a listing with separate weekday and weekend rates, and near a listing outside its business hours. **Expect:** the displayed rate matches the current Asia/Manila day/time (e.g. weekend rate on Sunday, overnight fee during overnight hours, matching the selected vehicle type). Closed listings are hidden by default; turning on **Include closed** shows them with a grey **Closed** badge and grey map pin without adding to available spot counts.
+Unit: `src/lib/listingHours.test.ts`, `src/lib/searchFilters.test.ts`, `src/lib/rates.test.ts`, `src/lib/areas.test.ts`, `src/lib/availability.test.ts`, `src/lib/searchLink.test.ts`
+
 **SEARCH-17b.** 🟧 Turn on the **⚡ EV chargers** filter chip, then Share. Open a link with `ev=1`, one with `ev=0`, and an old link without `ev`. **Expect:** with the chip on only listings with EV chargers are listed and each card shows ⚡ EV; the share link has `ev=1`; `ev=1` turns the chip on, `ev=0` off, and a link without `ev` leaves it as it was. On the web the address bar updates when the chip changes.
 
 **SEARCH-18.** Open `/search?lat=abc&lng=1`, `/search?v=spaceship&lat=14.55&lng=121.02`, and `wheretopark://search?lat=14.55&lng=121.02`. **Expect:** the first opens Find Parking as usual (device location); the second searches that point with the screen's own vehicle filter; the third opens the app on that search.
@@ -503,3 +506,7 @@ Unit: `src/lib/adminActivity.test.ts`
 
 **ACT-04.** Install the Android or iOS app on a device that has not had it, and open it. **Expect:** Recent Log shows one App installed row for that device. Opening the app again does not add another. Updating an install that already had the app before this was recorded does not add a row. The website does not record an install.
 Unit: `src/lib/appInstall.test.ts`
+
+**ACT-04.** Open a listing's details as an admin, then as an owner or manager of that listing. **Expect:** an **Activities** tab appears after About. It lists that listing's logged activities, newest first, with Load more. It has the same filters as the Activities screen: date range, platform, Exclude admins & listing staff, activity types (multi-select) and user kind. As a guest, a driver, an attendant (staff), or a manager of a different listing, the tab is not shown, and `listing_activity_feed` returns Permission denied for that listing.
+Unit: `src/lib/detailTabs.test.ts`
+

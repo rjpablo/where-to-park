@@ -43,3 +43,46 @@ export function describeListingHours(
   if (!open || !close) return '';
   return `${open} – ${close}`;
 }
+
+const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+function clockMinutes(value: string | null | undefined): number | null {
+  const clock = listingClock(value);
+  if (!clock) return null;
+  const [h, m] = clock.split(':');
+  return Number(h) * 60 + Number(m);
+}
+
+export type ListingHours = {
+  open_all_day?: boolean | null;
+  opens_at?: string | null;
+  closes_at?: string | null;
+};
+
+/**
+ * Whether a listing is within its business hours at `at` (evaluated in Asia/Manila, UTC+8).
+ * Open-all-day, unset hours, and equal open/close times count as open.
+ * Overnight schedules (opens_at > closes_at) span midnight cleanly.
+ */
+export function isListingOpenAt(hours: ListingHours, at: Date = new Date()): boolean {
+  if (hours.open_all_day) return true;
+  const openMin = clockMinutes(hours.opens_at);
+  const closeMin = clockMinutes(hours.closes_at);
+  if (openMin == null || closeMin == null) return true;
+  if (openMin === closeMin) return true;
+  const manila = new Date(at.getTime() + MANILA_OFFSET_MS);
+  const nowMin = manila.getUTCHours() * 60 + manila.getUTCMinutes();
+  if (openMin < closeMin) {
+    return nowMin >= openMin && nowMin < closeMin;
+  }
+  return nowMin >= openMin || nowMin < closeMin;
+}
+
+/** True when a search result is currently outside business hours. */
+export function isListingClosed(
+  item: ListingHours & { is_closed?: boolean | null },
+  at: Date = new Date()
+): boolean {
+  if (typeof item.is_closed === 'boolean') return item.is_closed;
+  return !isListingOpenAt(item, at);
+}

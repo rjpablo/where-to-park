@@ -4,10 +4,13 @@ export type SlotCountable = {
   available_count: number | null;
   /** False when the listing is Full. A Full listing does not add a "+". */
   open_status?: boolean | null;
+  /** True when the listing is outside business hours. Closed listings contribute 0 spots. */
+  is_closed?: boolean | null;
 };
 
 /** A listing drivers can park at that does not report a free-spot number. */
 export function omitsSpotCount(listing: SlotCountable): boolean {
+  if (listing.is_closed) return false;
   if (listing.open_status === false) return false;
   if (listing.tracking_mode === 'open_full') return true;
   const n = Number(listing.available_count);
@@ -19,7 +22,7 @@ export function omitsSpotCount(listing: SlotCountable): boolean {
  * A listing that does not track spots contributes 0.
  */
 export function availableSlots(listing: SlotCountable): number {
-  if (omitsSpotCount(listing) || listing.tracking_mode === 'open_full') return 0;
+  if (listing.is_closed || omitsSpotCount(listing) || listing.tracking_mode === 'open_full') return 0;
   return Math.max(0, Math.floor(Number(listing.available_count) || 0));
 }
 
