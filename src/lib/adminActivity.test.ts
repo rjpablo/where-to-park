@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACTIVITY_TYPES, activityLabel } from './activity.ts';
 import {
+  activityFeedCountLabel,
   activityTypeFilterSummary,
   activityTypesForFeed,
   recentLogActivityTypes,
@@ -145,6 +146,13 @@ test('activity type multi-select: all, none, and a subset', () => {
     'sign_in',
   ]);
   assert.equal(activityTypeFilterSummary(['listing_view', 'sign_in'], all, activityLabel), '2 activities');
+});
+
+test('recent log names how many events are in the list', () => {
+  assert.equal(activityFeedCountLabel(0), '0 events');
+  assert.equal(activityFeedCountLabel(1), '1 event');
+  assert.equal(activityFeedCountLabel(12), '12 events');
+  assert.equal(activityFeedCountLabel(12.9), '12 events');
 });
 
 test('recent log hides activity types that logging has turned off', () => {

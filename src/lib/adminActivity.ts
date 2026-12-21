@@ -52,6 +52,12 @@ export function activityTypeFilterSummary(
   return `${selected.length} activities`;
 }
 
+/** How many events Recent Log is showing. */
+export function activityFeedCountLabel(count: number): string {
+  const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+  return `${n} ${n === 1 ? 'event' : 'events'}`;
+}
+
 /**
  * Feed filter argument. Null means every type (no filter). An empty list means
  * nothing matches. A subset is those types, in the master list's order.

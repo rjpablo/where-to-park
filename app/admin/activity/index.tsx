@@ -16,6 +16,7 @@ import { useBottomInset } from '../../../src/hooks/useBottomInset';
 import { ACTIVITY_TYPES, activityLabel } from '../../../src/lib/activity';
 import { parseDisabledActivityTypes } from '../../../src/lib/activityLogging';
 import {
+  activityFeedCountLabel,
   recentLogActivityTypes,
   ACTOR_KIND_OPTIONS,
   actorDisplay,
@@ -497,7 +498,7 @@ export default function AdminActivityScreen() {
       {/* Recent Log tab */}
       {tab === 'feed' ? (
         <View testID="activity-panel-feed">
-          <View style={styles.filterRow}>
+          <View style={[styles.filterRow, styles.feedFilters]}>
             <FilterDropdown
               label="Activity"
               showLabel={false}
@@ -526,9 +527,13 @@ export default function AdminActivityScreen() {
           {feedLoading ? <Text style={styles.muted}>Loading…</Text> : null}
           {feedError ? <Text style={styles.error}>{feedError}</Text> : null}
           {!feedLoading && !feedError ? (
-            feedItems.length === 0 ? (
-              <Text style={styles.muted}>No matching events.</Text>
-            ) : (
+            <>
+              <Text style={styles.countNote} testID="activity-feed-count">
+                {activityFeedCountLabel(feedItems.length)}
+              </Text>
+              {feedItems.length === 0 ? (
+                <Text style={styles.muted}>No matching events.</Text>
+              ) : (
               <>
                 <View style={styles.card}>
                   {feedItems.map((item, idx) => (
@@ -558,7 +563,8 @@ export default function AdminActivityScreen() {
                   />
                 ) : null}
               </>
-            )
+            )}
+            </>
           ) : null}
         </View>
       ) : null}
@@ -590,6 +596,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
   },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  feedFilters: { marginBottom: theme.spacing.md },
   dropdown: { backgroundColor: theme.colors.background },
   customDates: { gap: theme.spacing.xs },
   label: { ...theme.typography.bodySmall, color: theme.colors.text.secondary, marginTop: 4 },

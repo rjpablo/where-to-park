@@ -510,3 +510,6 @@ Unit: `src/lib/appInstall.test.ts`
 **ACT-04.** Open a listing's details as an admin, then as an owner or manager of that listing. **Expect:** an **Activities** tab appears after About. It lists that listing's logged activities, newest first, with Load more. It has the same filters as the Activities screen: date range, platform, Exclude admins & listing staff, activity types (multi-select) and user kind. As a guest, a driver, an attendant (staff), or a manager of a different listing, the tab is not shown, and `listing_activity_feed` returns Permission denied for that listing.
 Unit: `src/lib/detailTabs.test.ts`
 
+**ACT-05.** On Recent Log, read the list under the Activity and User dropdowns. **Expect:** there is space below those dropdowns. The list shows how many events it contains, such as 12 events, or 1 event when there is one. Load more raises that count by the newly shown rows. An empty log reads 0 events.
+Unit: `src/lib/adminActivity.test.ts`
+
