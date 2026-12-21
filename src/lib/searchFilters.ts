@@ -6,6 +6,8 @@ export type SearchFilters = {
   rateType: string | null;
   /** Include full listings (off by default: full listings are hidden). */
   showFull: boolean;
+  /** Include listings outside business hours (off by default: closed listings are hidden). */
+  includeClosed: boolean;
   /** Only free parking listings. */
   freeOnly: boolean;
   /** PAD-9: only listings with EV chargers. */
@@ -22,6 +24,7 @@ export function searchFilterParams(filters: SearchFilters) {
     p_hide_full: !filters.showFull,
     p_free_only: filters.freeOnly,
     p_ev_only: filters.evOnly,
+    p_include_closed: filters.includeClosed,
   };
 }
 
@@ -77,7 +80,7 @@ export function filterSummaryOpacity(
   return Math.min(1, Math.max(0, (offsetY - start) / span));
 }
 
-export const SHEET_FILTERS = ['vehicle', 'rate', 'ev', 'free', 'full'] as const;
+export const SHEET_FILTERS = ['vehicle', 'rate', 'ev', 'free', 'full', 'closed'] as const;
 export type SheetFilter = (typeof SHEET_FILTERS)[number];
 
 /**
@@ -89,9 +92,14 @@ export function sheetFilterOrder(active: {
   free: boolean;
   ev: boolean;
   full: boolean;
+  closed?: boolean;
 }): SheetFilter[] {
-  const rest: Exclude<SheetFilter, 'vehicle'>[] = ['rate', 'ev', 'free', 'full'];
-  return ['vehicle', ...rest.filter((key) => active[key]), ...rest.filter((key) => !active[key])];
+  const rest: Exclude<SheetFilter, 'vehicle'>[] = ['rate', 'ev', 'free', 'full', 'closed'];
+  return [
+    'vehicle',
+    ...rest.filter((key) => Boolean(active[key])),
+    ...rest.filter((key) => !active[key]),
+  ];
 }
 
 /** Sort by and the distance note describe the rows, so an empty list hides both. */
@@ -106,6 +114,7 @@ export function readonlyFilterSummary(input: {
   freeOnly: boolean;
   evOnly: boolean;
   showFull: boolean;
+  includeClosed?: boolean;
   distance: string;
   /** Refresh-on-move hides the distance filter, so the summary leaves it out. */
   showDistance?: boolean;
@@ -115,6 +124,7 @@ export function readonlyFilterSummary(input: {
   if (input.freeOnly) parts.push('Free parking');
   if (input.evOnly) parts.push('EV chargers');
   if (input.showFull) parts.push('Show Full');
+  if (input.includeClosed) parts.push('Include closed');
   if (input.showDistance !== false) parts.push(input.distance);
   parts.push(`Sort by: ${input.sort}`);
   return parts.join(' · ');

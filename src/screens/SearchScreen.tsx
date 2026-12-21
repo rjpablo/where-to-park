@@ -607,6 +607,7 @@ export function SearchScreen() {
   const freeParam = firstParam(routeParams.free);
   const evParam = firstParam(routeParams.ev);
   const fullParam = firstParam(routeParams.full);
+  const closedParam = firstParam(routeParams.closed);
   const sortParam = firstParam(routeParams.sort);
   // A URL with coordinates (including one that arrives while this screen is open)
   // becomes the search. Our own address update is ignored.
@@ -660,6 +661,7 @@ export function SearchScreen() {
       free: freeParam,
       ev: evParam,
       full: fullParam,
+      closed: closedParam,
       sort: sortParam,
     });
     const key = searchLinkFiltersKey(linked);
@@ -685,6 +687,12 @@ export function SearchScreen() {
     if (linked.showFull !== undefined && linked.showFull !== store.filters.showFull) {
       next.showFull = linked.showFull;
     }
+    if (
+      linked.includeClosed !== undefined &&
+      linked.includeClosed !== store.filters.includeClosed
+    ) {
+      next.includeClosed = linked.includeClosed;
+    }
     if (Object.keys(next).length) setFilters(next);
     if (linked.sortBy && linked.sortBy !== store.sortBy) setSortBy(linked.sortBy);
   }, [
@@ -695,6 +703,7 @@ export function SearchScreen() {
     freeParam,
     evParam,
     fullParam,
+    closedParam,
     sortParam,
     setFilters,
     setSortBy,
@@ -713,6 +722,7 @@ export function SearchScreen() {
       rate: params.rate,
       free: params.free,
       full: params.full,
+      closed: params.closed,
       sort: params.sort,
     });
   }, [location, filters, sortBy, router]);
@@ -753,11 +763,18 @@ export function SearchScreen() {
   // distance slider is hidden and the visible map keeps the rows. Otherwise the
   // slider hides rows farther than its value.
   const shown = useMemo(() => {
-    const rows = visibleResults(results, filters.showFull);
+    const rows = visibleResults(results, filters.showFull, filters.includeClosed);
     return refreshOnMove
       ? resultsInBounds(rows, viewBounds)
       : resultsWithinKm(rows, filters.distanceKm);
-  }, [results, filters.showFull, filters.distanceKm, refreshOnMove, viewBounds]);
+  }, [
+    results,
+    filters.showFull,
+    filters.includeClosed,
+    filters.distanceKm,
+    refreshOnMove,
+    viewBounds,
+  ]);
 
   // Convert search results to map pins
   const pins: LocationPin[] = useMemo(
@@ -771,14 +788,18 @@ export function SearchScreen() {
         availableCount: result.available_count || 0,
         availableSlots: availableSlots(result),
         untracked: omitsSpotCount(result),
-        // Free spots on the blue pin; P when they are not tracked; grey '0' when Full.
-        pinLabel: listingPinLabel(result.available_count, result.open_status),
+        // Free spots on the blue pin; P when they are not tracked; grey '0' when Full or Closed.
+        pinLabel: result.is_closed
+          ? '0'
+          : listingPinLabel(result.available_count, result.open_status),
         isStale:
           result.stale_after_min && result.availability_updated_at
             ? new Date().getTime() - new Date(result.availability_updated_at).getTime() >
               result.stale_after_min * 60 * 1000
             : false,
-        isFull: listingAvailability(result.available_count, result.open_status).full,
+        isFull:
+          Boolean(result.is_closed) ||
+          listingAvailability(result.available_count, result.open_status).full,
         title: result.name,
       })),
     [shown]
@@ -1120,6 +1141,7 @@ export function SearchScreen() {
       filters.freeOnly,
       filters.evOnly,
       filters.showFull,
+      filters.includeClosed,
       fetchM,
     ].join('|');
     if (fetchedKey.current === queryKey) return;
@@ -1144,6 +1166,7 @@ export function SearchScreen() {
       free_only: filters.freeOnly,
       ev_only: filters.evOnly,
       show_full: filters.showFull,
+      include_closed: filters.includeClosed,
       radius_km: filters.distanceKm,
     };
     void search(location.lat, location.lng, fetchM).then(
@@ -1246,6 +1269,7 @@ export function SearchScreen() {
     freeOnly: filters.freeOnly,
     evOnly: filters.evOnly,
     showFull: filters.showFull,
+    includeClosed: filters.includeClosed,
     distance: formatDistanceKm(filters.distanceKm),
     showDistance: !refreshOnMove,
     sort: SORT_LABELS[sortBy],
@@ -1397,6 +1421,15 @@ export function SearchScreen() {
               <Text style={styles.badgeText}>EV</Text>
             </View>
           ) : null}
+          {item.is_closed ? (
+            <View
+              style={[styles.badge, styles.closedBadge]}
+              accessibilityLabel="Closed"
+              testID={`closed-badge-${item.id}`}
+            >
+              <Text style={styles.badgeText}>Closed</Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.listItemInfo}>
@@ -1500,6 +1533,7 @@ export function SearchScreen() {
       freeOnly: filters.freeOnly,
       evOnly: filters.evOnly,
       showFull: filters.showFull,
+      includeClosed: filters.includeClosed,
       sortBy,
     });
     logActivity('search_share', { source: 'search' });
@@ -1731,6 +1765,7 @@ export function SearchScreen() {
                     free: filters.freeOnly,
                     ev: filters.evOnly,
                     full: filters.showFull,
+                    closed: filters.includeClosed,
                   }).map((key) => {
                     if (key === 'vehicle') {
                       return savedVehicles.length > 0 ? (
@@ -1850,28 +1885,58 @@ export function SearchScreen() {
                         </TouchableOpacity>
                       );
                     }
+                    if (key === 'full') {
+                      return (
+                        <TouchableOpacity
+                          key="full"
+                          style={[styles.filterChip, filters.showFull && styles.filterChipActive]}
+                          onPress={() => {
+                            const next = !filters.showFull;
+                            setFilters({ showFull: next });
+                            logActivity('search_filter_change', {
+                              source: 'search',
+                              metadata: { filter: 'show_full', value: next },
+                            });
+                          }}
+                          accessibilityState={{ selected: filters.showFull }}
+                          testID="filter-show-full"
+                        >
+                          <Text
+                            style={[
+                              styles.filterChipText,
+                              filters.showFull && styles.filterChipTextOn,
+                            ]}
+                          >
+                            Show Full
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    }
                     return (
                       <TouchableOpacity
-                        key="full"
-                        style={[styles.filterChip, filters.showFull && styles.filterChipActive]}
+                        key="closed"
+                        style={[
+                          styles.filterChip,
+                          filters.includeClosed && styles.filterChipActive,
+                        ]}
                         onPress={() => {
-                          const next = !filters.showFull;
-                          setFilters({ showFull: next });
+                          const next = !filters.includeClosed;
+                          setFilters({ includeClosed: next });
                           logActivity('search_filter_change', {
                             source: 'search',
-                            metadata: { filter: 'show_full', value: next },
+                            metadata: { filter: 'include_closed', value: next },
                           });
                         }}
-                        accessibilityState={{ selected: filters.showFull }}
-                        testID="filter-show-full"
+                        accessibilityState={{ selected: filters.includeClosed }}
+                        testID="filter-include-closed"
                       >
                         <Text
                           style={[
                             styles.filterChipText,
-                            filters.showFull && styles.filterChipTextOn,
+                            filters.includeClosed && styles.filterChipTextOn,
                           ]}
                         >
-                          Show Full
+                          Include closed
                         </Text>
                       </TouchableOpacity>
                     );
@@ -2299,6 +2364,7 @@ const styles = StyleSheet.create({
     marginLeft: theme.spacing.sm,
   },
   evBadge: { backgroundColor: EV_COLOR, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  closedBadge: { backgroundColor: theme.colors.text.secondary },
   badgeText: {
     ...theme.typography.caption,
     color: '#fff',

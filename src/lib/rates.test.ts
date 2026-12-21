@@ -199,3 +199,43 @@ test('cardRateText: hourly first, then the other rate, else See rates', () => {
   );
   assert.equal(c({}), 'See rates');
 });
+
+test('resultRateParts shows active overnight fee unless the listing is free', () => {
+  const peso = (n: number | string) => `₱${Number(n).toLocaleString('en-US')}`;
+  assert.deepEqual(
+    resultRateParts(
+      {
+        is_free: false,
+        starting_rate: 50,
+        overnight_active: true,
+        overnight_amount: 150,
+      },
+      peso
+    ),
+    { base: '₱150 overnight', extra: null }
+  );
+  assert.deepEqual(
+    resultRateParts(
+      {
+        is_free: false,
+        starting_rate: 50,
+        overnight_active: false,
+        overnight_amount: 150,
+      },
+      peso
+    ),
+    { base: '₱50/h', extra: null }
+  );
+  assert.deepEqual(
+    resultRateParts(
+      {
+        is_free: true,
+        starting_rate: null,
+        overnight_active: true,
+        overnight_amount: 150,
+      },
+      peso
+    ),
+    { base: 'Free', extra: null }
+  );
+});

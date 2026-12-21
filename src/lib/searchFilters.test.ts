@@ -13,6 +13,7 @@ const base: SearchFilters = {
   vehicleType: null,
   rateType: null,
   showFull: false,
+  includeClosed: false,
   freeOnly: false,
   evOnly: false,
   distanceKm: 3,
@@ -31,27 +32,18 @@ test('the filter summary fades in as the full block scrolls past it', () => {
 });
 
 test('the vehicle filter stays first and selected filters move in front', () => {
-  assert.deepEqual(sheetFilterOrder({ rate: false, free: false, ev: false, full: false }), [
-    'vehicle',
-    'rate',
-    'ev',
-    'free',
-    'full',
-  ]);
-  assert.deepEqual(sheetFilterOrder({ rate: false, free: true, ev: true, full: false }), [
-    'vehicle',
-    'ev',
-    'free',
-    'rate',
-    'full',
-  ]);
-  assert.deepEqual(sheetFilterOrder({ rate: false, free: false, ev: true, full: true }), [
-    'vehicle',
-    'ev',
-    'full',
-    'rate',
-    'free',
-  ]);
+  assert.deepEqual(
+    sheetFilterOrder({ rate: false, free: false, ev: false, full: false, closed: false }),
+    ['vehicle', 'rate', 'ev', 'free', 'full', 'closed']
+  );
+  assert.deepEqual(
+    sheetFilterOrder({ rate: false, free: true, ev: true, full: false, closed: false }),
+    ['vehicle', 'ev', 'free', 'rate', 'full', 'closed']
+  );
+  assert.deepEqual(
+    sheetFilterOrder({ rate: false, free: false, ev: true, full: true, closed: true }),
+    ['vehicle', 'ev', 'full', 'closed', 'rate', 'free']
+  );
 });
 
 test('an empty result list hides sort and the distance note', () => {
@@ -102,6 +94,24 @@ test('the collapsed filters are one read-only line of the current values', () =>
 test('full listings are hidden unless Show Full is on', () => {
   assert.equal(searchFilterParams(base).p_hide_full, true);
   assert.equal(searchFilterParams({ ...base, showFull: true }).p_hide_full, false);
+});
+
+test('closed listings are excluded unless Include closed is on', () => {
+  assert.equal(searchFilterParams(base).p_include_closed, false);
+  assert.equal(searchFilterParams({ ...base, includeClosed: true }).p_include_closed, true);
+  assert.equal(
+    readonlyFilterSummary({
+      vehicle: 'Car',
+      rate: 'All rate types',
+      freeOnly: false,
+      evOnly: false,
+      showFull: false,
+      includeClosed: true,
+      distance: '3 km',
+      sort: 'distance',
+    }),
+    'Car · All rate types · Include closed · 3 km · Sort by: distance'
+  );
 });
 
 test('free parking filter is off until it is turned on', () => {

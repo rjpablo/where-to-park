@@ -11,6 +11,7 @@ import {
   buildSearchShareUrl,
   parseSearchLinkFilters,
   searchLinkFiltersKey,
+  shareSearchParams,
   searchCanonicalUrl,
   searchSeo,
   LINK_VEHICLE_TYPES,
@@ -244,4 +245,36 @@ test('the served HTML defaults use the public host from web-host.json', async ()
   assert.ok(images.length >= 2);
   for (const host of images) assert.equal(host, hosts[0]);
   assert.match(html, /<meta data-rh="true" name="description" content="[^"]{50,160}"/);
+});
+
+test('search links carry closed=1 / closed=0 for Include closed', () => {
+  assert.equal(parseSearchLinkFilters({ closed: '1' }).includeClosed, true);
+  assert.equal(parseSearchLinkFilters({ closed: '0' }).includeClosed, false);
+  assert.equal(parseSearchLinkFilters({}).includeClosed, undefined);
+  const withClosed = shareSearchParams({
+    lat: 16.412,
+    lng: 120.593,
+    distanceKm: 3,
+    vehicleType: 'car',
+    rateType: null,
+    freeOnly: false,
+    evOnly: false,
+    showFull: false,
+    includeClosed: true,
+    sortBy: 'distance',
+  });
+  assert.equal(withClosed.closed, '1');
+  const withoutClosed = shareSearchParams({
+    lat: 16.412,
+    lng: 120.593,
+    distanceKm: 3,
+    vehicleType: 'car',
+    rateType: null,
+    freeOnly: false,
+    evOnly: false,
+    showFull: false,
+    includeClosed: false,
+    sortBy: 'distance',
+  });
+  assert.equal(withoutClosed.closed, undefined);
 });

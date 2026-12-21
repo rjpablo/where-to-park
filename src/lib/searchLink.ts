@@ -22,6 +22,7 @@ export type SearchLinkQuery = SearchLinkInput & {
   /** PAD-9: EV chargers only ('1'/'0'). */
   ev?: Param;
   full?: Param;
+  closed?: Param;
   sort?: Param;
 };
 
@@ -90,7 +91,7 @@ const LINK_MIN_KM = 0.5;
 const LINK_MAX_KM = 50;
 
 /** Filter params, in the order they are written. `all` means no vehicle or rate filter. */
-export const FILTER_PARAM_KEYS = ['r', 'v', 'rate', 'free', 'ev', 'full', 'sort'] as const;
+export const FILTER_PARAM_KEYS = ['r', 'v', 'rate', 'free', 'ev', 'full', 'closed', 'sort'] as const;
 
 /** The search a link asks for. A field is missing when the link does not set it (or sets it badly). */
 export type SearchLinkFilters = {
@@ -100,6 +101,7 @@ export type SearchLinkFilters = {
   freeOnly?: boolean;
   evOnly?: boolean;
   showFull?: boolean;
+  includeClosed?: boolean;
   sortBy?: LinkSort;
 };
 
@@ -132,6 +134,8 @@ export function parseSearchLinkFilters(input: SearchLinkQuery): SearchLinkFilter
   if (ev !== undefined) out.evOnly = ev;
   const full = flag(firstParam(input.full));
   if (full !== undefined) out.showFull = full;
+  const closed = flag(firstParam(input.closed));
+  if (closed !== undefined) out.includeClosed = closed;
   const sort = oneOf(LINK_SORTS, firstParam(input.sort));
   if (sort) out.sortBy = sort;
   return out;
@@ -145,6 +149,7 @@ export function searchLinkFiltersKey(filters: SearchLinkFilters): string {
     filters.rateType === undefined ? '' : (filters.rateType ?? 'all'),
     filters.freeOnly ?? '',
     filters.showFull ?? '',
+    filters.includeClosed ?? '',
     filters.evOnly ?? '',
     filters.sortBy ?? '',
   ]);
@@ -159,6 +164,7 @@ export type ShareableSearch = SearchCenter & {
   /** PAD-9; missing (old callers) = off. */
   evOnly?: boolean;
   showFull: boolean;
+  includeClosed?: boolean;
   sortBy: string;
 };
 
@@ -171,6 +177,7 @@ export function shareSearchParams(search: ShareableSearch): Record<string, strin
   params.free = search.freeOnly ? '1' : '0';
   params.ev = search.evOnly ? '1' : '0';
   params.full = search.showFull ? '1' : '0';
+  if (search.includeClosed) params.closed = '1';
   params.sort = oneOf(LINK_SORTS, search.sortBy) ?? 'distance';
   return params;
 }

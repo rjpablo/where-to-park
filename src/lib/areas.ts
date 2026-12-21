@@ -194,9 +194,11 @@ export function listingPinLabel(
  *  only while 'Show Full' is on. The server already leaves them out (p_hide_full); this
  *  also drops them from rows still on screen until the new search comes back. */
 export function visibleResults<
-  T extends { available_count: number | null; open_status: boolean | null },
->(results: T[], showFull: boolean): T[] {
-  return showFull
-    ? results
-    : results.filter((r) => !listingAvailability(r.available_count, r.open_status).full);
+  T extends { available_count: number | null; open_status: boolean | null; is_closed?: boolean | null },
+>(results: T[], showFull: boolean, includeClosed = true): T[] {
+  return results.filter((r) => {
+    if (!includeClosed && r.is_closed) return false;
+    if (!showFull && listingAvailability(r.available_count, r.open_status).full) return false;
+    return true;
+  });
 }

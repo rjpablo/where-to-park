@@ -148,3 +148,27 @@ test('vehicleForArea: keep, select the only one, or clear', () => {
   assert.equal(vehicleForArea(null, ['motorcycle']), 'motorcycle');
   assert.equal(vehicleForArea(null, ['suv', 'van']), null);
 });
+
+test('visibleResults excludes closed listings unless includeClosed is true', () => {
+  const rows = [
+    { id: 'open', available_count: 5, open_status: true, is_closed: false },
+    { id: 'closed', available_count: 8, open_status: true, is_closed: true },
+    { id: 'full', available_count: 0, open_status: false, is_closed: false },
+  ];
+  assert.deepEqual(
+    visibleResults(rows, false, false).map((r) => r.id),
+    ['open']
+  );
+  assert.deepEqual(
+    visibleResults(rows, false, true).map((r) => r.id),
+    ['open', 'closed']
+  );
+  assert.deepEqual(
+    visibleResults(rows, true, false).map((r) => r.id),
+    ['open', 'full']
+  );
+  assert.deepEqual(
+    visibleResults(rows, true, true).map((r) => r.id),
+    ['open', 'closed', 'full']
+  );
+});
