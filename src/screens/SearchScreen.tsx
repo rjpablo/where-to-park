@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import BottomSheet, { BottomSheetFlatList } from '@gorhom/bottom-sheet';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSearchStore } from '../stores/searchStore';
@@ -1431,7 +1431,7 @@ export function SearchScreen() {
           <View style={styles.listItemActions}>
           {/* Its own touchable: a tap here moves the map, not the details page. */}
           <TouchableOpacity
-            style={styles.listNavButton}
+            style={styles.listIconButton}
             onPress={(e) => {
               e?.stopPropagation?.();
               const point = listingPoint(item);
@@ -1453,13 +1453,19 @@ export function SearchScreen() {
             accessibilityLabel={`Center ${item.name} on the map`}
             testID={`list-center-${item.id}`}
           >
-            <Text style={styles.listNavText} numberOfLines={1}>
-              Center
-            </Text>
+            <View style={styles.centerIcon}>
+              <Ionicons name="scan-outline" size={33} color={theme.colors.text.primary} />
+              <MaterialCommunityIcons
+                name="map-marker"
+                size={24}
+                color={theme.colors.primary}
+                style={styles.centerPin}
+              />
+            </View>
           </TouchableOpacity>
           {/* Its own touchable: a tap here opens the map app, not the details page. */}
           <TouchableOpacity
-            style={styles.listNavButton}
+            style={styles.listIconButton}
             onPress={(e) => {
               e?.stopPropagation?.();
               const point = listingPoint(item);
@@ -1477,9 +1483,7 @@ export function SearchScreen() {
             accessibilityLabel={`${navigateLabel(navApp)}: ${item.name}`}
             testID={`list-navigate-${item.id}`}
           >
-            <Text style={styles.listNavText} numberOfLines={1}>
-              ➤ Navigate
-            </Text>
+            <Ionicons name="navigate" size={30} color={theme.colors.primary} />
           </TouchableOpacity>
           </View>
         </View>
@@ -2382,15 +2386,23 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flexShrink: 1,
   },
-  listNavButton: {
+  listIconButton: {
     flexShrink: 0,
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-    borderRadius: theme.borderRadius.full,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 2,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  listNavText: { ...theme.typography.caption, color: theme.colors.primary, fontWeight: '600' },
+  centerIcon: {
+    width: 33,
+    height: 33,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centerPin: {
+    position: 'absolute',
+    top: 5,
+  },
   listItemNotRated: { color: theme.colors.text.tertiary, fontWeight: '400' },
   emptyState: {
     padding: theme.spacing.xxl,
