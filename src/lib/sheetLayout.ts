@@ -80,3 +80,9 @@ export const MORE_DETAILS_LABEL = 'more details';
 export function sheetShowsMoreDetails(mode: SheetMode): boolean {
   return mode === 'minimized';
 }
+
+/** The results list scrolls while the sheet sits on its highest snap. A lower snap
+ *  keeps the list still so a drag moves the sheet. */
+export function resultsListScrolls(mode: SheetMode, maximize = RESULT_SHEET_MAXIMIZE): boolean {
+  return sheetModeIndex(mode, maximize) === sheetModes(maximize).length - 1;
+}

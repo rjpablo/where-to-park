@@ -54,6 +54,7 @@ import {
   nextSheetMode,
   MORE_DETAILS_LABEL,
   sheetShowsMoreDetails,
+  resultsListScrolls,
   normalHeight,
   peekHeight,
   sheetCoverOnMap,
@@ -1618,6 +1619,11 @@ export function SearchScreen() {
           // bottom-sheet v5 adds a content-sized snap point by default; ours are measured px.
           enableDynamicSizing={false}
           enablePanDownToClose={false}
+          // The sheet locks its list until the position matches the top snap exactly, so a
+          // settle that is a fraction off stays locked at Normal. Content panning is what
+          // holds that lock; leaving it off at the top snap lets the list scroll. The
+          // handle still moves the sheet.
+          enableContentPanningGesture={!resultsListScrolls(sheetPosition)}
           // Horizontal drags (distance slider, chips) must not move the sheet.
           activeOffsetY={[-8, 8]}
           failOffsetX={[-8, 8]}

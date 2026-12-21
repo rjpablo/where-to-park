@@ -7,6 +7,7 @@ import {
   RESULT_SHEET_MAXIMIZE,
   nextSheetMode,
   sheetShowsMoreDetails,
+  resultsListScrolls,
   normalHeight,
   peekHeight,
   sheetCoverOnMap,
@@ -56,6 +57,9 @@ test('sheet modes: Maximized is off, so the handle cycles Minimized and Normal',
   assert.equal(sheetShowsMoreDetails('minimized'), true);
   assert.equal(sheetShowsMoreDetails('normal'), false);
   assert.equal(sheetShowsMoreDetails('maximized'), false);
+  assert.equal(resultsListScrolls('minimized'), false);
+  assert.equal(resultsListScrolls('normal'), true);
+  assert.equal(resultsListScrolls('maximized'), true);
 });
 
 test('turning Maximized back on restores the three-height cycle', () => {
@@ -63,4 +67,6 @@ test('turning Maximized back on restores the three-height cycle', () => {
   assert.equal(sheetModeAt(5, true), 'maximized');
   assert.equal(nextSheetMode('normal', true), 'maximized');
   assert.equal(nextSheetMode('maximized', true), 'minimized');
+  assert.equal(resultsListScrolls('normal', true), false);
+  assert.equal(resultsListScrolls('maximized', true), true);
 });
