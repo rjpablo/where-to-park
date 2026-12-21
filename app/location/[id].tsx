@@ -818,7 +818,12 @@ export default function LocationDetailScreen() {
         <View style={styles.content}>
           <View style={styles.header}>
             <View style={styles.titleRow}>
-              <Text style={styles.title}>{location.name}</Text>
+              <View style={styles.nameLine}>
+                <Text style={styles.title}>{location.name}</Text>
+                {location.verification_status === 'verified' ? (
+                  <VerifiedMark testID="listing-verified" />
+                ) : null}
+              </View>
               {location.is_free ? (
                 <Text style={styles.freeBadge} testID="listing-free">
                   Free
@@ -834,9 +839,6 @@ export default function LocationDetailScreen() {
                   <Ionicons name={EV_ICON} size={14} color={EV_COLOR} />
                   <Text style={styles.evBadgeText}>{EV_LABEL}</Text>
                 </View>
-              ) : null}
-              {location.verification_status === 'verified' ? (
-                <VerifiedMark testID="listing-verified" />
               ) : null}
             </View>
             <View style={styles.availability}>
@@ -1536,6 +1538,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: theme.spacing.sm,
     marginBottom: theme.spacing.xs,
+  },
+  nameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    gap: theme.spacing.sm,
   },
   title: {
     ...theme.typography.h2,
