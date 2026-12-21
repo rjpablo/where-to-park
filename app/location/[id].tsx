@@ -960,21 +960,16 @@ export default function LocationDetailScreen() {
                 ) : (
                   <Text style={styles.placeholderText}>Contact the listing for rates</Text>
                 )}
+                {location.is_free ? null : (
+                  <OvernightSetting
+                    policy={
+                      Array.isArray(location.location_policies)
+                        ? location.location_policies[0]
+                        : location.location_policies
+                    }
+                  />
+                )}
               </View>
-
-              {location.is_free ? null : (
-                <OvernightSetting
-                  locationId={String(id)}
-                  operatorId={location.operator_id}
-                  policy={
-                    Array.isArray(location.location_policies)
-                      ? location.location_policies[0]
-                      : location.location_policies
-                  }
-                  userId={userId}
-                  onSaved={loadLocation}
-                />
-              )}
             </View>
           ) : null}
 

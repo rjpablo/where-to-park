@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TextInput, ScrollView, Switch } from 'react-nat
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../../src/components/Button';
 import { EvChargersSwitch } from '../../../src/components/EvChargersSwitch';
+import { OvernightFields } from '../../../src/components/OvernightFields';
 import { ListingHoursFields } from '../../../src/components/ListingHoursFields';
 import { VehicleTypeChips } from '../../../src/components/VehicleTypeChips';
 import { ListingLeaveDialog } from '../../../src/components/ListingLeaveDialog';
@@ -31,6 +32,13 @@ import { useConfirmLeave } from '../../../src/hooks/useConfirmLeave';
 import { useInvalidFields } from '../../../src/hooks/useInvalidFields';
 import { listingIssues, messageListingIssue, nameListingIssue } from '../../../src/lib/listingForm';
 import { listingClock, listingHoursIssue } from '../../../src/lib/listingHours';
+import {
+  OVERNIGHT_SAVE_FIRST,
+  overnightContinueIssue,
+  overnightSaveArgs,
+  overnightSaveMessage,
+  overnightTimeText,
+} from '../../../src/lib/overnight';
 
 export default function EditLocationScreen() {
   // Edge-to-edge: the content ends just above the navigation bar (one inset).
@@ -47,6 +55,11 @@ export default function EditLocationScreen() {
   const [allowReservations, setAllowReservations] = React.useState(false);
   const [reservationNote, setReservationNote] = React.useState('');
   const [freeParking, setFreeParking] = React.useState(false);
+  const [overnight, setOvernight] = React.useState(false);
+  const [overnightEditing, setOvernightEditing] = React.useState(true);
+  const [overnightStart, setOvernightStart] = React.useState('');
+  const [overnightEnd, setOvernightEnd] = React.useState('');
+  const [overnightPrice, setOvernightPrice] = React.useState('');
   const [hasEvChargers, setHasEvChargers] = React.useState(false);
   const evWasOn = React.useRef(false);
   const freeWasOn = React.useRef(false);
@@ -76,7 +89,7 @@ export default function EditLocationScreen() {
         const { data, error: fetchError } = await supabase
           .from('locations')
           .select(
-            'name, address, rules, capacity, is_free, has_ev_chargers, open_all_day, opens_at, closes_at, location_policies(reservations_enabled, reservation_note)'
+            'name, address, rules, capacity, is_free, has_ev_chargers, open_all_day, opens_at, closes_at, location_policies(reservations_enabled, reservation_note, overnight_enabled, overnight_start, overnight_end, overnight_amount)'
           )
           .eq('id', id)
           .single();
@@ -89,6 +102,19 @@ export default function EditLocationScreen() {
           : data.location_policies;
         setAllowReservations(policy?.reservations_enabled === true);
         setReservationNote(policy?.reservation_note || '');
+        const overnightOn = policy?.overnight_enabled === true;
+        const loadedStart = overnightTimeText(policy?.overnight_start);
+        const loadedEnd = overnightTimeText(policy?.overnight_end);
+        const loadedPrice =
+          policy?.overnight_amount != null ? String(policy.overnight_amount) : '';
+        setOvernight(overnightOn);
+        setOvernightStart(loadedStart);
+        setOvernightEnd(loadedEnd);
+        setOvernightPrice(loadedPrice);
+        setOvernightEditing(
+          !overnightOn ||
+            overnightContinueIssue(true, false, loadedStart, loadedEnd, loadedPrice) != null
+        );
         setOpenAllDay(data.open_all_day === true);
         setOpens(listingClock(data.opens_at));
         setCloses(listingClock(data.closes_at));
@@ -146,15 +172,30 @@ export default function EditLocationScreen() {
     setSaving(true);
     setError(null);
     const hoursIssue = listingHoursIssue(openAllDay, opens, closes);
+    const overnightGate = freeParking
+      ? null
+      : overnightContinueIssue(
+          overnight,
+          overnightEditing,
+          overnightStart,
+          overnightEnd,
+          overnightPrice
+        );
     const issues = listingIssues([
       nameListingIssue(name),
       messageListingIssue('vehicles', vehicleSelectionIssue(vehicleTypes.length)),
       messageListingIssue(hoursIssue?.field ?? 'opens', hoursIssue?.message ?? null),
       messageListingIssue('reservationNote', reservationNoteError(reservationNote)),
+      overnightGate?.message === OVERNIGHT_SAVE_FIRST ? null : overnightGate,
     ]);
     if (issues.length) {
       setError(issues[0].message);
       fields.show(issues.map((issue) => issue.field));
+      setSaving(false);
+      return;
+    }
+    if (overnightGate?.message === OVERNIGHT_SAVE_FIRST) {
+      setError(OVERNIGHT_SAVE_FIRST);
       setSaving(false);
       return;
     }
@@ -185,6 +226,21 @@ export default function EditLocationScreen() {
       if (data?.error) {
         setError(String(data.error));
         return;
+      }
+      if (!freeParking) {
+        const { data: overnightData, error: overnightError } = await supabase.rpc('set_overnight', {
+          p_location_id: id,
+          ...overnightSaveArgs(overnight, overnightStart, overnightEnd, overnightPrice),
+        });
+        if (overnightError || overnightData?.error) {
+          setError(
+            overnightSaveMessage(
+              overnightData?.error,
+              overnightError?.message || 'Could not save overnight.'
+            )
+          );
+          return;
+        }
       }
       const { data: flagData, error: flagError } = await supabase.rpc('set_reservation_requests', {
         p_location_id: id,
@@ -370,6 +426,63 @@ export default function EditLocationScreen() {
               testID="edit-free"
             />
           </View>
+
+          {freeParking ? null : (
+            <OvernightFields
+              enabled={overnight}
+              editing={overnightEditing}
+              start={overnightStart}
+              end={overnightEnd}
+              price={overnightPrice}
+              onEnabled={(value) => {
+                setOvernight(value);
+                if (value) setOvernightEditing(true);
+                fields.clear('overnightStart');
+                fields.clear('overnightEnd');
+                fields.clear('overnightPrice');
+              }}
+              onSave={() => {
+                setOvernightEditing(false);
+                setError(null);
+                fields.clear('overnightStart');
+                fields.clear('overnightEnd');
+                fields.clear('overnightPrice');
+              }}
+              onEdit={() => setOvernightEditing(true)}
+              onInvalid={(issue) => {
+                setError(issue.message);
+                fields.show([issue.field]);
+              }}
+              onStart={(value) => {
+                setOvernightStart(value);
+                fields.clear('overnightStart');
+              }}
+              onEnd={(value) => {
+                setOvernightEnd(value);
+                fields.clear('overnightEnd');
+              }}
+              onPrice={(value) => {
+                setOvernightPrice(value);
+                fields.clear('overnightPrice');
+              }}
+              startBox={fields.bindBox('overnightStart')}
+              endBox={fields.bindBox('overnightEnd')}
+              priceBox={fields.bindBox('overnightPrice')}
+              priceInput={fields.bindInput('overnightPrice')}
+              startStyle={
+                fields.invalid.includes('overnightStart')
+                  ? { borderColor: theme.colors.danger, borderWidth: 2, borderRadius: 8 }
+                  : undefined
+              }
+              endStyle={
+                fields.invalid.includes('overnightEnd')
+                  ? { borderColor: theme.colors.danger, borderWidth: 2, borderRadius: 8 }
+                  : undefined
+              }
+              priceStyle={fields.inputStyle('overnightPrice', undefined)}
+              testID="edit-overnight"
+            />
+          )}
 
           <EvChargersSwitch value={hasEvChargers} onChange={setHasEvChargers} testID="edit-ev" />
 

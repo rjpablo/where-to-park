@@ -19,6 +19,7 @@ import { VehicleTypeChips } from '../../src/components/VehicleTypeChips';
 import { ListingLeaveDialog } from '../../src/components/ListingLeaveDialog';
 import { ListingRateSheet } from '../../src/components/ListingRateSheet';
 import { EvChargersSwitch } from '../../src/components/EvChargersSwitch';
+import { OvernightFields } from '../../src/components/OvernightFields';
 import { MapPinPicker } from '../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../src/lib/geocoding';
 import {
@@ -70,6 +71,13 @@ import {
   stepForListingField,
 } from '../../src/lib/listingForm';
 import { listingMenuRoute } from '../../src/lib/listingRoutes';
+import {
+  OVERNIGHT_SAVE_FIRST,
+  overnightContinueIssue,
+  overnightReviewLabel,
+  overnightSaveArgs,
+  overnightSaveMessage,
+} from '../../src/lib/overnight';
 import { LISTING_TYPES, listingTypeLabel, type ListingType } from '../../src/lib/listingType';
 import {
   listingReleaseForSubmit,
@@ -114,6 +122,11 @@ export default function OnboardingScreen() {
   const isAdmin = !!user?.is_admin;
   const release = listingReleaseForSubmit(isAdmin, publishNow, verifyNow);
   const [allowReservations, setAllowReservations] = React.useState(false);
+  const [overnight, setOvernight] = React.useState(false);
+  const [overnightEditing, setOvernightEditing] = React.useState(true);
+  const [overnightStart, setOvernightStart] = React.useState('');
+  const [overnightEnd, setOvernightEnd] = React.useState('');
+  const [overnightPrice, setOvernightPrice] = React.useState('');
   const [reservationNote, setReservationNote] = React.useState('');
   const [rules, setRules] = React.useState('');
   const [photos, setPhotos] = React.useState<ListingPhotoDraft[]>([]);
@@ -173,6 +186,16 @@ export default function OnboardingScreen() {
     return true;
   };
 
+  const stopForOvernight = (issues: ReturnType<typeof listingIssues>, jump = false) => {
+    const open = issues.filter((issue) => issue.message !== OVERNIGHT_SAVE_FIRST);
+    if (reject(open, jump)) return true;
+    if (open.length !== issues.length) {
+      setError(OVERNIGHT_SAVE_FIRST);
+      return true;
+    }
+    return false;
+  };
+
   const handleNext = () => {
     setError(null);
     const hoursIssue = listingHoursIssue(openAllDay, opens, closes);
@@ -187,12 +210,25 @@ export default function OnboardingScreen() {
         : step === 3
           ? [areaIssue ? messageListingIssue(areaIssue.field, areaIssue.message) : null]
           : step === 4
-            ? rateIssues.map((issue) => messageListingIssue(issue.field, issue.message))
+            ? [
+                ...rateIssues.map((issue) => messageListingIssue(issue.field, issue.message)),
+                ...(freeParking
+                  ? []
+                  : [
+                      overnightContinueIssue(
+                        overnight,
+                        overnightEditing,
+                        overnightStart,
+                        overnightEnd,
+                        overnightPrice
+                      ),
+                    ]),
+              ]
             : step === 5
               ? [messageListingIssue('reservationNote', reservationNoteError(reservationNote))]
               : []
     );
-    if (reject(issues)) return;
+    if (stopForOvernight(issues)) return;
     if (step < LISTING_STEP_COUNT) setStep(step + 1);
   };
 
@@ -229,11 +265,20 @@ export default function OnboardingScreen() {
       areaIssue ? messageListingIssue(areaIssue.field, areaIssue.message) : null,
       ...(freeParking
         ? []
-        : listingRateIssues(rates, areas).map((issue) =>
-            messageListingIssue(issue.field, issue.message)
-          )),
+        : [
+            ...listingRateIssues(rates, areas).map((issue) =>
+              messageListingIssue(issue.field, issue.message)
+            ),
+            overnightContinueIssue(
+              overnight,
+              overnightEditing,
+              overnightStart,
+              overnightEnd,
+              overnightPrice
+            ),
+          ]),
     ]);
-    if (reject(issues, true)) return;
+    if (stopForOvernight(issues, true)) return;
     if (submitLock.current) return;
     submitLock.current = true;
     setSubmitting(true);
@@ -384,6 +429,22 @@ export default function OnboardingScreen() {
               ? `Saved ${locationName.trim()}`
               : `Submitted ${locationName.trim()} for verification`,
             'success'
+          );
+          return;
+        }
+      }
+
+      if (locationId && !freeParking) {
+        const { data: overnightData, error: overnightError } = await supabase.rpc('set_overnight', {
+          p_location_id: locationId,
+          ...overnightSaveArgs(overnight, overnightStart, overnightEnd, overnightPrice),
+        });
+        if (overnightError || overnightData?.error) {
+          setError(
+            overnightSaveMessage(
+              overnightData?.error,
+              overnightError?.message || 'Listing created, but overnight was not saved. Tap Retry.'
+            )
           );
           return;
         }
@@ -667,6 +728,62 @@ export default function OnboardingScreen() {
                   testID="onboarding-free"
                 />
               </View>
+              {freeParking ? null : (
+                <OvernightFields
+                  enabled={overnight}
+                  editing={overnightEditing}
+                  start={overnightStart}
+                  end={overnightEnd}
+                  price={overnightPrice}
+                  onEnabled={(value) => {
+                    setOvernight(value);
+                    if (value) setOvernightEditing(true);
+                    fields.clear('overnightStart');
+                    fields.clear('overnightEnd');
+                    fields.clear('overnightPrice');
+                  }}
+                  onSave={() => {
+                    setOvernightEditing(false);
+                    setError(null);
+                    fields.clear('overnightStart');
+                    fields.clear('overnightEnd');
+                    fields.clear('overnightPrice');
+                  }}
+                  onEdit={() => setOvernightEditing(true)}
+                  onInvalid={(issue) => {
+                    setError(issue.message);
+                    fields.show([issue.field]);
+                  }}
+                  onStart={(value) => {
+                    setOvernightStart(value);
+                    fields.clear('overnightStart');
+                  }}
+                  onEnd={(value) => {
+                    setOvernightEnd(value);
+                    fields.clear('overnightEnd');
+                  }}
+                  onPrice={(value) => {
+                    setOvernightPrice(value);
+                    fields.clear('overnightPrice');
+                  }}
+                  startBox={fields.bindBox('overnightStart')}
+                  endBox={fields.bindBox('overnightEnd')}
+                  priceBox={fields.bindBox('overnightPrice')}
+                  priceInput={fields.bindInput('overnightPrice')}
+                  startStyle={
+                    fields.invalid.includes('overnightStart')
+                      ? { borderColor: theme.colors.danger, borderWidth: 2, borderRadius: 8 }
+                      : undefined
+                  }
+                  endStyle={
+                    fields.invalid.includes('overnightEnd')
+                      ? { borderColor: theme.colors.danger, borderWidth: 2, borderRadius: 8 }
+                      : undefined
+                  }
+                  priceStyle={fields.inputStyle('overnightPrice', undefined)}
+                  testID="onboarding-overnight"
+                />
+              )}
               {freeParking
                 ? null
                 : rates.map((rate) => {
@@ -872,6 +989,14 @@ export default function OnboardingScreen() {
                     </Text>
                   </View>
                 ))
+              )}
+              {freeParking ? null : (
+                <View style={styles.reviewItem}>
+                  <Text style={styles.reviewLabel}>Overnight</Text>
+                  <Text style={styles.reviewValue} testID="onboarding-review-overnight">
+                    {overnightReviewLabel(overnight, overnightStart, overnightEnd, overnightPrice)}
+                  </Text>
+                </View>
               )}
               <View style={styles.reviewItem}>
                 <Text style={styles.reviewLabel}>EV Charging</Text>

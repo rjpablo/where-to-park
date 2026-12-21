@@ -153,12 +153,10 @@ Unit: `src/lib/detailTabs.test.ts`, `src/lib/viewerPresence.test.ts`
 
 **LISTING-02b.** 🟧 Open a listing with EV chargers, then one without. **Expect:** the first shows an outlined green ⚡ EV chargers badge next to the name; the second shows none.
 
-**LISTING-02.** Open a free listing. **Expect:** the Rates tab shows Free parking instead of rate rows. The overnight line is hidden.
+**LISTING-02.** Open a free listing. **Expect:** the Rates tab shows Free parking instead of rate rows. The Overnight fee card is hidden.
 Unit: `src/lib/rates.test.ts` (`cardRateText`)
 
-**LISTING-03.** Open a paid listing that has overnight turned on, as a guest or driver. **Expect:** the Rates tab shows a short overnight line. The overnight editor is absent.
-
-**LISTING-04.** Open the same listing as an owner or manager. **Expect:** the Rates tab shows Allow overnight. Turning it on requires a start time, an end time, and a price greater than 0. The times must differ. A window that crosses midnight is accepted.
+**LISTING-03.** Open a paid listing that has overnight turned on, as a guest and as an owner. **Expect:** the Rates tab shows an Overnight fee card with the other rates. The amount is on its own line, and the hours are under it, such as "from 7:00 PM to 6:00 AM". Allow overnight is not on this screen.
 Unit: `src/lib/overnight.test.ts`
 
 **LISTING-05.** Open a listing that allows reservation requests, then one that does not. **Expect:** the first shows Reserve a spot as an outline button under Navigate. On About, the second says reservations are not allowed.
@@ -365,6 +363,9 @@ Unit: `src/lib/listingRates.test.ts`, `src/lib/areaRates.test.ts`, `src/lib/keyb
 
 **MANAGE-24.** Open an area, then Edit its rates. Select a rate from another area, add a new rate, and save the area. Try to save with a day still open. Close the area with no changes, then change the name and close it. On Rates, deactivate a rate that is assigned to the area. **Expect:** the area lists its rates. Area rates lists existing rates to select, and Add rate uses the same form as List Your Space. Saving is refused until every day has a rate. The message names the area and the missing days, or says the area doesn't have a rate. Free parking does not require a rate. Closing with no changes does not ask. After a change, closing asks first, and Stay keeps the form. Deactivating or archiving an assigned rate is refused with an alert that names the area. A rate that is not selected stays in place and is not archived.
 Unit: `src/lib/areaRateAssign.test.ts`, `src/lib/listingRates.test.ts`, `src/lib/listingLeave.test.ts`
+
+**MANAGE-25.** On List Your Space's Rates step and on Edit listing, turn Allow overnight on with the price empty, then with the same start and end, then with a start, a different end, and a price. Tap Save, then the pencil, then try the next step without saving again. Turn Free parking on. **Expect:** the switch is hidden while Free parking is on, and there is space under Allow overnight. The hours and price sit under the switch. Start and end use the system time picker and show as a 12-hour clock, such as 10:00 PM. An empty price or matching times stays open and outlines that field. Save with a valid window, including one that crosses midnight, replaces the fields with the start, the end, the price, and a pencil. The pencil opens the fields again. Next, and Save changes, stay put until Save. The review shows the price and the window, or Off. Saving the listing stores it. Reopening Edit shows the saved line and the pencil. Listing details shows an Overnight fee card, with the hours under the amount, and not the switch.
+Unit: `src/lib/overnight.test.ts`, `src/lib/listingForm.test.ts`
 
 ## Chat and notifications
 
