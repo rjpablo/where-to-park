@@ -19,6 +19,7 @@ import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSearchStore } from '../stores/searchStore';
 import { showToast } from '../stores/toastStore';
 import { AvailabilityBadge } from '../components/AvailabilityBadge';
+import { VerifiedMark } from '../components/VerifiedMark';
 import { Map } from '../components/map';
 import {
   Coordinate,
@@ -1361,6 +1362,9 @@ export function SearchScreen() {
           <Text style={styles.listItemTitle} numberOfLines={2}>
             {item.name}
           </Text>
+          {item.verification_status === 'verified' ? (
+            <VerifiedMark testID={`verified-mark-${item.id}`} />
+          ) : null}
         </View>
 
         <View style={styles.rateLine} testID={`list-rate-${item.id}`}>

@@ -102,6 +102,30 @@ export function overnightWindowLabel(start: unknown, end: unknown): string | nul
   return `from ${from} to ${to}`;
 }
 
+/** Header line when overnight is on, such as "Overnight Allowed (7PM-6:30AM)". */
+export function overnightAllowedLabel(
+  enabled: boolean,
+  start: unknown,
+  end: unknown
+): string | null {
+  if (!enabled) return null;
+  const from = overnightShortClock(start);
+  const to = overnightShortClock(end);
+  if (!from || !to) return null;
+  return `Overnight Allowed (${from}-${to})`;
+}
+
+/** 7PM or 6:30AM. A time on the hour drops the minutes. */
+function overnightShortClock(value: unknown): string {
+  const clock = overnightTimeText(value);
+  if (!clock) return '';
+  const hour = Number(clock.slice(0, 2));
+  const minutes = clock.slice(3);
+  const suffix = hour >= 12 ? 'PM' : 'AM';
+  const hour12 = hour % 12 || 12;
+  return `${hour12}${minutes === '00' ? '' : `:${minutes}`}${suffix}`;
+}
+
 /** 12-hour label, matching the system time picker. Stored values stay HH:MM. */
 function overnightClockLabel(value: unknown): string {
   const clock = overnightTimeText(value);

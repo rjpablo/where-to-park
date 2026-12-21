@@ -44,10 +44,23 @@ export function AvailabilityBadge({
   };
 
   const { text, color } = getStatusInfo();
+  const isAvailable = text === 'Available';
 
   return (
     <View style={styles.container}>
-      <View style={[styles.badge, { backgroundColor: stale ? theme.colors.warning : color }]}>
+      <View
+        style={[
+          styles.badge,
+          isAvailable && styles.availableBadge,
+          {
+            backgroundColor: isAvailable
+              ? theme.colors.success
+              : stale
+                ? theme.colors.warning
+                : color,
+          },
+        ]}
+      >
         <Text style={styles.badgeText} testID="availability-badge-text">
           {text}
         </Text>
@@ -74,6 +87,7 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.xs,
     borderRadius: theme.borderRadius.sm,
   },
+  availableBadge: { borderRadius: theme.borderRadius.full },
   badgeText: {
     color: '#fff',
     fontSize: 12,

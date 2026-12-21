@@ -5,6 +5,7 @@ import {
   overnightContinueIssue,
   overnightError,
   overnightIssue,
+  overnightAllowedLabel,
   overnightReviewLabel,
   overnightWindowLabel,
   overnightSaveArgs,
@@ -61,6 +62,10 @@ test('overnight save args and the review line', () => {
   assert.equal(overnightReviewLabel(false, '22:00', '06:00', '200'), 'Off');
   assert.equal(overnightReviewLabel(true, '22:00:00', '6:00', '200'), '200 from 10:00 PM to 6:00 AM');
   assert.equal(overnightWindowLabel('19:00:00', '06:00'), 'from 7:00 PM to 6:00 AM');
+  assert.equal(overnightAllowedLabel(true, '19:00', '06:30'), 'Overnight Allowed (7PM-6:30AM)');
+  assert.equal(overnightAllowedLabel(true, '07:00', '00:15'), 'Overnight Allowed (7AM-12:15AM)');
+  assert.equal(overnightAllowedLabel(false, '19:00', '06:30'), null);
+  assert.equal(overnightAllowedLabel(true, '19:00', ''), null);
   assert.equal(overnightWindowLabel('19:00', ''), null);
   assert.match(overnightSaveMessage('overnight_times'), /different/);
   assert.equal(overnightSaveMessage('other', 'Could not save overnight.'), 'Could not save overnight.');

@@ -15,6 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/Button';
 import { AvailabilityBadge } from '../../src/components/AvailabilityBadge';
+import { VerifiedMark } from '../../src/components/VerifiedMark';
 import { freeSpaces } from '../../src/lib/availability';
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
@@ -44,6 +45,7 @@ import {
   type ProcessedImage,
 } from '../../src/utils/processImage';
 import { describeListingHours } from '../../src/lib/listingHours';
+import { overnightAllowedLabel } from '../../src/lib/overnight';
 import { theme } from '../../src/lib/theme';
 import { showToast } from '../../src/stores/toastStore';
 import { Ionicons } from '@expo/vector-icons';
@@ -488,6 +490,17 @@ export default function LocationDetailScreen() {
   const hoursLine = location
     ? describeListingHours(location.open_all_day, location.opens_at, location.closes_at)
     : '';
+  const overnightPolicy = Array.isArray(location?.location_policies)
+    ? location.location_policies[0]
+    : location?.location_policies;
+  const overnightLine =
+    location && !location.is_free
+      ? overnightAllowedLabel(
+          overnightPolicy?.overnight_enabled === true,
+          overnightPolicy?.overnight_start,
+          overnightPolicy?.overnight_end
+        )
+      : null;
 
   const reloadPhotos = async () => {
     const { data: photoRows, error: photoError } = await supabase
@@ -811,44 +824,9 @@ export default function LocationDetailScreen() {
                 </View>
               ) : null}
               {location.verification_status === 'verified' ? (
-                <Text
-                  style={[styles.verifyBadge, styles.verifyBadgeOn]}
-                  testID="listing-verified"
-                >
-                  Verified
-                </Text>
+                <VerifiedMark testID="listing-verified" />
               ) : null}
             </View>
-            <TouchableOpacity
-              onPress={() => selectTab('reviews')}
-              accessibilityRole="button"
-              accessibilityLabel={`${ratingText}. Show reviews`}
-              style={styles.headerRating}
-              testID="header-rating"
-            >
-              <Text style={[styles.headerRatingText, !reviewCount && styles.headerNotRated]}>
-                {ratingText}
-              </Text>
-            </TouchableOpacity>
-            {hoursLine ? (
-              <Text style={styles.address} testID="location-hours">
-                {hoursLine}
-              </Text>
-            ) : null}
-            {distanceLine ? (
-              <Text style={styles.distance} numberOfLines={2} testID="listing-distance">
-                {distanceLine}
-              </Text>
-            ) : null}
-            <Text
-              style={styles.viewers}
-              accessibilityLabel={`${viewers} ${viewers === 1 ? 'person' : 'people'} viewing now`}
-              accessibilityLiveRegion="polite"
-              testID="listing-viewers"
-            >
-              {viewersLabel(viewers)}
-            </Text>
-
             <View style={styles.availability}>
               <AvailabilityBadge
                 trackingMode={location.tracking_mode}
@@ -869,6 +847,40 @@ export default function LocationDetailScreen() {
                 }
               />
             </View>
+            {distanceLine ? (
+              <Text style={styles.distance} numberOfLines={2} testID="listing-distance">
+                {distanceLine}
+              </Text>
+            ) : null}
+            {hoursLine ? (
+              <Text style={styles.address} testID="location-hours">
+                {hoursLine}
+              </Text>
+            ) : null}
+            {overnightLine ? (
+              <Text style={styles.address} testID="listing-overnight">
+                {overnightLine}
+              </Text>
+            ) : null}
+            <TouchableOpacity
+              onPress={() => selectTab('reviews')}
+              accessibilityRole="button"
+              accessibilityLabel={`${ratingText}. Show reviews`}
+              style={styles.headerRating}
+              testID="header-rating"
+            >
+              <Text style={[styles.headerRatingText, !reviewCount && styles.headerNotRated]}>
+                {ratingText}
+              </Text>
+            </TouchableOpacity>
+            <Text
+              style={styles.viewers}
+              accessibilityLabel={`${viewers} ${viewers === 1 ? 'person' : 'people'} viewing now`}
+              accessibilityLiveRegion="polite"
+              testID="listing-viewers"
+            >
+              {viewersLabel(viewers)}
+            </Text>
 
             <View style={styles.listingActions}>
               <TouchableOpacity
@@ -1534,18 +1546,6 @@ const styles = StyleSheet.create({
     borderColor: EV_COLOR,
   },
   evBadgeText: { ...theme.typography.bodySmall, fontWeight: '700', color: EV_COLOR },
-  verifyBadge: {
-    ...theme.typography.bodySmall,
-    fontWeight: '700',
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 2,
-    borderRadius: theme.borderRadius.full,
-    overflow: 'hidden',
-  },
-  verifyBadgeOn: {
-    color: theme.colors.text.inverse,
-    backgroundColor: theme.colors.success,
-  },
   listedBy: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1570,7 +1570,7 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
   },
   availability: {
-    marginTop: theme.spacing.sm,
+    marginBottom: theme.spacing.xs,
   },
   seeRates: {
     ...theme.typography.bodySmall,
