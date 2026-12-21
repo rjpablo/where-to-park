@@ -42,7 +42,10 @@ Unit: `src/lib/appLinks.test.ts`
 **NAV-12.** On an Android phone, open the public site in the browser on a page the app claims (home, a search link, or a listing) when the browser stays on the page. **Expect:** a prompt says Open in the app. It is not shown on iPhone, iPad, or a desktop browser, and not on the website's `/oauth-callback`. Open opens that page in the installed app. With the app not installed, the same choice opens the Play Store listing. Dismissing it hides the prompt for the rest of that browser tab.
 Unit: `src/lib/openInApp.test.ts`
 
-**NAV-13.** On Android, tap Navigate on a result or on Listing details, leave the app, then open Parkaboo again. **Expect:** a prompt titled "Did you find parking?" asks them to leave a rating and a review, and to tap a star to rate it on the Play Store. Five stars are shown. Tapping any star opens the Play Store listing, and the prompt does not return. Remind me later closes it. A later Navigate does not ask again until 14 days have passed, and then only when the app is opened again after that Navigate. The website does not ask. An ordinary open, with no Navigate before it, does not ask.
+**NAV-13.** Tap Navigate on a result or on Listing details, leave the app, then open Parkaboo again. **Expect:** a prompt asks "Did you get a spot at {listing name}?" with Yes, It was full, and I didn't go. Yes and It was full are saved with the signed-in user or the guest device, the listing, the time, and the answer, and that listing's last-updated time becomes the current time. I didn't go is left unsaved and leaves the last-updated time as it was. The Play Store prompt stays hidden for It was full and for I didn't go. An ordinary open, with no Navigate before it, does not ask.
+Unit: `src/lib/spotCheck.test.ts`
+
+**NAV-14.** On Android, answer Yes the first time the spot question appears. **Expect:** a prompt titled "Yey! Aren't we awesome? 😁" asks them to leave a rating and a review, and to tap a star to rate it on the Play Store. Five stars are shown. Tapping any star opens the Play Store listing, and the prompt does not return. Remind me later closes it. Another Yes does not ask again until 1 day has passed. Coming back from Navigate without a Yes does not ask. The website skips this prompt.
 Unit: `src/lib/rateApp.test.ts`
 
 ## Finding parking

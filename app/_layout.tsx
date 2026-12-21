@@ -17,6 +17,7 @@ import { FallbackBackButton } from '../src/components/FallbackBackButton';
 import { OpenInAppPrompt } from '../src/components/OpenInAppPrompt';
 import { ForceUpdateGate } from '../src/components/ForceUpdateGate';
 import { RateAppPrompt } from '../src/components/RateAppPrompt';
+import { SpotCheckPrompt } from '../src/components/SpotCheckPrompt';
 import {
   BACKEND_WARNING_HEIGHT,
   BackendEnvironmentRibbon,
@@ -182,6 +183,7 @@ export default function RootLayout() {
       <Toast />
       <ShortcutsMergePrompt />
       <PushNotificationsBridge />
+      <SpotCheckPrompt />
       <RateAppPrompt />
       <ForceUpdateGate />
     </GestureHandlerRootView>

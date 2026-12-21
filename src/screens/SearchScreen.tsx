@@ -1468,7 +1468,7 @@ export function SearchScreen() {
                   source: 'list_navigate',
                   metadata: { nav_app: navApp },
                 });
-                openNavigation(navApp, { ...point, name: item.name });
+                openNavigation(navApp, { ...point, name: item.name, locationId: item.id });
               }
             }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}

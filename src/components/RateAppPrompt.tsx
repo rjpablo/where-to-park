@@ -11,13 +11,18 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PLAY_STORE_LISTING } from '../lib/openInApp';
-import { rememberRateLater, rememberSentToStore, settleRatePrompt } from '../lib/rateAppStorage';
+import {
+  rememberRateLater,
+  rememberSentToStore,
+  settleRatePrompt,
+  subscribeRatePrompt,
+} from '../lib/rateAppStorage';
 import { theme } from '../lib/theme';
 
 /**
- * After Navigate, the next time the Android app is open again, ask for a Play
- * Store rating. Each star opens the listing. Remind me later waits 14 days and
- * only asks again after another return from Navigate. The website is skipped.
+ * After the first Yes on "Did you get a spot?", ask for a Play Store rating.
+ * Each star opens the listing. Remind me later waits 1 day and only asks
+ * again after another Yes. The website is skipped.
  */
 export function RateAppPrompt() {
   const [visible, setVisible] = useState(false);
@@ -30,8 +35,11 @@ export function RateAppPrompt() {
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;
-    // A previous Navigate whose process was killed: this launch is the reopen.
+    // A Yes whose prompt was not settled: this launch shows it again.
     void settle();
+    const unsubscribe = subscribeRatePrompt((show) => {
+      if (show) setVisible(true);
+    });
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'background' || state === 'inactive') {
         leftApp.current = true;
@@ -42,7 +50,10 @@ export function RateAppPrompt() {
         void settle();
       }
     });
-    return () => sub.remove();
+    return () => {
+      unsubscribe();
+      sub.remove();
+    };
   }, [settle]);
 
   const rate = async () => {
@@ -68,7 +79,7 @@ export function RateAppPrompt() {
     >
       <View style={styles.backdrop}>
         <View style={styles.card} accessibilityViewIsModal>
-          <Text style={styles.title}>Did you find parking?</Text>
+          <Text style={styles.title}>Yey! Aren't we awesome? 😁</Text>
           <Text style={styles.body}>
             Let us know by leaving a rating and a review. Tap a star to rate it on the Play Store.
           </Text>
@@ -116,7 +127,13 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.lg,
     padding: theme.spacing.lg,
   },
-  title: { ...theme.typography.h3, color: theme.colors.text.primary, marginBottom: theme.spacing.sm },
+  title: {
+    ...theme.typography.h3,
+    color: theme.colors.text.primary,
+    textAlign: 'center',
+    alignSelf: 'stretch',
+    marginBottom: theme.spacing.sm,
+  },
   body: {
     ...theme.typography.bodySmall,
     color: theme.colors.text.secondary,

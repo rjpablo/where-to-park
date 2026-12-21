@@ -690,7 +690,7 @@ export default function LocationDetailScreen() {
         metadata: { nav_app: navApp },
       });
     }
-    await openNavigation(navApp, { lat, lng, name: location?.name });
+    await openNavigation(navApp, { lat, lng, name: location?.name, locationId: location?.id });
   };
 
   const selectTab = (next: DetailTab) => {

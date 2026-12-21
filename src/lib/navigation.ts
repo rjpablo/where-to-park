@@ -2,7 +2,12 @@
 
 export type NavApp = 'google_maps' | 'waze' | 'default';
 
-export type NavTarget = { lat: number; lng: number; name?: string | null };
+export type NavTarget = {
+  lat: number;
+  lng: number;
+  name?: string | null;
+  locationId?: string | null;
+};
 
 export function googleMapsUrl({ lat, lng }: NavTarget): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;

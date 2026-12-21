@@ -3,9 +3,9 @@ import { Platform } from 'react-native';
 import {
   afterRateLater,
   afterSentToStore,
-  markNavigatePending,
-  onReturnFromNavigate,
+  onAnsweredYes,
   parseRatePrompt,
+  pendingRatePrompt,
   type RatePromptRecord,
 } from './rateApp';
 
@@ -14,6 +14,7 @@ const KEY = 'wheretopark.rateApp';
 let current: RatePromptRecord = parseRatePrompt(null);
 let loaded = false;
 let queue: Promise<unknown> = Promise.resolve();
+const listeners = new Set<(show: boolean) => void>();
 
 function enqueue<T>(run: () => Promise<T>): Promise<T> {
   const next = queue.then(run, run);
@@ -52,17 +53,34 @@ function update(change: (record: RatePromptRecord) => RatePromptRecord): Promise
   });
 }
 
-/** Navigate opened another app. Android only; the website has no Play Store prompt. */
-export function noteNavigateForRatePrompt(): void {
-  if (Platform.OS !== 'android') return;
-  void update(markNavigatePending);
+/** The rating card listens so a Yes can open it without waiting for another resume. */
+export function subscribeRatePrompt(listener: (show: boolean) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
-/** The Android app is in the foreground again. True when the rating prompt should show. */
+/**
+ * They answered Yes to the spot question. Android only. True when the rating
+ * prompt should show now.
+ */
+export function noteYesForRatePrompt(now: number): Promise<boolean> {
+  if (Platform.OS !== 'android') return Promise.resolve(false);
+  let show = false;
+  return update((record) => {
+    const decision = onAnsweredYes(record, now);
+    show = decision.show;
+    return decision.record;
+  }).then(() => {
+    if (show) listeners.forEach((listener) => listener(true));
+    return show;
+  });
+}
+
+/** The Android app is in the foreground again. True when a pending Yes should show. */
 export function settleRatePrompt(now: number): Promise<boolean> {
   let show = false;
   return update((record) => {
-    const decision = onReturnFromNavigate(record, now);
+    const decision = pendingRatePrompt(record, now);
     show = decision.show;
     return decision.record;
   }).then(() => show);
