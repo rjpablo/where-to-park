@@ -503,3 +503,7 @@ Unit: `src/lib/adminActivity.test.ts`
 
 **ACT-04.** Install the Android or iOS app on a device that has not had it, and open it. **Expect:** Recent Log shows one App installed row for that device. Opening the app again does not add another. Updating an install that already had the app before this was recorded does not add a row. The website does not record an install.
 Unit: `src/lib/appInstall.test.ts`
+
+**ACT-04.** Open a listing's details as an admin, then as an owner or manager of that listing. **Expect:** an **Activities** tab appears after About. It lists that listing's logged activities, newest first, with Load more. It has the same filters as the Activities screen: date range, platform, Exclude admins & listing staff, activity types (multi-select) and user kind. As a guest, a driver, an attendant (staff), or a manager of a different listing, the tab is not shown, and `listing_activity_feed` returns Permission denied for that listing.
+Unit: `src/lib/detailTabs.test.ts`
+

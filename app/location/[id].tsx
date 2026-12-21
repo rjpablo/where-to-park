@@ -61,8 +61,9 @@ import { listingViewSource } from '../../src/lib/activity';
 import { logActivity } from '../../src/lib/activityLog';
 import { ImageCarousel, type CarouselImage } from '../../src/components/ImageCarousel';
 import {
+  canViewListingActivities,
   DEFAULT_DETAIL_TAB,
-  DETAIL_TABS,
+  detailTabsFor,
   gridCellSize,
   tabLabel,
   type DetailTab,
@@ -77,6 +78,7 @@ import {
   type CollectionImage,
 } from '../../src/lib/photoCollection';
 import { ListingPhotoGrid } from '../../src/components/ListingPhotoGrid';
+import { ListingActivitiesTab } from '../../src/components/ListingActivitiesTab';
 import { showListingReport } from '../../src/lib/listingReport';
 import {
   listingPhotoDrafts,
@@ -165,6 +167,8 @@ export default function LocationDetailScreen() {
   const [reportReason, setReportReason] = useState('Inaccurate rates');
   const [reportNotice, setReportNotice] = useState<string | null>(null);
   const [canManagePhotos, setCanManagePhotos] = useState(false);
+  // Activities tab (0127): admins, and owners/managers of this listing.
+  const [managesListing, setManagesListing] = useState(false);
   const [worksListing, setWorksListing] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoNotice, setPhotoNotice] = useState<string | null>(null);
@@ -186,11 +190,13 @@ export default function LocationDetailScreen() {
     const profileId = user?.id;
     if (!operatorId || !profileId || !locationId) {
       setCanManagePhotos(false);
+      setManagesListing(false);
       setWorksListing(false);
       return;
     }
     let cancelled = false;
     setCanManagePhotos(false);
+    setManagesListing(false);
     setWorksListing(false);
     supabase
       .from('operator_members')
@@ -207,6 +213,7 @@ export default function LocationDetailScreen() {
               locationIds: data?.location_ids as string[] | null,
             };
         setCanManagePhotos(!error && canManageListingPhotos(member?.role));
+        setManagesListing(!error && canViewListingActivities(false, member?.role));
         setWorksListing(!showListingReport(true, member, locationId));
       });
     return () => {
@@ -693,6 +700,11 @@ export default function LocationDetailScreen() {
     await openNavigation(navApp, { lat, lng, name: location?.name });
   };
 
+  const showActivitiesTab = canViewListingActivities(user?.is_admin, managesListing ? 'manager' : null);
+  useEffect(() => {
+    if (tab === 'activities' && !showActivitiesTab) setTab(DEFAULT_DETAIL_TAB);
+  }, [tab, showActivitiesTab]);
+
   const selectTab = (next: DetailTab) => {
     setTab(next);
     if ((next === 'reviews' || next === 'photos') && location?.id) {
@@ -943,7 +955,7 @@ export default function LocationDetailScreen() {
             accessibilityRole="tablist"
             testID="details-tabs"
           >
-            {DETAIL_TABS.map((t) => (
+            {detailTabsFor(showActivitiesTab).map((t) => (
               <TouchableOpacity
                 key={t.key}
                 style={[styles.tab, tab === t.key && styles.tabActive]}
@@ -1280,6 +1292,10 @@ export default function LocationDetailScreen() {
                 </Text>
               )}
             </View>
+          ) : null}
+
+          {tab === 'activities' && showActivitiesTab && location?.id ? (
+            <ListingActivitiesTab locationId={String(location.id)} />
           ) : null}
 
           {tab === 'about' ? (

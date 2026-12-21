@@ -52,7 +52,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 
 | Status | Feature                                                                                                           |
 | ------ | ----------------------------------------------------------------------------------------------------------------- |
-| 🟢     | Rates, Reviews, Photos, and About. Rates is first and selected. About is last                                    |
+| 🟢     | Rates, Reviews, Photos, and About. Rates is first and selected. About is last. Admins and the listing's owners/managers also get an Activities tab after About (0127) |
 | 🟢     | A verified listing shows a blue circle with a white check beside the name, on Listing details and the results sheet. Unverified is not shown. Available has a green background. Under the name: free spots with the last-updated time and See rates, then distance and estimated travel time, then hours, then Overnight Allowed (7PM-6:30AM) when overnight is on, then the rating, then viewers. See rates selects the Rates tab. Overnight Allowed is left out when overnight is off. Address and who listed it are on About. The header does not list the areas |
 | 🟢     | Photo strip and full-screen viewer. Review photos are tagged "From a review". Owners and managers add listing photos, drag them into order, and delete one from an overlay button after confirming |
 | 🟢     | Free parking shows Free parking instead of rates and hides overnight                                              |
@@ -328,3 +328,4 @@ Candidates for a Reports screen for an owner or a manager, covering only that op
 | ------ | ------- |
 | 🟢 | User activity logging (`user_activities`, 25 events including a first app install, guest device ID, 10-min `listing_view` dedupe, `/privacy` notice) |
 | 🟢 | Admin Activity reports (`/admin/activity`: Overview, Listings + per-listing detail, Recent Log). Recent Log activity types are a scrolling multi-select with Select all and Deselect all. The log reloads when that menu closes. Types turned off in System Settings are left out of the menu |
+| 🟢 | Listing Details Activities tab: logged activities for that listing, for admins and the listing's owners/managers, with the Activities screen filters (0127) |
