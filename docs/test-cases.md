@@ -148,7 +148,7 @@ Unit: `src/lib/distance.test.ts`
 
 ## Listing details
 
-**LISTING-01.** Open a published listing as a guest. **Expect:** Rates, Reviews, Photos, and About. Rates is selected and shows the listing's rates, with each rate's name on one line and its price on the next. About is last and shows who listed it, then the address. The header shows the name, a Verified badge when the listing is verified, and no Unverified badge. It also shows the hours when they are set, how many people are viewing, free spots, and when availability was last updated. The header does not list the areas or who listed it.
+**LISTING-01.** Open a published listing as a guest. **Expect:** Rates, Reviews, Photos, and About. Rates is selected and shows the listing's rates, with each rate's name on one line and its price on the next. About is last and shows who listed it, then the address. The header shows the name, a Verified badge when the listing is verified, and no Unverified badge. It also shows the hours when they are set, how many people are viewing, free spots, and when availability was last updated. See rates sits after the last-updated time. On Reviews, Photos, or About, tapping it selects Rates and brings that tab into view. The header does not list the areas or who listed it.
 Unit: `src/lib/detailTabs.test.ts`, `src/lib/viewerPresence.test.ts`
 
 **LISTING-02b.** 🟧 Open a listing with EV chargers, then one without. **Expect:** the first shows an outlined green ⚡ EV chargers badge next to the name; the second shows none.

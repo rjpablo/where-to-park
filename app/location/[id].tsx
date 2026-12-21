@@ -129,6 +129,9 @@ export default function LocationDetailScreen() {
   const viewers = useListingViewers(location?.id ?? null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<DetailTab>(DEFAULT_DETAIL_TAB);
+  const scrollRef = useRef<ScrollView>(null);
+  const pageRef = useRef<View>(null);
+  const tabsRef = useRef<View>(null);
   const { width: windowWidth } = useWindowDimensions();
   const [collection, setCollection] = useState<CollectionImage[] | null>(null);
   // Open photo viewer: which photos and the one tapped.
@@ -688,6 +691,20 @@ export default function LocationDetailScreen() {
     }
   };
 
+  const seeRates = () => {
+    selectTab('rates');
+    const tabs = tabsRef.current;
+    const page = pageRef.current;
+    if (!tabs || !page) return;
+    tabs.measureLayout(
+      page,
+      (_x, y) => {
+        scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
+      },
+      () => {}
+    );
+  };
+
   const openPhotoViewer = (
     images: CarouselImage[],
     start: number,
@@ -740,11 +757,13 @@ export default function LocationDetailScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView
+        ref={scrollRef}
         style={styles.container}
         contentContainerStyle={bottomInset}
         scrollEnabled={!photoDragging}
         testID="location-ready"
       >
+        <View ref={pageRef} collapsable={false}>
         {/* Photo Gallery or Placeholder */}
         {galleryImages.length > 0 ? (
           <ScrollView horizontal style={styles.photoGallery}>
@@ -837,6 +856,17 @@ export default function LocationDetailScreen() {
                 openStatus={location.listing_full == null ? undefined : !location.listing_full}
                 updatedAt={location.availability_updated_at}
                 staleThresholdMin={location.stale_after_min}
+                afterCount={
+                  <TouchableOpacity
+                    onPress={seeRates}
+                    accessibilityRole="link"
+                    accessibilityLabel="See rates"
+                    hitSlop={8}
+                    testID="see-rates"
+                  >
+                    <Text style={styles.seeRates}>See rates</Text>
+                  </TouchableOpacity>
+                }
               />
             </View>
 
@@ -894,7 +924,13 @@ export default function LocationDetailScreen() {
             />
           </View>
 
-          <View style={styles.tabs} accessibilityRole="tablist" testID="details-tabs">
+          <View
+            ref={tabsRef}
+            collapsable={false}
+            style={styles.tabs}
+            accessibilityRole="tablist"
+            testID="details-tabs"
+          >
             {DETAIL_TABS.map((t) => (
               <TouchableOpacity
                 key={t.key}
@@ -1291,6 +1327,7 @@ export default function LocationDetailScreen() {
             />
           ) : null}
         </View>
+        </View>
         <ImageCarousel
           images={carousel?.images ?? []}
           startIndex={carousel ? carousel.start : null}
@@ -1534,6 +1571,12 @@ const styles = StyleSheet.create({
   },
   availability: {
     marginTop: theme.spacing.sm,
+  },
+  seeRates: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.primary,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   listingActions: {
     flexDirection: 'row',

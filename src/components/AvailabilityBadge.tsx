@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { theme } from '../lib/theme';
 import { formatRelativeTime, isStale } from '../utils/formatters';
@@ -11,6 +11,8 @@ interface AvailabilityBadgeProps {
   openStatus?: boolean | null;
   updatedAt: string;
   staleThresholdMin: number;
+  /** Sits after the last-updated time. The search sheet leaves this out. */
+  afterCount?: ReactNode;
 }
 
 export function AvailabilityBadge({
@@ -19,6 +21,7 @@ export function AvailabilityBadge({
   openStatus,
   updatedAt,
   staleThresholdMin,
+  afterCount,
 }: AvailabilityBadgeProps) {
   const stale = isStale(updatedAt, staleThresholdMin);
 
@@ -55,6 +58,7 @@ export function AvailabilityBadge({
       >
         {formatRelativeTime(updatedAt)}
       </Text>
+      {afterCount}
     </View>
   );
 }
