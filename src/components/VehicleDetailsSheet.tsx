@@ -246,6 +246,7 @@ export function VehicleDetailsSheet({
               loading={saving}
               disabled={!name.trim() || saving}
               testID={`${testID}-save`}
+              style={styles.save}
             />
           </ScrollView>
           </View>
@@ -306,4 +307,5 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.sm,
   },
   error: { color: theme.colors.danger, marginBottom: theme.spacing.sm },
+  save: { marginBottom: theme.spacing.lg },
 });
