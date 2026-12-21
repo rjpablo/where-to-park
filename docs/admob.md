@@ -73,6 +73,8 @@ All pinned to the bottom of the screen:
 4. Driver Sessions list.
 5. Staff Availability, both Sessions and Reservations tabs (below the list; the + button
    sits above the banner).
+6. First-launch onboarding, on the choice screen and every driver and owner screen
+   (Next and the other buttons stay above the banner).
 
 No ads on sign-in / sign-up, chat threads, forms (check-in, edit session, reservation,
 listing setup), payment and fee screens, settings or profile.

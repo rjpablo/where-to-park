@@ -17,10 +17,11 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AdBanner } from '../components/AdBanner';
 import { Button } from '../components/Button';
 import { OnboardingVisualView } from '../components/onboarding/Visuals';
 import { ProgressDots } from '../components/onboarding/ProgressDots';
-import { useBottomInset } from '../hooks/useBottomInset';
+import { useBannerSlot } from '../hooks/useBannerSlot';
 import { clampIndex, indexFromOffset } from '../lib/carousel';
 import {
   CHOICE_BODY,
@@ -53,7 +54,7 @@ const MAX_WIDTH = 520;
 export function OnboardingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const bottom = useBottomInset(theme.spacing.md);
+  const { contentInset, onBannerShownChange } = useBannerSlot(theme.spacing.md);
   const { width: windowWidth } = useWindowDimensions();
   const width = Math.min(windowWidth, MAX_WIDTH);
   const user = useAuthStore((s) => s.user);
@@ -204,7 +205,7 @@ export function OnboardingScreen() {
         </View>
 
         {!path ? (
-          <ScrollView contentContainerStyle={[styles.choice, bottom]} testID="onboarding-choice">
+          <ScrollView contentContainerStyle={[styles.choice, contentInset]} testID="onboarding-choice">
             <Image
               source={require('../../assets/logo.png')}
               style={styles.logo}
@@ -266,7 +267,7 @@ export function OnboardingScreen() {
                 </ScrollView>
               )}
             />
-            <View style={[styles.footer, bottom]}>
+            <View style={[styles.footer, contentInset]}>
               <ProgressDots count={slides.length} index={index} />
               {!last ? (
                 <Button
@@ -342,6 +343,9 @@ export function OnboardingScreen() {
           </>
         )}
       </View>
+      <View style={styles.banner}>
+        <AdBanner onShownChange={onBannerShownChange} testID="onboarding-ad" />
+      </View>
     </View>
   );
 }
@@ -375,6 +379,7 @@ function ChoiceCard({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.background, alignItems: 'center' },
   column: { flex: 1 },
+  banner: { alignSelf: 'stretch' },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -479,7 +479,7 @@ Unit: `src/lib/activityLogging.test.ts`
 
 ## Ads
 
-**ADS-01.** On an Android build, open Find Parking, a Location Details page, Notifications, Sessions, and Availability (switch between the Sessions and Reservations tabs) as a driver, then as staff. **Expect:** a banner sits at the bottom of each screen, above the navigation bar. The banner is only as tall as the ad. There is no empty band under it. It covers no button: the results sheet, the ◎ button, Open Chat, and the + button stay above it. Lists scroll to their end above the banner.
+**ADS-01.** On an Android build, open Find Parking, a Location Details page, Notifications, Sessions, Availability (switch between the Sessions and Reservations tabs), and the first-launch onboarding screens (the choice and both paths) as a driver, then as staff. **Expect:** a banner sits at the bottom of each screen, above the navigation bar. The banner is only as tall as the ad. There is no empty band under it. It covers no button: the results sheet, the ◎ button, Open Chat, and the + button stay above it. Lists scroll to their end above the banner.
 
 **ADS-02.** Open the same screens signed in as an admin. **Expect:** no banner and no blank strip at the bottom.
 Unit: `src/lib/ads.test.ts`
