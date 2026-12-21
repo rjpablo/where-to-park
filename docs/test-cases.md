@@ -88,7 +88,7 @@ Unit: `src/lib/searchFilters.test.ts`
 **SEARCH-10.** Change the sort. **Expect:** distance, price, rating, eta, and open spots. Open spots is labelled in lowercase and is last.
 Unit: `src/lib/searchFilters.test.ts`
 
-**SEARCH-11.** Read a result row and its pin. **Expect:** the pin is blue with white text, whether the listing is verified or not. It shows how many spots are free. A listing that does not track free spots shows P. A full listing keeps the grey pin and shows 0. The row shows the name, then the rate on its own line. The base rate, such as ₱50/day or ₱50 for 2h, is in a green box, and follow-on rate info, such as then ₱10 per succ. hour, sits on the same line after the box. A price with centavos keeps them. Free spots, distance, and travel time are on the next line. The row also shows the rating, Center, and Navigate, and does not show the listing address. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
+**SEARCH-11.** Read a result row and its pin. **Expect:** the pin is blue with white text, whether the listing is verified or not. It shows how many spots are free. A listing that does not track free spots shows P. A full listing keeps the grey pin and shows 0. The row shows the name, then the rate on its own line. The row does not show Unverified. The base rate, such as ₱50/day or ₱50 for 2h, is in a green box, and follow-on rate info, such as then ₱10 per succ. hour, sits on the same line after the box. A price with centavos keeps them. Free spots, distance, and travel time are on the next line. The row also shows the rating, Center, and Navigate, and does not show the listing address. Drive-time ETAs use OpenRouteService. If routing fails, the row falls back to a straight-line estimate and marks it as an estimate.
 Unit: `src/lib/listingEta.test.ts`, `src/lib/availability.test.ts`, `src/lib/areas.test.ts`, `src/components/map/pins.test.ts`, `src/lib/rates.test.ts`, `src/utils/formatters.test.ts`
 
 **SEARCH-27.** Search a place or turn on filters until nothing matches. **Expect:** the list says "No listings found. Update the filters or update the search area." Sort by and the note about distance and travel time are hidden. The filters and the distance slider stay. Loading, a failed search, and a missing location keep their own messages. Before any search, the sheet instead says to search for a location or move the map and select "Search this area".
@@ -148,7 +148,7 @@ Unit: `src/lib/distance.test.ts`
 
 ## Listing details
 
-**LISTING-01.** Open a published listing as a guest. **Expect:** Rates, Reviews, Photos, and About. Rates is selected and shows the listing's rates, with each rate's name on one line and its price on the next. About is last and shows who listed it, then the address. The header shows the name, a Verified or Unverified badge, the hours when they are set, how many people are viewing, free spots, and when availability was last updated. The header does not list the areas or who listed it.
+**LISTING-01.** Open a published listing as a guest. **Expect:** Rates, Reviews, Photos, and About. Rates is selected and shows the listing's rates, with each rate's name on one line and its price on the next. About is last and shows who listed it, then the address. The header shows the name, a Verified badge when the listing is verified, and no Unverified badge. It also shows the hours when they are set, how many people are viewing, free spots, and when availability was last updated. The header does not list the areas or who listed it.
 Unit: `src/lib/detailTabs.test.ts`, `src/lib/viewerPresence.test.ts`
 
 **LISTING-02b.** 🟧 Open a listing with EV chargers, then one without. **Expect:** the first shows an outlined green ⚡ EV chargers badge next to the name; the second shows none.
@@ -444,7 +444,7 @@ Unit: `supabase/functions/send-email/lib.test.ts`
 
 **ADMIN-01.** Open the Verification Queue. **Expect:** listings waiting for verification are listed, each as Hidden or Published, and Unverified. Open shows the public page. An unpublished listing can still be opened by the admin.
 
-**ADMIN-02.** Publish a hidden listing without verifying it. **Expect:** it becomes visible in search, the badge stays Unverified, and it remains in the queue. The operator is notified.
+**ADMIN-02.** Publish a hidden listing without verifying it. **Expect:** it becomes visible in search. Listing details and the results sheet do not show Unverified. It remains in the queue. The operator is notified.
 
 **ADMIN-03.** Verify a listing, then reject another with a reason. **Expect:** verify marks it Verified and publishes it, and removes it from the queue. Reject hides it and notifies the operator. Only the button that was pressed shows a loading state.
 

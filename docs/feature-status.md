@@ -52,7 +52,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | Status | Feature                                                                                                           |
 | ------ | ----------------------------------------------------------------------------------------------------------------- |
 | 🟢     | Rates, Reviews, Photos, and About. Rates is first and selected. About is last                                    |
-| 🟢     | Verified or Unverified badge, hours, viewers, free spots, and when availability was last updated. Address and who listed it are on About. The header does not list the areas |
+| 🟢     | Verified badge when the listing is verified. Unverified is not shown on Listing details or the results sheet. Hours, viewers, free spots, and when availability was last updated. Address and who listed it are on About. The header does not list the areas |
 | 🟢     | Photo strip and full-screen viewer. Review photos are tagged "From a review". Owners and managers add listing photos, drag them into order, and delete one from an overlay button after confirming |
 | 🟢     | Free parking shows Free parking instead of rates and hides overnight                                              |
 | 🟢     | Reserve a spot, an outline button under Navigate, only when the listing allows requests                         |

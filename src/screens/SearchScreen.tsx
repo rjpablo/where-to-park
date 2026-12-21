@@ -1361,11 +1361,6 @@ export function SearchScreen() {
           <Text style={styles.listItemTitle} numberOfLines={2}>
             {item.name}
           </Text>
-          {item.verification_status === 'unverified' && (
-            <View style={styles.badge} testID={`unverified-badge-${item.name}`}>
-              <Text style={styles.badgeText}>Unverified</Text>
-            </View>
-          )}
         </View>
 
         <View style={styles.rateLine} testID={`list-rate-${item.id}`}>

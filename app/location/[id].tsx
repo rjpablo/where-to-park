@@ -791,21 +791,14 @@ export default function LocationDetailScreen() {
                   <Text style={styles.evBadgeText}>{EV_LABEL}</Text>
                 </View>
               ) : null}
-              <Text
-                style={[
-                  styles.verifyBadge,
-                  location.verification_status === 'verified'
-                    ? styles.verifyBadgeOn
-                    : styles.verifyBadgeOff,
-                ]}
-                testID={
-                  location.verification_status === 'verified'
-                    ? 'listing-verified'
-                    : 'listing-unverified'
-                }
-              >
-                {location.verification_status === 'verified' ? 'Verified' : 'Unverified'}
-              </Text>
+              {location.verification_status === 'verified' ? (
+                <Text
+                  style={[styles.verifyBadge, styles.verifyBadgeOn]}
+                  testID="listing-verified"
+                >
+                  Verified
+                </Text>
+              ) : null}
             </View>
             <TouchableOpacity
               onPress={() => selectTab('reviews')}
@@ -1515,10 +1508,6 @@ const styles = StyleSheet.create({
   verifyBadgeOn: {
     color: theme.colors.text.inverse,
     backgroundColor: theme.colors.success,
-  },
-  verifyBadgeOff: {
-    color: '#fff',
-    backgroundColor: theme.colors.warning,
   },
   listedBy: {
     flexDirection: 'row',
