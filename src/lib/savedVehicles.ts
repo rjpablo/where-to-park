@@ -32,6 +32,31 @@ export function nextVehicleName(names: readonly string[]): string {
   return `Vehicle ${n}`;
 }
 
+/** Next unused "{label} N" name, such as "Car 1" or "Truck 2". N starts at 1. */
+export function nextTypedVehicleName(names: readonly string[], label: string): string {
+  const word = label.trim();
+  if (!word) return nextVehicleName(names);
+  const used = new Set(names.map((name) => name.trim().toLowerCase()));
+  let n = 1;
+  while (used.has(`${word.toLowerCase()} ${n}`)) n += 1;
+  return `${word} ${n}`;
+}
+
+/**
+ * A type change replaces the name while it still matches the last suggestion.
+ * A name the person edited stays, and the suggestion stays with it.
+ */
+export function vehicleNameForTypeChange(
+  currentName: string,
+  suggestedName: string,
+  nextName: string
+): { name: string; suggested: string } {
+  if (currentName.trim() !== suggestedName.trim()) {
+    return { name: currentName, suggested: suggestedName };
+  }
+  return { name: nextName, suggested: nextName };
+}
+
 /** The current vehicle is first. The rest stay in their existing order. */
 export function orderSavedVehicles<T extends { is_default?: boolean | null }>(
   vehicles: readonly T[]

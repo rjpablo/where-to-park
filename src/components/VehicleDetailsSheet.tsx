@@ -15,7 +15,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Button } from './Button';
 import { scrollDeltaToReveal } from '../lib/keyboardReveal';
-import { vehicleTypeIcon } from '../lib/savedVehicles';
+import { vehicleNameForTypeChange, vehicleTypeIcon } from '../lib/savedVehicles';
 import { theme } from '../lib/theme';
 import { VEHICLE_TYPES, VEHICLE_TYPE_LABELS, type VehicleType } from '../lib/searchFilters';
 
@@ -34,6 +34,13 @@ type Props = {
   canClose?: boolean;
   /** Enter vehicle details starts without the plate field. Add plate number reveals it. */
   plateLink?: boolean;
+  /** The first-search form leads with the type choices and has no Vehicle type label. */
+  typeFirst?: boolean;
+  /**
+   * Default name for a type, such as "Car 1". A type change uses it while the
+   * name still matches the last suggestion.
+   */
+  suggestName?: (type: VehicleType) => string;
   onSave: (input: { name: string; vehicleType: VehicleType; plate: string }) => void;
   testID?: string;
 };
@@ -50,6 +57,8 @@ export function VehicleDetailsSheet({
   onClose,
   canClose = true,
   plateLink = false,
+  typeFirst = false,
+  suggestName,
   onSave,
   testID = 'vehicle-details',
 }: Props) {
@@ -64,6 +73,7 @@ export function VehicleDetailsSheet({
   const frameRef = React.useRef<View>(null);
   const scrollOffset = React.useRef(0);
   const focused = React.useRef<Field | null>(null);
+  const suggestedName = React.useRef(initialName);
   const windowHeight = useWindowDimensions().height;
   keyboardHeightRef.current = keyboardHeight;
   const requestClose = () => {
@@ -130,6 +140,7 @@ export function VehicleDetailsSheet({
 
   React.useEffect(() => {
     if (!visible) return;
+    suggestedName.current = initialName;
     setName(initialName);
     setPlate(initialPlate);
     setVehicleType(initialVehicleType);
@@ -185,22 +196,33 @@ export function VehicleDetailsSheet({
             }}
             scrollEventThrottle={16}
           >
-            <Text style={styles.label}>Name</Text>
-            <TextInput
-              style={styles.input}
-              value={name}
-              onChangeText={setName}
-              testID={`${testID}-name`}
-              {...focusProps('name')}
-            />
-            <Text style={styles.label}>Vehicle type</Text>
+            {typeFirst ? null : (
+              <>
+                <Text style={styles.label}>Name</Text>
+                <TextInput
+                  style={styles.input}
+                  value={name}
+                  onChangeText={setName}
+                  testID={`${testID}-name`}
+                  {...focusProps('name')}
+                />
+              </>
+            )}
+            {typeFirst ? null : <Text style={styles.label}>Vehicle type</Text>}
             <View style={styles.types}>
               {VEHICLE_TYPES.map((type) => {
                 const selected = vehicleType === type;
                 return (
                   <Pressable
                     key={type}
-                    onPress={() => setVehicleType(type)}
+                    onPress={() => {
+                      setVehicleType(type);
+                      if (!suggestName) return;
+                      const next = suggestName(type);
+                      const updated = vehicleNameForTypeChange(name, suggestedName.current, next);
+                      suggestedName.current = updated.suggested;
+                      if (updated.name !== name) setName(updated.name);
+                    }}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     style={[styles.typeChip, selected && styles.typeChipOn]}
@@ -218,6 +240,18 @@ export function VehicleDetailsSheet({
                 );
               })}
             </View>
+            {typeFirst ? (
+              <>
+                <Text style={styles.label}>Name</Text>
+                <TextInput
+                  style={styles.input}
+                  value={name}
+                  onChangeText={setName}
+                  testID={`${testID}-name`}
+                  {...focusProps('name')}
+                />
+              </>
+            ) : null}
             {showPlate ? (
               <>
                 <Text style={styles.label}>Plate number (optional)</Text>

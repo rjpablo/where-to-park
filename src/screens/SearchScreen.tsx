@@ -119,6 +119,7 @@ import {
   SORT_LABELS,
   SORT_OPTIONS,
   VEHICLE_FILTER_OPTIONS,
+  VEHICLE_TYPE_LABELS,
 } from '../lib/searchFilters';
 import { formatListingRating } from '../lib/rating';
 import { useAuthStore } from '../stores/authStore';
@@ -132,7 +133,7 @@ import {
 } from '../lib/guestVehicle';
 import {
   currentSavedVehicle,
-  nextVehicleName,
+  nextTypedVehicleName,
   orderSavedVehicles,
   vehicleToMakeCurrent,
   vehicleTypeIcon,
@@ -1981,8 +1982,18 @@ export function SearchScreen() {
         <Sidebar hasWorkspace={hasWorkspace} canReport={canReport} />
         <VehicleDetailsSheet
           visible={vehicleFormOpen}
-          title="Enter vehicle details"
-          initialName={nextVehicleName(savedVehicles.map((vehicle) => vehicle.nickname))}
+          title="Select your vehicle type"
+          typeFirst
+          initialName={nextTypedVehicleName(
+            savedVehicles.map((vehicle) => vehicle.nickname),
+            VEHICLE_TYPE_LABELS.car
+          )}
+          suggestName={(type) =>
+            nextTypedVehicleName(
+              savedVehicles.map((vehicle) => vehicle.nickname),
+              VEHICLE_TYPE_LABELS[type]
+            )
+          }
           saving={vehicleSaving}
           error={vehicleFormError}
           plateLink

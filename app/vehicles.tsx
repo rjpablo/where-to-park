@@ -18,10 +18,10 @@ import {
   removeGuestVehicle,
   storeGuestVehicles,
 } from '../src/lib/guestVehicle';
-import { isVehicleType, type VehicleType } from '../src/lib/searchFilters';
+import { isVehicleType, VEHICLE_TYPE_LABELS, type VehicleType } from '../src/lib/searchFilters';
 import {
   currentVehicleDelete,
-  nextVehicleName,
+  nextTypedVehicleName,
   orderSavedVehicles,
   vehicleToMakeCurrent,
   vehicleTypeIcon,
@@ -308,7 +308,19 @@ export default function VehiclesScreen() {
         initialName={
           sheet?.mode === 'edit'
             ? String(vehicles.find((row) => row.id === sheet.id)?.nickname ?? '')
-            : nextVehicleName(vehicles.map((row) => String(row.nickname ?? '')))
+            : nextTypedVehicleName(
+                vehicles.map((row) => String(row.nickname ?? '')),
+                VEHICLE_TYPE_LABELS.car
+              )
+        }
+        suggestName={
+          sheet?.mode === 'edit'
+            ? undefined
+            : (type) =>
+                nextTypedVehicleName(
+                  vehicles.map((row) => String(row.nickname ?? '')),
+                  VEHICLE_TYPE_LABELS[type]
+                )
         }
         initialPlate={
           sheet?.mode === 'edit'
