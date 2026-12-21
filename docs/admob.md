@@ -2,17 +2,21 @@
 
 > 🟧 **Parkaboo rename (Dec 15):** app-ads.txt is served on both https://parkaboo.expo.app and the old https://where-to-park.expo.app (directly, not redirected, because the IAB spec only follows redirects within the same root domain). See [parkaboo-rename.md](./parkaboo-rename.md).
 
-Where To Park shows Google AdMob **banner ads** on Android. Interstitials are planned for
-later. Ads never show on the web app and never show to admins.
+Where To Park shows Google AdMob **banner ads** on Android, and a **native ad** below the
+choices on "Did you get a spot?". Interstitials are planned for later. Ads never show on
+the web app and never show to admins. The Android App ID is baked into the app at build
+time, so a new App ID needs a new Android build before ads from that app can load.
 
 ## IDs
 
 | What | Value | Where it is used |
 |---|---|---|
 | AdMob account | `rjpablo.dev@gmail.com` | AdMob console sign-in |
-| Android App ID | `ca-app-pub-3932328959688671~3884874189` | `app.json` → plugin `react-native-google-mobile-ads` → `androidAppId` |
-| Android banner ad unit (real) | `ca-app-pub-3932328959688671/2188649130` | `src/lib/ads.ts` → `PROD_BANNER_UNIT_ID` |
+| Android App ID | `ca-app-pub-3932328959688671~9879304413` | `app.json` → plugin `react-native-google-mobile-ads` → `androidAppId` |
+| Android banner ad unit (real) | `ca-app-pub-3932328959688671/2477081254` | `src/lib/ads.ts` → `PROD_BANNER_UNIT_ID` |
+| Android native ad unit (real) | `ca-app-pub-3932328959688671/3187206890` | `src/lib/ads.ts` → `PROD_NATIVE_UNIT_ID` |
 | Google test banner unit | `ca-app-pub-3940256099942544/9214589741` | `src/lib/ads.ts` → `TEST_BANNER_UNIT_ID` |
+| Google test native unit | `ca-app-pub-3940256099942544/2247696110` | `src/lib/ads.ts` → `TEST_NATIVE_UNIT_ID` |
 | iOS App ID | `ca-app-pub-3940256099942544~1458002511` (Google's sample) | `app.json` `iosAppId`. iOS isn't shipped; this only keeps the plugin config valid. Replace it with a real iOS app ID before any iOS release. |
 
 These IDs are not secrets and are fine to commit.
@@ -72,6 +76,14 @@ All pinned to the bottom of the screen:
 
 No ads on sign-in / sign-up, chat threads, forms (check-in, edit session, reservation,
 listing setup), payment and fee screens, settings or profile.
+
+The native ad is the exception to that screen list: it sits inside the "Did you get a
+spot?" question, below Yes, It was full, and I didn't go. It takes no space until an ad
+loads, and a failed load leaves no gap. `nativeUnitId()` follows the same rule as the
+banner: development builds use Google's test native unit, and release builds use
+`EXPO_PUBLIC_ADMOB_NATIVE_ID` when set, otherwise `PROD_NATIVE_UNIT_ID`. The ad shows an
+Ad label, the icon, headline, body, image when the creative has one, and the call to
+action.
 
 ## Play Console (rj to do)
 

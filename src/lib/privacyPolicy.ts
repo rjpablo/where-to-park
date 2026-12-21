@@ -16,7 +16,7 @@ export const PRIVACY_POLICY_SOURCE_URL =
 
 export const PRIVACY_POLICY: PolicyBlock[] = [
   { type: 'h1', segments: [{ text: 'Privacy Policy' }] },
-  { type: 'p', segments: [{ text: 'Last updated: November 15, 2026' }] },
+  { type: 'p', segments: [{ text: 'Last updated: December 21, 2026' }] },
   {
     type: 'p',
     segments: [
@@ -733,7 +733,7 @@ export const PRIVACY_POLICY: PolicyBlock[] = [
     type: 'p',
     segments: [
       {
-        text: 'The Android Application shows banner ads to support the Service. The web version of the Service does not show ads.',
+        text: 'The Android Application shows banner ads and a native ad to support the Service. The web version of the Service does not show ads.',
       },
     ],
   },

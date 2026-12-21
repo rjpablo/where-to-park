@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import { AdNative } from './AdNative';
 import { Button } from './Button';
 import { noteYesForRatePrompt } from '../lib/rateAppStorage';
-import { clearPendingSpotCheck, readPendingSpotCheck } from '../lib/spotCheckStorage';
+import { takePendingSpotCheck } from '../lib/spotCheckStorage';
 import {
   spotAnswerSaved,
   spotCheckQuestion,
@@ -14,9 +15,10 @@ import { theme } from '../lib/theme';
 import { showToast } from '../stores/toastStore';
 
 /**
- * After Navigate, the next time the app is open again, ask whether they got a
- * spot at that listing. Yes and It was full are saved. I didn't go is not.
- * The first Yes is what opens the Play Store prompt on Android.
+ * After Navigate, the next time the app is open again, ask once whether they
+ * got a spot at that listing. The saved listing is cleared as the question
+ * appears. Yes and It was full are saved. I didn't go is not. The first Yes
+ * is what opens the Play Store prompt on Android.
  */
 export function SpotCheckPrompt() {
   const [place, setPlace] = useState<PendingSpotCheck | null>(null);
@@ -25,7 +27,7 @@ export function SpotCheckPrompt() {
   const leftApp = React.useRef(false);
 
   const settle = useCallback(async () => {
-    const pending = await readPendingSpotCheck();
+    const pending = await takePendingSpotCheck();
     if (!pending) return;
     setPlace(pending);
     setVisible(true);
@@ -67,7 +69,6 @@ export function SpotCheckPrompt() {
     setBusy(true);
     setVisible(false);
     void (async () => {
-      await clearPendingSpotCheck();
       if (spotAnswerSaved(answer)) {
         const saved = await recordSpotReport(listing.locationId, answer);
         if (!saved) showToast('Could not save that.', 'error');
@@ -112,6 +113,7 @@ export function SpotCheckPrompt() {
             testID="spot-check-skip"
             style={styles.choice}
           />
+          {visible ? <AdNative testID="spot-check-ad" /> : null}
         </View>
       </View>
     </Modal>

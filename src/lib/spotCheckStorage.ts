@@ -56,14 +56,15 @@ export function notePendingSpotCheck(locationId: string, name: string | null | u
   void update((pending) => rememberSpotCheck(pending, locationId, name));
 }
 
-/** The listing to ask about after the app is open again. Stays until they answer. */
-export function readPendingSpotCheck(): Promise<PendingSpotCheck | null> {
+/**
+ * The listing to ask about, removed as it is read. The question is shown once
+ * for that Navigate.
+ */
+export function takePendingSpotCheck(): Promise<PendingSpotCheck | null> {
   return enqueue(async () => {
     await ensureLoaded();
-    return current;
+    const pending = current;
+    if (pending) await persist(null);
+    return pending;
   });
-}
-
-export function clearPendingSpotCheck(): Promise<void> {
-  return update(() => null).then(() => undefined);
 }
