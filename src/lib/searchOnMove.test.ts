@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   boundsLeaveSearch,
+  LISTING_FOCUS_SUPPRESS_MS,
+  listingFocusActive,
   parseSearchRefreshMaxAgeInput,
   parseSearchRefreshMaxAgeMin,
   parseSearchRefreshOnMove,
@@ -57,6 +59,14 @@ test('a map move searches again once the last search is older than the limit', (
   assert.deepEqual(parseSearchRefreshMaxAgeInput('0'), {
     error: 'Enter a time from 1 to 120 minutes',
   });
+});
+
+test('focusing a result does not refresh the search while the camera is still flying', () => {
+  const until = now + LISTING_FOCUS_SUPPRESS_MS;
+  assert.equal(listingFocusActive(now, until), true);
+  assert.equal(listingFocusActive(until - 1, until), true);
+  assert.equal(listingFocusActive(until, until), false);
+  assert.equal(listingFocusActive(now, Number.NaN), false);
 });
 
 test('a refresh from moving the map leaves the camera where it settled', () => {

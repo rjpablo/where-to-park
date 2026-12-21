@@ -31,7 +31,9 @@ import {
 import { PlaceSearchBox } from '../components/PlaceSearchBox';
 import { followUpForMapMove, resultsSheetForSearch, type MapMoveReason } from '../lib/placeSearch';
 import {
+  LISTING_FOCUS_SUPPRESS_MS,
   MAP_MOVE_SETTLE_MS,
+  listingFocusActive,
   parseSearchRefreshMaxAgeMin,
   parseSearchRefreshOnMove,
   searchKeepsCamera,
@@ -270,6 +272,8 @@ export function SearchScreen() {
   const refreshMaxAgeRef = useRef(5);
   const sliderMaxRef = useRef(MAX_DISTANCE_KM);
   const moveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Focusing a result moves the camera. That flight must not refresh the search.
+  const listingFocusUntil = useRef(0);
   const latestViewport = useRef<MapViewport | null>(null);
   // Visible map while refresh-on-move is on. The list keeps listings inside it.
   const [viewBounds, setViewBounds] = useState<MapViewport['bounds'] | null>(null);
@@ -394,6 +398,10 @@ export function SearchScreen() {
     const user = viewport.isUserInteraction;
     const first = latestViewport.current == null;
     latestViewport.current = viewport;
+    if (listingFocusActive(Date.now(), listingFocusUntil.current)) {
+      setMapCenter(viewport.center);
+      return;
+    }
     if (refreshOnMoveRef.current) {
       setViewBounds((current) =>
         current &&
@@ -1443,6 +1451,7 @@ export function SearchScreen() {
                 point.lat
               );
               if (zoom == null) return;
+              listingFocusUntil.current = Date.now() + LISTING_FOCUS_SUPPRESS_MS;
               mapRef.current?.focus(
                 { coordinate: { latitude: point.lat, longitude: point.lng }, zoom },
                 { atCenter: true }
@@ -1454,7 +1463,7 @@ export function SearchScreen() {
             testID={`list-center-${item.id}`}
           >
             <View style={styles.centerIcon}>
-              <Ionicons name="scan-outline" size={33} color={theme.colors.text.primary} />
+              <Ionicons name="scan-outline" size={33} color={theme.colors.text.secondary} />
               <MaterialCommunityIcons
                 name="map-marker"
                 size={24}

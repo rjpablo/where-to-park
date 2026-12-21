@@ -5,6 +5,16 @@
 
 export const MAP_MOVE_SETTLE_MS = 300;
 
+/**
+ * Focusing a result flies the camera for 1.2s. Viewport events until that
+ * flight ends are not a pan, so they do not refresh the search.
+ */
+export const LISTING_FOCUS_SUPPRESS_MS = 1600;
+
+export function listingFocusActive(now: number, until: number): boolean {
+  return Number.isFinite(now) && Number.isFinite(until) && now < until;
+}
+
 /** How long a search stays current when the map moves but stays inside it. */
 export const SEARCH_REFRESH_MAX_AGE_DEFAULT_MIN = 5;
 export const SEARCH_REFRESH_MAX_AGE_MIN = 1;
