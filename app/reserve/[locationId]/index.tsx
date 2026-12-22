@@ -21,6 +21,7 @@ import {
   areaForVehicle,
   reservationErrorMessage,
   reservationRateLine,
+  savedVehicleNoPlateError,
 } from '../../../src/lib/reservations';
 import {
   VEHICLE_TYPE_LABELS,
@@ -199,6 +200,7 @@ export default function ReserveScreen() {
   const selected = vehicles.find((v) => v.id === choice) ?? null;
   const type = selected ? selected.vehicle_type : vehicleType;
   const plateValue = selected ? selected.plate || '' : plate.trim();
+  const noPlateError = selected ? savedVehicleNoPlateError(selected.plate) : null;
   const [asapStart, setAsapStart] = React.useState<string | null>(null);
   React.useEffect(() => {
     if (startNow) setAsapStart(new Date().toISOString());
@@ -266,8 +268,8 @@ export default function ReserveScreen() {
       ? null
       : !area
         ? 'No area at this listing takes this vehicle type.'
-        : selected && !selected.plate
-          ? 'This saved vehicle has no plate number. Choose Input details and enter one.'
+        : noPlateError
+          ? noPlateError
           : startPast
             ? 'The start has to be in the future.'
             : missingEnd
@@ -398,6 +400,11 @@ export default function ReserveScreen() {
             ) : null}
           </>
         )}
+        {noPlateError ? (
+          <Text style={styles.noPlateError} testID="reserve-no-plate">
+            {noPlateError}
+          </Text>
+        ) : null}
       </View>
 
       <Text style={styles.sectionTitle}>Schedule</Text>
@@ -471,7 +478,7 @@ export default function ReserveScreen() {
           Rate: {rateLine}
         </Text>
       ) : null}
-      {blocker ? (
+      {blocker && blocker !== noPlateError ? (
         <Text style={styles.error} testID="reserve-block">
           {blocker}
         </Text>
@@ -533,6 +540,12 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
   },
   vehicleLine: { ...theme.typography.body, color: theme.colors.text.primary },
+  noPlateError: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.danger,
+    marginTop: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
+  },
   input: {
     borderWidth: 1,
     borderColor: theme.colors.border,

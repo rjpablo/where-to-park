@@ -45,6 +45,15 @@ export function reservationsDisabledNote(policies: unknown): string | null {
   );
 }
 
+/** A saved vehicle with no plate cannot be used on a reservation. */
+export function savedVehicleNoPlateError(plate: string | null | undefined): string | null {
+  if (String(plate || '').trim()) return null;
+  return (
+    'The selected vehicle has no plate number. ' +
+    'Edit the vehicle\'s plate number in "Saved Vehicles" or select another option'
+  );
+}
+
 /** Operator note shown to a driver after they request a spot. */
 export const RESERVATION_NOTE_MAX = 500;
 

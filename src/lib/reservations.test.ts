@@ -13,6 +13,7 @@ import {
   reservationRateLine,
   reservationsAllowed,
   reservationsDisabledNote,
+  savedVehicleNoPlateError,
   sessionScreenTitle,
 } from './reservations.ts';
 
@@ -24,6 +25,17 @@ test('reservations are allowed only when the policy says so', () => {
   assert.equal(reservationsAllowed(null), false);
   assert.equal(reservationsAllowed({ reservations_enabled: false }), false);
   assert.equal(reservationsAllowed([{ reservations_enabled: true }]), true);
+});
+
+test('a saved vehicle with no plate cannot be used to reserve', () => {
+  assert.equal(savedVehicleNoPlateError('ABC 1234'), null);
+  assert.equal(
+    savedVehicleNoPlateError(''),
+    'The selected vehicle has no plate number. ' +
+      'Edit the vehicle\'s plate number in "Saved Vehicles" or select another option'
+  );
+  assert.equal(savedVehicleNoPlateError(null), savedVehicleNoPlateError(''));
+  assert.equal(savedVehicleNoPlateError('   '), savedVehicleNoPlateError(''));
 });
 
 test('a listing with reservations off shows the enable note', () => {

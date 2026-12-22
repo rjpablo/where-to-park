@@ -191,6 +191,9 @@ Unit: `src/lib/shortcuts.test.ts`
 **RESERVE-01.** On a listing that allows requests, open Reserve a spot. **Expect:** the header is the listing name and the page heading is Reserve a spot. Vehicle fields sit under Vehicle, and Now, Start, and End sit under Schedule. A saved vehicle can be picked, or a vehicle and plate typed. **Now** hides Start. End is optional unless the listing requires it. The reservation fee is shown. With no End, the rate name and amounts are shown and the stay total is not. There is a gap between the rate and **Review details**. **Review details** opens its own screen; **Request reservation** is on that screen. After the request is sent, Back does not return to the Reserve a spot form.
 Unit: `src/lib/reservations.test.ts`, `src/lib/quotePreview.test.ts`, `src/lib/reservationPolicy.test.ts`
 
+**RESERVE-01a.** On Reserve a spot, pick a saved vehicle that has no plate number. **Expect:** under the vehicle details preview, the form says "The selected vehicle has no plate number. Edit the vehicle's plate number in "Saved Vehicles" or select another option". **Review details** stays off. Picking a saved vehicle that has a plate, or Input details, hides that note.
+Unit: `src/lib/reservations.test.ts`
+
 **RESERVE-02.** Send a request whose vehicle is accepted by Main, then one whose vehicle is not. **Expect:** the first is assigned to Main. The second goes to the next area that accepts that vehicle. An area with no vehicle types selected accepts every type.
 Unit: `src/lib/reservations.test.ts`, `src/lib/areas.test.ts`
 
