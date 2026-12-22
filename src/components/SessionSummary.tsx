@@ -6,7 +6,7 @@ import { isNegativeBalance, isReservation, sessionWaived, startsIn } from '../li
 
 /**
  * The body of an active-session card: plate, vehicle, For Approval / Approved / OVERDUE / Waived badges,
- * start (or 'Starts … (in …)'), scheduled end, listing, parking so far, extra fees, balance
+ * start (or 'Starts … (in …)'), scheduled end, parking so far, extra fees, balance
  * and the overdue note. Used by the Availability Sessions tab.
  */
 export function SessionSummary({ item, preview }: { item: any; preview: any | null }) {
@@ -81,7 +81,6 @@ export function SessionSummary({ item, preview }: { item: any; preview: any | nu
             Scheduled end: {formatLocalDateTime(item.scheduled_end_at)}
           </Text>
         ) : null}
-        <Text style={styles.sessionLocation}>{item.locations?.name}</Text>
         <Text style={styles.sessionTime} testID={`parking-so-far-${item.plate}`}>
           {reservation ? 'Planned stay' : ended ? 'Parking' : 'Parking so far'}:{' '}
           {formatPeso(parkingSoFar)}
@@ -184,11 +183,6 @@ const styles = StyleSheet.create({
   overdueBadgeText: { ...theme.typography.caption, color: '#fff', fontWeight: '700' },
   sessionDetails: { marginBottom: theme.spacing.md },
   sessionTime: { ...theme.typography.body, marginBottom: theme.spacing.xs },
-  sessionLocation: {
-    ...theme.typography.bodySmall,
-    color: theme.colors.text.secondary,
-    marginBottom: theme.spacing.xs,
-  },
   negative: { color: theme.colors.danger },
   sessionBalance: { ...theme.typography.h3, color: theme.colors.primary },
   overdueTime: {
