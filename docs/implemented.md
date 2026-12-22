@@ -11,7 +11,7 @@ A feature that depends on a database function only works after that migration ha
 - 🟧 **First-launch onboarding:** choice screen, then 3 driver or 3 owner screens, once per device (Android and web)
 - **Search:** map, place search, current location, vehicle filter, rate-type filter, distance, hide full, free parking, 🟧 EV chargers, sort, drive-time ETA
 - **Listing page:** photos, reviews, navigate, report, open chat, shortcuts
-- **Reservations:** request a spot, price before submit, edit while waiting, approve, reject, cancel, driver sessions
+- **Reservations:** request a spot, reservation fee, proof of payment, confirm, Valid until, convert, cancel, driver sessions
 - **Pricing:** hourly, daily, flat then hourly, monthly, default rate, days and dates, overnight, free parking, price breakdown
 - **Sessions:** walk-in check-in, payments, fees, custom fees, refunds, waive balance, end session
 - **Availability:** areas, spot count, Full switch, reserved and unavailable, sessions tab, reservations tab
@@ -53,7 +53,7 @@ The sidebar (☰ on Find Parking) changes with the account. Guests see Sign in, 
 | Privacy Policy         | `/privacy`                      | Privacy Policy         |
 | Contact Us             | `/contact`                      | Contact Us             |
 | Listing details        | `/location/[id]`                | Listing details        |
-| Reserve a spot         | `/reserve/[locationId]`         | Reserve a spot         |
+| Reserve a spot         | `/reserve/[locationId]`         | Listing name           |
 | Sessions               | `/sessions`                     | Sessions               |
 | Session (driver)       | `/sessions/[id]`                | Session                |
 | Make Payment           | `/sessions/pay/[id]`            | Make Payment           |
@@ -127,7 +127,7 @@ Reviews can be written by a signed-in driver, with a star rating, text, and phot
 
 ## Reservations and driver sessions
 
-A reservation stays a reservation until staff convert it. The listing must have **Allow reservation requests** on (set during listing creation and on Edit listing). While that is on, the operator can write a note for drivers, such as how to pay the reservation fee. The screen header is the listing name, and the page heading is Reserve a spot. The driver picks a saved vehicle or types one, a plate, **Now** or a start, and an end unless the listing leaves End optional. **Now** hides the start fields and means as soon as possible. With no End, the form shows the rate and the reservation fee, and no stay total. **Review details** opens a sheet with the request, the fee, and a note that the fee is paid online after approval and the rest at the location. **Request reservation** is in that sheet. After a new request is sent, that note is shown in an alert, and the same text is posted in the chat between the listing and the driver. The stay is assigned to the Main area when that area accepts the vehicle, otherwise the next area that does. A reservation does not take a spot until it is converted.
+A reservation stays a reservation until staff convert it. The listing must have **Allow reservation requests** on (set during listing creation and on Edit listing). Free parking cannot take reservation requests. While requests are on, the operator sets a whole-peso reservation fee of at least ₱1, how long an unpaid reservation stays open (default 5 minutes), how long a confirmed reservation stays valid (default 30 minutes), whether End is required, and an optional note for drivers. The screen header is the listing name, and the page heading is Reserve a spot. The driver picks a saved vehicle or types one, a plate, **Now** or a start, and an end unless the listing leaves End optional. **Now** hides the start fields and means as soon as possible. With no End, the form shows the rate and the reservation fee, and no stay total. **Review details** opens a sheet with the request, the fee, and a note that the fee is paid online after approval and the rest at the location. **Request reservation** is in that sheet. After a new request is sent, the listing note is shown in an alert, and the same text is posted in the chat between the listing and the driver. The stay is assigned to the Main area when that area accepts the vehicle, otherwise the next area that does. A reservation does not take a spot until it is converted.
 
 **Sessions** (`/sessions`) lists the signed-in driver's sessions in sections: Waiting for approval, Approved for payment, Payment submitted, Ready to check in, Active, Previous, Rejected, Cancelled.
 
@@ -135,11 +135,11 @@ A reservation stays a reservation until staff convert it. The listing must have 
 
 **Make Payment** (`/sessions/pay/[id]`) shows the non-refundable reservation fee. The instruction and the button both say **Attach proof of payment**. After a photo is chosen, a thumbnail, **Edit**, and **Remove** appear. **Submit** stays off until a photo is attached. A Payment Options section is reserved for later GCash and Maya QR codes. Submit saves the photo, the payment, and the receipt, then returns to reservation details.
 
-Staff **Approve for payment** or reject a waiting request from the staff session screen. Approval starts the unpaid window. A pending reservation does not get Cancel, Apply payment, or Add fee until it is approved. A walk-in started by staff has no approval step and is treated as already approved. Staff can change the area of a reservation. They cannot edit its vehicle, plate, times, or rate. On the Availability Reservations tab, an approved reservation is tagged **Approved for payment**, then **Payment submitted** after proof is sent. A waiting one is tagged **For Approval**. Staff see the receipt thumbnail, **Confirm payment**, **Extend Valid until**, and **Convert to session**. Confirmation starts **Valid until**. Valid until can only be moved later. Convert is available only after payment is confirmed. Convert clears the reservation, starts the stay now, and the stay joins Sessions. Cancel disappears after convert. A payment notification opens the staff session. Chat logs the request, approval for payment, proof submitted, payment confirmed, validity extended, convert, reject, and cancel.
+Staff **Approve for payment** or reject a waiting request from the staff session screen. Approval starts the unpaid window. A pending reservation does not get Cancel, Apply payment, or Add fee until it is approved. Apply payment stays hidden for any reservation; the stay is paid at the location after convert. After proof is sent, staff see the receipt and **Confirm payment**. Confirmation starts **Valid until**. Staff can extend Valid until, and cannot shorten it. **Convert to session** appears after payment is confirmed. After an automatic cancel, only staff can convert, and unpaid cancel still needs the fee paid and confirmed first. A walk-in started by staff has no approval step and is treated as already approved. Staff **Add a reservation** on Availability stays a staff stay with no driver fee. Staff can change the area of an open reservation. They cannot edit its vehicle, plate, times, or rate. On the Availability Reservations tab, badges follow the same split: **For Approval**, **Approved for payment**, **Payment submitted**, and **Ready to check in**. A payment notification opens the staff session.
 
-Reject works like cancel: a **Reject** button, then a dialog with **Slide to reject** and **Keep it**.
+The server cancels an unpaid reservation when the payment window ends, and a confirmed reservation when Valid until passes. It reminds the driver 5 minutes before each deadline, or when the window starts if that window is 5 minutes or less. A proof submit that arrives before the unpaid cancel still counts.
 
-The server cancels an unpaid reservation when the payment window ends, and a confirmed reservation when Valid until passes. It reminds the driver 5 minutes before each deadline, or when the window starts if that window is 5 minutes or less. A proof submit that arrives before the unpaid cancel still counts. After unpaid cancel, the driver can still attach proof, and staff can convert only after the fee is confirmed. After Valid until cancel, staff can convert with the already confirmed fee.
+Reject works like cancel: a **Reject** button, then a dialog with **Slide to reject** and **Keep it**. A cancelled reservation refunds payments other than the reservation fee.
 
 ## Pricing
 
@@ -147,10 +147,12 @@ A whole peso is shown without .00. A price with centavos keeps them, such as ₱
 
 Rate types an owner or manager can save:
 
-- **Hourly.** A price per hour.
-- **Daily.** A price per day.
+- **Hourly.** A price per hour. A stay is billed at least 1 hour.
+- **Daily.** A price per day. A stay is billed at least 1 day.
 - **Flat then hourly.** A flat amount for the first N hours, then a succeeding hourly amount. The breakdown shows "Flat for first Nh" and "N succeeding hours".
-- **Monthly.** Used when that rate is chosen. It does not price an ordinary hourly stay.
+- **Monthly.** Used when that rate is chosen. It does not price an ordinary hourly stay. A monthly stay is billed at least 1 month.
+
+A reservation quote with no End still shows no stay total.
 
 A rate can be limited to days of the week (Asia/Manila, based on the day the stay starts), an effective date range, and one area. The default rate applies every day, has no dates, is not limited to an area, and cannot be deleted. Deactivating a rate that is in use moves those hours onto the rates that are in effect.
 
@@ -162,11 +164,11 @@ A rate can be limited to days of the week (Asia/Manila, based on the day the sta
 
 **Check In** (`/staff/checkin`) starts a walk-in: area, vehicle, plate, start (now by default), optional end, and a rate (Automatic or a chosen rate). The planned price is shown before save. One plate can have only one open session at a listing. If the area is full, or switched to Full, staff can still create the session after a confirmation. Saving returns to Availability.
 
-**Session** (`/staff/session`) is the staff view of one session or reservation. It shows the plate, vehicle, listing, area, status, and a collapsible price calculation. 🟧 Success messages use the shared in-app toast: it appears at the top, just below the header, with a red-orange, yellow, or green background (error, info, and success) for about 3 seconds. Error text is white. Info and success text is dark. It does not push the layout. On this page that includes 'Session saved', 'Payment of ₱X recorded', 'Refund of ₱X recorded', 'Added <fee> ₱X', 'Removed <fee> ₱X', 'Area updated', 'Reservation approved', and 'Reservation rejected'. The same toast is used app-wide for other success confirmations (Availability, Areas, fees, rates, staff, profile, accounts, moderation, settings, listing details, and similar). Errors stay on the page. Open walk-ins can have their details edited from a 🟧 pencil icon in the blue header (same as the old Edit details button: only while the walk-in is open; a reservation is not edited here), a fee added, a payment applied, and the session ended. Ending with a balance still due can record that payment or, when allowed, waive the balance with a reason. A finished session that was overpaid, or a cancelled reservation that already had a payment, can record a refund. 🟧 **Open Chat** is at the bottom only for sessions booked by a driver (a reservation, including after it has started). It opens that driver's thread. Walk-ins have no button: the driver has no account in the chat.
+**Session** (`/staff/session`) is the staff view of one session or reservation. It shows the plate, vehicle, listing, area, status, and a collapsible price calculation. 🟧 Success messages use the shared in-app toast: it appears at the top, just below the header, with a red-orange, yellow, or green background (error, info, and success) for about 3 seconds. Error text is white. Info and success text is dark. It does not push the layout. On this page that includes 'Session saved', 'Payment of ₱X recorded', 'Refund of ₱X recorded', 'Added <fee> ₱X', 'Removed <fee> ₱X', 'Area updated', 'Reservation approved', and 'Reservation rejected'. The same toast is used app-wide for other success confirmations (Availability, Areas, fees, rates, staff, profile, accounts, moderation, settings, listing details, and similar). Errors stay on the page. Open walk-ins can have their details edited from a 🟧 pencil icon in the blue header (same as the old Edit details button: only while the walk-in is open; a reservation is not edited here), a fee added, a payment applied, and the session ended. Ending with a balance still due can record that payment or, when allowed, waive the balance with a reason. A finished session that was overpaid, or a cancelled reservation that already had a payment, can record a refund. On a cancelled or rejected reservation, the refundable amount leaves the reservation fee out. Other payments stay refundable. 🟧 **Open Chat** is at the bottom only for sessions booked by a driver (a reservation, including after it has started). It opens that driver's thread. Walk-ins have no button: the driver has no account in the chat.
 
 **Edit details** (`/staff/session-edit`) changes vehicle, plate, times, rate, and note for an open walk-in. A reservation cannot be edited here.
 
-**Apply payment** (`/staff/session-pay`) records cash or another method against the balance, with an optional note. It is hidden for a reservation that is still waiting for approval.
+**Apply payment** (`/staff/session-pay`) records cash or another method against the balance, with an optional note. It is hidden for a reservation. The stay is paid at the location after convert.
 
 **Add fee** (`/staff/session-fee`) lists saved fee presets. 🟧 Tapping one applies it immediately and returns to the Session page (🟧 with an 'Added <fee> ₱X' toast). **+** on the right of the **Saved fee** label opens **Add custom fee** in a bottom sheet (name and amount). A custom fee is stored as an additional charge with no preset; it is not saved as a preset. If there are no saved fees, the screen says to tap + to add a fee. Waiting reservations cannot take a fee. An additional fee can be removed from the session screen while the session is open.
 

@@ -201,6 +201,7 @@ Unit: `src/lib/reservations.test.ts`
 Unit: `src/lib/slideToConfirm.test.ts`
 
 **RESERVE-05.** Open an approved reservation as the driver. **Expect:** copy says to pay within the unpaid window, and **Pay** opens Make Payment. It can be cancelled through the same dialog. After payment, cancel says the reservation fee is non-refundable. A rejected or cancelled request cannot be edited as if it were still waiting.
+Unit: `src/lib/reservations.test.ts`
 
 **RESERVE-06.** As staff, open a waiting request. **Expect:** **Approve for payment** is available. Reject opens a dialog with Slide to reject and Keep it. Cancel, Apply payment, and Add fee are absent until it is approved. Vehicle, plate, times, and rate cannot be edited. The area can be changed. After approval, the unpaid deadline is shown.
 
@@ -220,6 +221,8 @@ Unit: `src/lib/notificationRoute.test.ts`
 **RESERVE-12.** After payment is confirmed, convert the reservation. **Expect:** the stay leaves Reservations and joins Sessions / Active. Occupancy counts it from convert. Cancel is gone. Staff End session as usual.
 
 **RESERVE-13.** Leave an approved reservation unpaid past the payment window, then leave a confirmed reservation past Valid until. **Expect:** each is cancelled automatically. After unpaid cancel, the driver can still attach proof, and staff can convert only after the fee is confirmed. After Valid until cancel, staff can convert with the already confirmed fee. The driver is reminded 5 minutes before each deadline, or when the window starts if it is 5 minutes or less.
+
+**RESERVE-14.** Cancel a reservation after the fee was paid, then open the staff refund. **Expect:** the refundable amount leaves the reservation fee out. Other payments stay refundable.
 
 ## Pricing
 
@@ -250,6 +253,8 @@ Unit: `src/lib/overnight.test.ts`
 
 **PRICE-06.** Turn Free parking on and quote a stay. **Expect:** the price is ₱0 and the breakdown says Free. Overnight and saved rates are not used. The rate list on the Rates screen stays available.
 
+**PRICE-10.** Price an open stay that has run for less than an hour, less than a day, and less than a month. **Expect:** an hourly rate bills at least 1 hour, a daily rate bills at least 1 day, and a monthly rate bills at least 1 month. A reservation quote with no End still shows no stay total.
+
 ## Walk-in sessions and money
 
 **WALKIN-01.** Open Check In for an area. **Expect:** area, vehicle, plate, start defaulting to now, optional end, and a rate of Automatic or a chosen rate. The planned price is shown before save. Saving returns to Availability.
@@ -272,7 +277,7 @@ Unit: `src/lib/walkIn.test.ts`
 **WALKIN-07.** 🟧 Apply a payment for part of the balance, then end the session while a balance remains. **Expect:** cash or another method is recorded, with an optional note. A toast says 'Payment of ₱X recorded' over the Session page. Ending offers to record the remaining payment or, when allowed, waive it with a reason.
 Unit: `src/lib/walkIn.test.ts`
 
-**WALKIN-08.** 🟧 End a session that was overpaid, and cancel a reservation that already had a payment. **Expect:** a refund can be recorded for the extra amount. A toast says 'Refund of ₱X recorded'. The form errors (amount too high, and so on) stay on the page and are not toasts.
+**WALKIN-08.** 🟧 End a session that was overpaid, and cancel a reservation that already had a payment. **Expect:** a refund can be recorded for the extra amount. On a cancelled reservation, the refundable amount leaves the reservation fee out. A toast says 'Refund of ₱X recorded'. The form errors (amount too high, and so on) stay on the page and are not toasts.
 Unit: `src/lib/walkIn.test.ts`
 
 **WALKIN-09.** 🟧 Open Add fee on a session with saved fees. Tap a saved fee. **Expect:** it is applied immediately (no **Add fee** button; no amount or quantity to edit). The Session page reloads with the fee in the balance, and a toast says 'Added <fee> ₱X' (no green banner in the page). Tapping the same fee twice quickly adds it only once.

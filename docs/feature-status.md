@@ -80,7 +80,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | A waiting reservation has no Cancel, Apply payment, or Add fee until it is approved. Apply payment stays hidden until convert                  |
 | 🟢     | After approval, the driver pays and attaches proof. Staff confirm payment, may extend Valid until, and convert to a session                  |
 | 🟢     | Unpaid reservations and reservations past Valid until cancel automatically. The driver is reminded 5 minutes before each deadline            |
-| 🔴     | Reservation fee and a hold that expires                                                                                                        |
+| 🟢     | Reservation fee and a hold that expires                                                                                                        |
 | 🔴     | Automatic no-show release                                                                                                                      |
 
 ## Pricing
@@ -88,7 +88,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | Status | Feature                                                                                                                                                                                           |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🟢     | One price function, `price_stay`, for session quotes, reservation quotes, walk-in quotes, and the Rates preview                                                                                   |
-| 🟢     | Hourly, daily, flat then hourly, and monthly. Monthly prices a stay only when that rate is chosen. A whole peso omits .00                                                                         |
+| 🟢     | Hourly, daily, flat then hourly, and monthly. Monthly prices a stay only when that rate is chosen. A whole peso omits .00. An open stay bills at least 1 hour, 1 day, or 1 month                 |
 | 🟢     | 🟧 Every rate except the default belongs to one area and inherits its vehicle types. Pricing uses the session's area rates, then the default                                                      |
 | 🟢     | 🟧 Rates screen: default on top, then each area's rates. A single area has no extra Rates heading or vehicle line. Add rate is under the list with a plus icon. Price preview is at the bottom, in a bottom sheet with Close on the right of the title and an area choice. The listing name is not shown. Edit is a pencil. Hide archived is not shown. Errors are alerts |
 | 🟢     | 🟧 Location details group rates by area when a listing has 2+ areas; search counts any area's rates that take the vehicle                                                                         |
@@ -112,7 +112,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | 🟧 Add fee: tap a saved preset to apply it, or + for a custom fee in a sheet. Remove an additional fee while the session is open   |
 | 🟢     | 🟧 App-wide success confirmations use one toast: top of the screen, below the header, red-orange, yellow, or green background, ~3s |
 | 🟢     | End session. A remaining balance can be paid or waived with a reason. Staff can waive only when the listing allows it              |
-| 🟢     | Refund an overpaid ended session, or a cancelled reservation that was already paid                                                 |
+| 🟢     | Refund an overpaid ended session, or a cancelled reservation that was already paid. The reservation fee stays non-refundable       |
 | 🟢     | Overdue notification when a scheduled end passes                                                                                   |
 | 🔴     | Shift cash summary per staff                                                                                                       |
 | 🔴     | A QR code for a session, and a scan that opens that session                                                                        |
