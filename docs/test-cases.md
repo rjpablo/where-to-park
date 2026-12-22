@@ -214,8 +214,10 @@ Unit: `src/lib/reservations.test.ts`, `src/lib/reservationPolicy.test.ts`
 **RESERVE-10.** After approval, open Make Payment, attach proof of payment, and submit. **Expect:** Submit stays off until a photo is attached. The instruction and the button both say Attach proof of payment. After submit, reservation details show the receipt thumbnail, and a tap opens it fullscreen. The driver can replace the photo until payment is confirmed.
 Unit: `src/lib/reservations.test.ts`
 
-**RESERVE-11.** As staff, open a reservation with proof submitted, then tap the payment notification. **Expect:** the receipt thumbnail is shown. Confirm payment sets Valid until. Extend Valid until accepts a later time and refuses an earlier one. The payment notification opens the staff session. After confirmation, the driver sees to check in before Valid until.
+**RESERVE-11.** As staff, open a reservation with proof submitted, then tap the payment notification. **Expect:** the receipt thumbnail is shown. Confirm payment sets Valid until. Extend Valid until accepts a later time and refuses an earlier one. Convert to session is available only after payment is confirmed. The payment notification opens the staff session. After confirmation, the driver sees to check in before Valid until.
 Unit: `src/lib/notificationRoute.test.ts`
+
+**RESERVE-12.** After payment is confirmed, convert the reservation. **Expect:** the stay leaves Reservations and joins Sessions / Active. Occupancy counts it from convert. Cancel is gone. Staff End session as usual.
 
 ## Pricing
 

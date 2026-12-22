@@ -83,6 +83,7 @@ export default function SessionScreen() {
   const [waiveNote, setWaiveNote] = React.useState('');
   const [ending, setEnding] = React.useState(false);
   const [confirmingPay, setConfirmingPay] = React.useState(false);
+  const [converting, setConverting] = React.useState(false);
   const [extending, setExtending] = React.useState(false);
   const [extendDate, setExtendDate] = React.useState('');
   const [extendTime, setExtendTime] = React.useState('');
@@ -265,6 +266,23 @@ export default function SessionScreen() {
     }
   };
 
+  const convertReservation = async () => {
+    setConverting(true);
+    setError(null);
+    try {
+      const { data, error: e } = await supabase.rpc('convert_reservation', { p_session_id: id });
+      if (e || data?.error) {
+        setError(reservationErrorMessage(data?.error || e?.message));
+        await load();
+        return;
+      }
+      showToast('Converted to a session', 'success');
+      await load();
+    } finally {
+      setConverting(false);
+    }
+  };
+
   const extendValidity = async () => {
     setExtendError(null);
     const iso = manilaToIso(extendDate, extendTime, 'Valid until');
@@ -355,6 +373,7 @@ export default function SessionScreen() {
     !!s.payment_submitted_at &&
     !s.payment_confirmed_at &&
     (!s.cancelled_at || autoCancelled);
+  const canConvert = reservation && !!s.payment_confirmed_at && (!s.cancelled_at || autoCancelled);
   const canExtend = openReservation && !!s.payment_confirmed_at && !!s.valid_until;
   const open = canEditSession(s);
   // Apply payment (only with a balance) and Add fee: above End session (rj t134u). A
@@ -733,6 +752,17 @@ export default function SessionScreen() {
             onPress={confirmPayment}
             loading={confirmingPay}
             testID="reservation-confirm-payment"
+          />
+        </View>
+      ) : null}
+
+      {canConvert ? (
+        <View style={styles.section} testID="reservation-convert-box">
+          <Button
+            title="Convert to session"
+            onPress={convertReservation}
+            loading={converting}
+            testID="reservation-convert"
           />
         </View>
       ) : null}
