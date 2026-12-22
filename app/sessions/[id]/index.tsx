@@ -2,63 +2,52 @@ import React from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Button } from '../../../src/components/Button';
-import { PaymentReceiptThumb } from '../../../src/components/PaymentReceiptThumb';
-import { PlannedPrice } from '../../../src/components/PlannedPrice';
+import { PaymentProofLink } from '../../../src/components/PaymentReceiptThumb';
+import {
+  AmountDueBlock,
+  DetailSection,
+  InfoLine,
+  ParkingCalcDetails,
+  ParkingStayLine,
+  ReservedBySection,
+  StatusLine,
+} from '../../../src/components/SessionDetailLayout';
 import { SlideToConfirm } from '../../../src/components/SlideToConfirm';
 import { useBottomInset } from '../../../src/hooks/useBottomInset';
-import { embeddedOne } from '../../../src/lib/embed';
 import { firstParam } from '../../../src/lib/params';
 import {
   canDriverCancelReservation,
   canDriverPayReservation,
   driverSessionKind,
   reservationErrorMessage,
+  plannedPriceDetail,
   reservationRateLine,
   sessionScreenTitle,
   type DriverSessionKind,
 } from '../../../src/lib/reservations';
+import {
+  appliedRateAmount,
+  appliedRateCard,
+  appliedRateLabel,
+  reservationFeeListedInCharges,
+  runningAmountLabel,
+  sessionAmountDue,
+  sessionDetailInfoTitle,
+  sessionOtherFeesLabel,
+  sessionParkingFeeLabel,
+  showOtherFees,
+  sessionStayRunning,
+  sessionStatusTone,
+  sessionUserLabel,
+  showReservationValidUntil,
+} from '../../../src/lib/sessionDetail';
 import { VEHICLE_TYPE_LABELS, type VehicleType } from '../../../src/lib/searchFilters';
 import { supabase } from '../../../src/lib/supabase';
 import { theme } from '../../../src/lib/theme';
-import { isReservation } from '../../../src/lib/walkIn';
+import { paymentsDisplay } from '../../../src/lib/walkIn';
 import { showToast } from '../../../src/stores/toastStore';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { formatLocalDateTime, formatPeso } from '../../../src/utils/formatters';
-
-type RateSnapshot = {
-  amount?: number | string | null;
-  rate_id?: string | null;
-  rate_name?: string | null;
-  rate_type?: string | null;
-  hourly_amount?: number | string | null;
-  daily_amount?: number | string | null;
-  monthly_amount?: number | string | null;
-  first_hours?: number | string | null;
-  first_amount?: number | string | null;
-  succeeding_hourly_amount?: number | string | null;
-};
-
-type SessionRow = {
-  id: string;
-  location_id: string;
-  plate: string;
-  vehicle_type: string;
-  started_at: string;
-  scheduled_end_at: string | null;
-  status: string;
-  approval_status: string | null;
-  cancelled_at: string | null;
-  is_reservation: boolean | null;
-  start_asap: boolean | null;
-  reservation_fee: number | string | null;
-  payment_due_at: string | null;
-  payment_submitted_at: string | null;
-  payment_confirmed_at: string | null;
-  valid_until: string | null;
-  auto_cancelled_at: string | null;
-  rate_snapshot: RateSnapshot | null;
-  locations: { name?: string | null } | { name?: string | null }[] | null;
-};
 
 const STATUS: Record<DriverSessionKind, string> = {
   waiting: 'For approval',
@@ -79,65 +68,52 @@ export default function DriverSessionScreen() {
   const id = firstParam(useLocalSearchParams<{ id?: string }>().id);
   const user = useAuthStore((s) => s.user);
   const initialized = useAuthStore((s) => s.initialized);
-  const [row, setRow] = React.useState<SessionRow | null>(null);
-  const [rate, setRate] = React.useState<RateSnapshot | null>(null);
-  const [receiptPath, setReceiptPath] = React.useState<string | null>(null);
+  const [d, setD] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [cancelling, setCancelling] = React.useState(false);
   const [cancelAttempt, setCancelAttempt] = React.useState(0);
   const [cancelOpen, setCancelOpen] = React.useState(false);
+  const [showPayments, setShowPayments] = React.useState(false);
+  const [priceOpen, setPriceOpen] = React.useState(false);
+  const [feesOpen, setFeesOpen] = React.useState(true);
 
   const load = React.useCallback(async () => {
     if (!id || !user) return;
     setLoading(true);
-    const { data, error: fetchError } = await supabase
-      .from('parking_sessions')
-      .select(
-        'id, location_id, plate, vehicle_type, started_at, scheduled_end_at, status, ' +
-        'approval_status, cancelled_at, is_reservation, start_asap, reservation_fee, ' +
-        'payment_due_at, payment_submitted_at, payment_confirmed_at, valid_until, ' +
-        'auto_cancelled_at, rate_snapshot, locations(name)'
-      )
-      .eq('id', id)
-      .eq('driver_id', user.id)
-      .maybeSingle();
-    if (fetchError) setError('Could not open this session.');
-    else {
+    const { data, error: fetchError } = await supabase.rpc('session_details', {
+      p_session_id: id,
+    });
+    if (fetchError || data?.error || data?.session?.driver_id !== user.id) {
+      setError('Could not open this session.');
+      setD(null);
+    } else {
       setError(null);
-      const next = (data as SessionRow | null) ?? null;
-      setRow(next);
-      const snapshot = next?.rate_snapshot;
-      if (snapshot?.rate_id && snapshot.first_amount == null && snapshot.hourly_amount == null) {
-        const { data: rateRow } = await supabase
+      let next = data;
+      if (
+        data.session?.rate_id &&
+        !appliedRateAmount(data.session.set_rate) &&
+        !appliedRateAmount(data.price)
+      ) {
+        const { data: rate } = await supabase
           .from('rates')
-          .select('*')
-          .eq('id', snapshot.rate_id)
+          .select(
+            'name, rate_type, hourly_amount, daily_amount, monthly_amount, first_hours, first_amount, succeeding_hourly_amount'
+          )
+          .eq('id', data.session.rate_id)
           .maybeSingle();
-        setRate(
-          rateRow
-            ? {
-                ...snapshot,
-                rate_name: rateRow.name,
-                rate_type: rateRow.rate_type,
-                hourly_amount: rateRow.hourly_amount,
-                daily_amount: rateRow.daily_amount,
-                monthly_amount: rateRow.monthly_amount,
-                first_hours: rateRow.first_hours,
-                first_amount: rateRow.first_amount,
-                succeeding_hourly_amount: rateRow.succeeding_hourly_amount,
-              }
-            : snapshot
-        );
-      } else {
-        setRate(snapshot ?? null);
+        if (rate) {
+          next = {
+            ...data,
+            session: {
+              ...data.session,
+              set_rate: rate,
+              set_rate_name: data.session.set_rate_name || rate.name,
+            },
+          };
+        }
       }
-      const { data: receipt } = await supabase
-        .from('payment_receipts')
-        .select('storage_path')
-        .eq('session_id', id)
-        .maybeSingle();
-      setReceiptPath(receipt?.storage_path ?? null);
+      setD(next);
     }
     setLoading(false);
   }, [id, user]);
@@ -170,7 +146,7 @@ export default function DriverSessionScreen() {
     await load();
   };
 
-  const reservation = row ? isReservation(row) : false;
+  const reservation = !!d?.session?.reservation;
   React.useEffect(() => {
     navigation.setOptions({ title: sessionScreenTitle(reservation) });
   }, [navigation, reservation]);
@@ -183,7 +159,7 @@ export default function DriverSessionScreen() {
     );
   }
 
-  if (!row) {
+  if (!d?.session) {
     return (
       <View style={[styles.container, styles.centered]} testID="driver-session-missing">
         <Text style={styles.error}>{error || 'Session not found.'}</Text>
@@ -191,15 +167,32 @@ export default function DriverSessionScreen() {
     );
   }
 
+  const row = d.session;
   const kind = driverSessionKind(row);
-  const place = embeddedOne(row.locations)?.name || 'Parking';
   const fee = row.reservation_fee != null ? Number(row.reservation_fee) : null;
   const canPay = canDriverPayReservation(row);
   const canCancel = canDriverCancelReservation(row);
   const paid = !!row.payment_submitted_at || !!row.payment_confirmed_at;
-  const stayTotal = row.rate_snapshot?.amount != null && row.scheduled_end_at;
   const hideStartsNow = reservation && row.start_asap === true;
-  const rateLine = reservationRateLine(rate ?? row.rate_snapshot);
+  const rateLine = reservationRateLine(d.price);
+  const amountDue = sessionAmountDue({
+    reservation,
+    reservationFee: row.reservation_fee,
+    paymentSubmittedAt: row.payment_submitted_at,
+    paymentConfirmedAt: row.payment_confirmed_at,
+    cancelledAt: row.cancelled_at,
+    balance: d.balance,
+  });
+  const payments = d.payments || [];
+  const charges = d.charges || [];
+  const running = sessionStayRunning({
+    reservation,
+    status: row.status,
+    startedAt: row.started_at,
+    endAt: row.end_at,
+    endedAt: row.ended_at,
+    cancelledAt: row.cancelled_at,
+  });
 
   return (
     <ScrollView
@@ -207,77 +200,218 @@ export default function DriverSessionScreen() {
       contentContainerStyle={bottomInset}
       testID="driver-session-ready"
     >
-      <Text style={styles.place} testID="driver-session-place">
-        {place}
-      </Text>
-      <Text style={styles.status} testID="driver-session-status">
-        {STATUS[kind]}
-      </Text>
-      <Text style={styles.plate} testID="driver-session-plate">
-        {row.plate}
-      </Text>
-      <Text style={styles.line}>
-        {VEHICLE_TYPE_LABELS[row.vehicle_type as VehicleType] || row.vehicle_type}
-      </Text>
-      {hideStartsNow ? null : (
-        <Text style={styles.line}>
-          Starts {row.start_asap ? 'Now' : formatLocalDateTime(row.started_at)}
-        </Text>
-      )}
-      {row.scheduled_end_at ? (
-        <Text style={styles.line}>Ends {formatLocalDateTime(row.scheduled_end_at)}</Text>
-      ) : null}
-      {fee != null && fee > 0 ? (
-        <Text style={styles.line} testID="driver-session-fee">
-          Reservation fee: {formatPeso(fee)}
-        </Text>
-      ) : null}
-      {stayTotal ? (
-        <PlannedPrice price={row.rate_snapshot} startOpen testID="driver-session-price" />
-      ) : rateLine ? (
-        <Text style={styles.line} testID="driver-session-rate">
-          Rate: {rateLine}
-        </Text>
-      ) : null}
-      {kind === 'approved' && row.payment_due_at ? (
-        <Text style={styles.note} testID="driver-session-pay-copy">
-          Pay the reservation fee by {formatLocalDateTime(row.payment_due_at)}. The rest is paid at
-          the parking location.
-        </Text>
-      ) : null}
-      {kind === 'payment_submitted' ? (
-        <Text style={styles.note} testID="driver-session-wait-copy">
-          Proof of payment was sent. Wait for the listing to confirm it.
-        </Text>
-      ) : null}
-      {kind === 'ready' && row.valid_until ? (
-        <Text style={styles.note} testID="driver-session-valid-copy">
-          Check in before {formatLocalDateTime(row.valid_until)}, or this reservation will be
-          cancelled.
-        </Text>
-      ) : null}
-      <PaymentReceiptThumb path={receiptPath} testID="driver-session-receipt" />
-      {error ? (
-        <Text style={styles.error} testID="driver-session-error">
-          {error}
-        </Text>
-      ) : null}
-      {canPay ? (
-        <Button
-          title={row.payment_submitted_at ? 'Replace proof of payment' : 'Pay'}
-          onPress={() => router.push(`/sessions/pay/${row.id}` as never)}
-          testID="driver-session-pay"
-          style={{ marginTop: theme.spacing.md }}
+      <AmountDueBlock amount={amountDue} running={running} testID="driver-session-amount-due" />
+
+      <DetailSection title="Computation" testID="driver-session-computation">
+        {(() => {
+          const calc = reservation && !row.end_at ? null : plannedPriceDetail(d.price);
+          const canCalc = !!calc && (calc.lines.length > 0 || !!calc.summary);
+          const applied = appliedRateLabel(
+            appliedRateCard({
+              setRate: row.set_rate,
+              setRateName: row.set_rate_name,
+              price: d.price,
+            })
+          );
+          const canToggle = canCalc || !!applied;
+          return (
+            <>
+              {reservation && !row.end_at ? (
+                <>
+                  {rateLine ? (
+                    <Text style={styles.line} testID="driver-session-rate">
+                      Rate: {rateLine}
+                    </Text>
+                  ) : null}
+                  {applied ? (
+                    <Text style={styles.meta} testID="driver-session-set-rate">
+                      Applied rate: {applied}
+                    </Text>
+                  ) : null}
+                </>
+              ) : d.parking != null ? (
+                <>
+                  <ParkingStayLine
+                    label={reservation ? 'Planned stay' : sessionParkingFeeLabel()}
+                    amountText={runningAmountLabel(formatPeso(d.parking), running)}
+                    canToggle={canToggle}
+                    open={priceOpen}
+                    onToggle={() => setPriceOpen((v) => !v)}
+                    testID="driver-session-parking"
+                    toggleTestID="driver-session-price-toggle"
+                  />
+                  {canToggle && priceOpen ? (
+                    <>
+                      {applied ? (
+                        <Text style={styles.meta} testID="driver-session-set-rate">
+                          Applied rate: {applied}
+                        </Text>
+                      ) : null}
+                      {canCalc && calc ? (
+                        <ParkingCalcDetails
+                          summary={calc.summary}
+                          lines={calc.lines}
+                          testID="driver-session-price"
+                        />
+                      ) : null}
+                    </>
+                  ) : null}
+                </>
+              ) : null}
+            </>
+          );
+        })()}
+        {showOtherFees(charges) ? (
+          <View testID="driver-session-fees">
+            <ParkingStayLine
+              label={sessionOtherFeesLabel()}
+              amountText={formatPeso(d.extra_fees)}
+              canToggle
+              open={feesOpen}
+              onToggle={() => setFeesOpen((v) => !v)}
+              testID="driver-session-extra"
+              toggleTestID="driver-session-extra-toggle"
+            />
+            {feesOpen
+              ? charges.map((c: any) => (
+                  <Text key={c.id} style={styles.meta}>
+                    {c.description}: {formatPeso(c.amount)}
+                  </Text>
+                ))
+              : null}
+          </View>
+        ) : null}
+        {fee != null && fee > 0 && !reservationFeeListedInCharges(charges) ? (
+          <Text style={styles.line} testID="driver-session-fee">
+            Reservation fee: {formatPeso(fee)}
+          </Text>
+        ) : null}
+        {paymentsDisplay(payments) === 'collapsible' ? (
+          <Text
+            style={styles.line}
+            onPress={() => setShowPayments((v) => !v)}
+            testID="driver-session-paid"
+          >
+            Paid: {formatPeso(d.paid)} {showPayments ? '▾ Hide' : `▸ ${payments.length} payments`}
+          </Text>
+        ) : (
+          <Text style={styles.line} testID="driver-session-paid">
+            Paid: {formatPeso(d.paid)}
+          </Text>
+        )}
+        {paymentsDisplay(payments) === 'single' ||
+        (paymentsDisplay(payments) === 'collapsible' && showPayments)
+          ? payments.map((p: any, i: number) => (
+              <View key={p.id} style={styles.paymentLine} testID={`driver-payment-row-${i}`}>
+                <Text style={styles.meta}>
+                  {p.direction === 'refund' ? 'Refund −' : ''}
+                  {formatPeso(p.amount)} · {formatLocalDateTime(p.received_at)}
+                  {p.note ? ` · ${p.note}` : ''}
+                </Text>
+                <PaymentProofLink path={p.receipt_path} testID={`driver-payment-proof-${i}`} />
+              </View>
+            ))
+          : null}
+      </DetailSection>
+
+      <DetailSection title={sessionDetailInfoTitle(reservation)} testID="driver-session-info">
+        <InfoLine label="Listing" value={row.location_name || 'Parking'} testID="driver-session-place" />
+        <StatusLine
+          value={STATUS[kind]}
+          tone={sessionStatusTone({
+            reservation,
+            approvalStatus: row.approval_status,
+            cancelledAt: row.cancelled_at,
+            paymentConfirmedAt: row.payment_confirmed_at,
+            paymentSubmittedAt: row.payment_submitted_at,
+            status: row.status,
+          })}
+          testID="driver-session-status"
         />
-      ) : null}
-      <Button
-        title="Open Chat"
-        icon="chatbubble-outline"
-        variant="outline"
-        onPress={() => router.push(`/chat/${row.location_id}` as never)}
-        testID="driver-session-chat"
-        style={styles.chat}
+        {hideStartsNow ? null : (
+          <InfoLine
+            label="Start"
+            value={row.start_asap ? 'Now' : formatLocalDateTime(row.started_at)}
+          />
+        )}
+        {row.end_at ? <InfoLine label="End" value={formatLocalDateTime(row.end_at)} /> : null}
+        {showReservationValidUntil(row.is_reservation, row.valid_until) ? (
+          <InfoLine
+            label="Valid until"
+            value={formatLocalDateTime(row.valid_until)}
+            testID="driver-session-valid-until"
+          />
+        ) : null}
+        {kind === 'approved' && row.payment_due_at ? (
+          <Text style={styles.note} testID="driver-session-pay-copy">
+            Pay the reservation fee by {formatLocalDateTime(row.payment_due_at)}. The rest is paid at
+            the parking location.
+          </Text>
+        ) : null}
+        {kind === 'payment_submitted' ? (
+          <Text style={styles.note} testID="driver-session-wait-copy">
+            Proof of payment was sent. Wait for the listing to confirm it.
+          </Text>
+        ) : null}
+        {kind === 'ready' && row.valid_until ? (
+          <Text style={styles.note} testID="driver-session-valid-copy">
+            Check in before {formatLocalDateTime(row.valid_until)}, or this reservation will be
+            cancelled.
+          </Text>
+        ) : null}
+      </DetailSection>
+
+      <ReservedBySection
+        userLabel={sessionUserLabel(row.driver_name || user.display_name, false)}
+        avatarUrl={user.avatar_url}
+        vehicleType={row.vehicle_type}
+        vehicleLabel={VEHICLE_TYPE_LABELS[row.vehicle_type as VehicleType] || row.vehicle_type}
+        plate={row.plate}
+        plateTestID="driver-session-plate"
+        testID="driver-session-reserved-by"
       />
+
+      <View style={styles.actions} testID="driver-session-actions">
+        {error ? (
+          <Text style={styles.error} testID="driver-session-error">
+            {error}
+          </Text>
+        ) : null}
+        {canPay ? (
+          <Button
+            title={row.payment_submitted_at ? 'Replace proof of payment' : 'Pay'}
+            onPress={() => router.push(`/sessions/pay/${row.id}` as never)}
+            testID="driver-session-pay"
+          />
+        ) : null}
+        <Button
+          title="Open Chat"
+          icon="chatbubble-outline"
+          variant="outline"
+          onPress={() => router.push(`/chat/${row.location_id}` as never)}
+          testID="driver-session-chat"
+          style={styles.action}
+        />
+        {kind === 'waiting' ? (
+          <Button
+            title="Edit reservation"
+            variant="outline"
+            onPress={() => router.push(`/reserve/${row.location_id}?session=${row.id}` as never)}
+            testID="driver-session-edit"
+            style={styles.action}
+          />
+        ) : null}
+        {canCancel ? (
+          <Button
+            title="Cancel reservation"
+            variant="danger"
+            onPress={() => setCancelOpen(true)}
+            style={styles.action}
+            testID="driver-session-cancel"
+          />
+        ) : null}
+      </View>
+
       <Modal
         visible={cancelOpen}
         transparent
@@ -311,24 +445,6 @@ export default function DriverSessionScreen() {
           </View>
         </View>
       </Modal>
-      {kind === 'waiting' ? (
-        <Button
-          title="Edit reservation"
-          variant="outline"
-          onPress={() => router.push(`/reserve/${row.location_id}?session=${row.id}` as never)}
-          testID="driver-session-edit"
-          style={{ marginTop: theme.spacing.md }}
-        />
-      ) : null}
-      {canCancel ? (
-        <Button
-          title="Cancel reservation"
-          variant="danger"
-          onPress={() => setCancelOpen(true)}
-          style={{ marginTop: theme.spacing.md }}
-          testID="driver-session-cancel"
-        />
-      ) : null}
     </ScrollView>
   );
 }
@@ -337,22 +453,24 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
-    paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.lg,
   },
   centered: { alignItems: 'center', justifyContent: 'center' },
-  place: { ...theme.typography.h3, color: theme.colors.text.primary },
-  status: {
-    ...theme.typography.bodySmall,
-    color: theme.colors.text.secondary,
-    marginTop: theme.spacing.xs,
-    marginBottom: theme.spacing.md,
-  },
-  plate: { ...theme.typography.h2, color: theme.colors.text.primary },
   line: {
     ...theme.typography.body,
     color: theme.colors.text.primary,
     marginTop: theme.spacing.xs,
+  },
+  meta: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.text.secondary,
+    marginTop: 2,
+  },
+  paymentLine: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginTop: 2,
   },
   note: {
     ...theme.typography.bodySmall,
@@ -362,13 +480,18 @@ const styles = StyleSheet.create({
   error: {
     ...theme.typography.bodySmall,
     color: theme.colors.danger,
-    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
-  chat: { marginTop: theme.spacing.lg },
+  actions: {
+    marginHorizontal: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
+  action: { marginTop: theme.spacing.sm },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'center',
+    padding: theme.spacing.lg,
   },
   dialog: {
     backgroundColor: theme.colors.background,

@@ -12,7 +12,16 @@ import {
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { FilterDropdown } from '../../src/components/FilterDropdown';
-import { PaymentReceiptThumb } from '../../src/components/PaymentReceiptThumb';
+import { PaymentProofLink } from '../../src/components/PaymentReceiptThumb';
+import {
+  AmountDueBlock,
+  DetailSection,
+  InfoLine,
+  ParkingCalcDetails,
+  ParkingStayLine,
+  ReservedBySection,
+  StatusLine,
+} from '../../src/components/SessionDetailLayout';
 import { SlideToConfirm } from '../../src/components/SlideToConfirm';
 import { AREA_SELECT, areaAllowsVehicle, sortAreas, type Area } from '../../src/lib/areas';
 import {
@@ -30,7 +39,6 @@ import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   balanceToSettle,
-  isNegativeBalance,
   canApplyPayment,
   canEditSession,
   canEditSessionDetails,
@@ -39,10 +47,25 @@ import {
   sessionReturnRoute,
   walkInErrorMessage,
   type PaymentMethod,
-  setRateLabel,
 } from '../../src/lib/walkIn';
 import { VEHICLE_TYPE_LABELS, type VehicleType } from '../../src/lib/searchFilters';
-import { Ionicons } from '@expo/vector-icons';
+import {
+  appliedRateAmount,
+  appliedRateCard,
+  appliedRateLabel,
+  reservationFeeListedInCharges,
+  runningAmountLabel,
+  sessionAmountDue,
+  sessionDetailInfoTitle,
+  sessionOtherFeesLabel,
+  sessionParkingFeeLabel,
+  showOtherFees,
+  sessionStayRunning,
+  sessionStatusTone,
+  sessionUserLabel,
+  showReservationValidUntil,
+  staffSessionStatusLabel,
+} from '../../src/lib/sessionDetail';
 import { formatLocalDateTime, formatPeso } from '../../src/utils/formatters';
 
 // One session (opened from Active Sessions or the Availability Sessions tab): see the amount
@@ -77,7 +100,8 @@ export default function SessionScreen() {
   const [rejecting, setRejecting] = React.useState(false);
   const [rejectAttempt, setRejectAttempt] = React.useState(0);
   const [rejectOpen, setRejectOpen] = React.useState(false);
-  const [priceOpen, setPriceOpen] = React.useState(true);
+  const [priceOpen, setPriceOpen] = React.useState(false);
+  const [feesOpen, setFeesOpen] = React.useState(true);
   const [payMethod, setPayMethod] = React.useState<PaymentMethod>('cash');
   const [payNote, setPayNote] = React.useState('');
   const [payError, setPayError] = React.useState<string | null>(null);
@@ -87,6 +111,7 @@ export default function SessionScreen() {
   const [ending, setEnding] = React.useState(false);
   const [confirmingPay, setConfirmingPay] = React.useState(false);
   const [converting, setConverting] = React.useState(false);
+  const [driverAvatar, setDriverAvatar] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     if (!id) return;
@@ -96,7 +121,41 @@ export default function SessionScreen() {
       return;
     }
     setError(null);
-    setD(data);
+    let next = data;
+    if (
+      data.session?.rate_id &&
+      !appliedRateAmount(data.session.set_rate) &&
+      !appliedRateAmount(data.price)
+    ) {
+      const { data: rate } = await supabase
+        .from('rates')
+        .select(
+          'name, rate_type, hourly_amount, daily_amount, monthly_amount, first_hours, first_amount, succeeding_hourly_amount'
+        )
+        .eq('id', data.session.rate_id)
+        .maybeSingle();
+      if (rate) {
+        next = {
+          ...data,
+          session: {
+            ...data.session,
+            set_rate: rate,
+            set_rate_name: data.session.set_rate_name || rate.name,
+          },
+        };
+      }
+    }
+    setD(next);
+    if (data.session?.driver_id) {
+      const { data: profile } = await supabase
+        .from('public_profiles')
+        .select('avatar_url')
+        .eq('id', data.session.driver_id)
+        .maybeSingle();
+      setDriverAvatar(profile?.avatar_url ?? null);
+    } else {
+      setDriverAvatar(null);
+    }
     const { data: areaRows } = await supabase
       .from('areas')
       .select(AREA_SELECT)
@@ -372,96 +431,104 @@ export default function SessionScreen() {
         />
       </View>
     ) : null;
+  const amountDue = sessionAmountDue({
+    reservation,
+    reservationFee: s.reservation_fee,
+    paymentSubmittedAt: s.payment_submitted_at,
+    paymentConfirmedAt: s.payment_confirmed_at,
+    cancelledAt: s.cancelled_at,
+    balance: d.balance,
+  });
+  const statusLabel = staffSessionStatusLabel({
+    reservation,
+    approvalStatus: s.approval_status,
+    cancelledAt: s.cancelled_at,
+    paymentConfirmedAt: s.payment_confirmed_at,
+    paymentSubmittedAt: s.payment_submitted_at,
+    status: s.status,
+  });
+  const hideStartsNow = reservation && s.start_asap === true;
+  const running = sessionStayRunning({
+    reservation,
+    status: s.status,
+    startedAt: s.started_at,
+    endAt: s.end_at,
+    endedAt: s.ended_at,
+    cancelledAt: s.cancelled_at,
+  });
   return (
     <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="session-ready">
-      <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <Text style={[styles.plate, { flex: 1 }]} testID="session-plate">
-            {s.plate}
-          </Text>
-          {canEditSessionDetails(s) ? (
-            <TouchableOpacity
-              onPress={openEdit}
-              accessibilityRole="button"
-              accessibilityLabel="Edit details"
-              hitSlop={8}
-              style={styles.headerEdit}
-              testID="session-edit"
-            >
-              <Ionicons name="pencil" size={22} color="#fff" />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-        <Text style={styles.headerMeta}>
-          {VEHICLE_TYPE_LABELS[s.vehicle_type as VehicleType] || s.vehicle_type} · {s.location_name}
-          {s.area_name ? ` (${s.area_name})` : ''} ·{' '}
-          {s.approval_status === 'rejected'
-            ? `Reservation rejected ${formatLocalDateTime(s.cancelled_at)}`
-            : s.cancelled_at
-              ? `Reservation cancelled ${formatLocalDateTime(s.cancelled_at)}`
-              : reservation && s.approval_status === 'pending'
-                ? `For approval · starts ${s.start_asap ? 'Now' : formatLocalDateTime(s.started_at)}`
-                : reservation && s.payment_confirmed_at
-                  ? `Ready to check in${s.valid_until ? ` · valid until ${formatLocalDateTime(s.valid_until)}` : ''}`
-                  : reservation && s.payment_submitted_at
-                    ? 'Payment submitted'
-                    : reservation && s.approval_status === 'approved'
-                      ? `Approved for payment${s.payment_due_at ? ` · pay by ${formatLocalDateTime(s.payment_due_at)}` : ''}`
-                      : reservation
-                        ? `Reservation · starts ${s.start_asap ? 'Now' : formatLocalDateTime(s.started_at)}`
-                        : s.status === 'overdue'
-                          ? 'Overdue'
-                          : ended
-                            ? `Ended ${formatLocalDateTime(s.ended_at)}`
-                            : 'Active'}
-        </Text>
-      </View>
+      <AmountDueBlock amount={amountDue} running={running} />
 
-      <View style={styles.section} testID="session-balance-box">
-        {reservation && !s.end_at ? (
-          <Text style={styles.row} testID="session-rate">
-            Rate: {reservationRateLine(d.price) || 'Rate'}
-          </Text>
-        ) : (
-          <Text style={styles.row}>
-            {reservation ? 'Planned stay' : 'Parking'}: {formatPeso(d.parking)}
-          </Text>
-        )}
-        {setRateLabel(s) ? (
-          <Text style={styles.meta} testID="session-set-rate">
-            Set rate: {setRateLabel(s)}
-          </Text>
-        ) : null}
+      <DetailSection title="Computation" testID="session-balance-box">
         {(() => {
           const calc = reservation && !s.end_at ? null : plannedPriceDetail(d.price);
           const canCalc = !!calc && (calc.lines.length > 0 || !!calc.summary);
-          if (!canCalc || !calc) return null;
+          const applied = appliedRateLabel(
+            appliedRateCard({
+              setRate: s.set_rate,
+              setRateName: s.set_rate_name,
+              price: d.price,
+            })
+          );
+          const canToggle = canCalc || !!applied;
+          const untilText =
+            reservation || !d.price?.until
+              ? null
+              : d.price?.until_now
+                ? `Up to now (${formatLocalDateTime(d.price.until)})`
+                : `To ${formatLocalDateTime(d.price.until)}`;
+          const nested = (
+            <>
+              {applied ? (
+                <Text style={styles.meta} testID="session-set-rate">
+                  Applied rate: {applied}
+                </Text>
+              ) : null}
+              {canCalc && calc ? (
+                <ParkingCalcDetails
+                  summary={calc.summary}
+                  lines={calc.lines}
+                  untilText={untilText}
+                  testID="session-price-calc"
+                  lineTestID="session-part"
+                  untilTestID="session-price-detail"
+                />
+              ) : null}
+              {!canCalc && untilText ? (
+                <Text style={styles.meta} testID="session-price-detail">
+                  {untilText}
+                </Text>
+              ) : null}
+            </>
+          );
           return (
             <>
-              <TouchableOpacity
-                onPress={() => setPriceOpen((v) => !v)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: priceOpen }}
-                testID="session-price-toggle"
-              >
-                <Text style={styles.toggle}>
-                  {priceOpen ? '▾ Hide calculation' : '▸ How this is calculated'}
-                </Text>
-              </TouchableOpacity>
-              {priceOpen ? (
-                <View testID="session-price-calc">
-                  {calc.summary ? <Text style={styles.meta}>{calc.summary}</Text> : null}
-                  {calc.lines.map((line, i) => (
-                    <Text
-                      key={`${line.label}-${i}`}
-                      style={styles.meta}
-                      testID={`session-part-${i}`}
-                    >
-                      {line.label} · {formatPeso(line.amount)}
+              {reservation && !s.end_at ? (
+                <>
+                  <Text style={styles.row} testID="session-rate">
+                    Rate: {reservationRateLine(d.price) || 'Rate'}
+                  </Text>
+                  {applied ? (
+                    <Text style={styles.meta} testID="session-set-rate">
+                      Applied rate: {applied}
                     </Text>
-                  ))}
-                </View>
-              ) : null}
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <ParkingStayLine
+                    label={reservation ? 'Planned stay' : sessionParkingFeeLabel()}
+                    amountText={runningAmountLabel(formatPeso(d.parking), running && !reservation)}
+                    canToggle={canToggle}
+                    open={priceOpen}
+                    onToggle={() => setPriceOpen((v) => !v)}
+                    testID="session-parking"
+                    toggleTestID="session-price-toggle"
+                  />
+                  {canToggle && priceOpen ? nested : null}
+                </>
+              )}
             </>
           );
         })()}
@@ -471,19 +538,19 @@ export default function SessionScreen() {
             the active rates in effect.
           </Text>
         ) : null}
-        {reservation ? null : (
-          <Text style={styles.meta} testID="session-price-detail">
-            {d.price?.until_now
-              ? `Up to now (${formatLocalDateTime(d.price.until)})`
-              : `To ${formatLocalDateTime(d.price?.until)}`}
-          </Text>
-        )}
-        {d.charges.length ? (
+        {showOtherFees(d.charges) ? (
           <View testID="session-fees">
-            <Text style={styles.row} testID="session-extra">
-              Extra fees: {formatPeso(d.extra_fees)}
-            </Text>
-            {d.charges.map((c: any) => {
+            <ParkingStayLine
+              label={sessionOtherFeesLabel()}
+              amountText={formatPeso(d.extra_fees)}
+              canToggle
+              open={feesOpen}
+              onToggle={() => setFeesOpen((v) => !v)}
+              testID="session-extra"
+              toggleTestID="session-extra-toggle"
+            />
+            {feesOpen
+              ? d.charges.map((c: any) => {
               const removable = open && !pendingApproval && c.type === 'additional_fee';
               return (
                 <View key={c.id}>
@@ -538,7 +605,8 @@ export default function SessionScreen() {
                   ) : null}
                 </View>
               );
-            })}
+            })
+              : null}
           </View>
         ) : null}
         {paymentsDisplay(d.payments) === 'collapsible' ? (
@@ -564,17 +632,16 @@ export default function SessionScreen() {
         (paymentsDisplay(d.payments) === 'collapsible' && showPayments) ? (
           <View testID="session-payment-list">
             {d.payments.map((p: any, i: number) => (
-              <Text
-                key={p.id}
-                style={[styles.paymentRow, p.direction === 'refund' && styles.refundRow]}
-                testID={`payment-row-${i}`}
-              >
-                {p.direction === 'refund' ? 'Refund −' : ''}
-                {formatPeso(p.amount)} ·{' '}
-                {PAYMENT_METHOD_LABELS[p.method as PaymentMethod] || p.method} ·{' '}
-                {formatLocalDateTime(p.received_at)} · {p.recorded_by}
-                {p.note ? ` · ${p.note}` : ''}
-              </Text>
+              <View key={p.id} style={styles.paymentLine} testID={`payment-row-${i}`}>
+                <Text style={[styles.paymentRow, p.direction === 'refund' && styles.refundRow]}>
+                  {p.direction === 'refund' ? 'Refund −' : ''}
+                  {formatPeso(p.amount)} ·{' '}
+                  {PAYMENT_METHOD_LABELS[p.method as PaymentMethod] || p.method} ·{' '}
+                  {formatLocalDateTime(p.received_at)} · {p.recorded_by}
+                  {p.note ? ` · ${p.note}` : ''}
+                </Text>
+                <PaymentProofLink path={p.receipt_path} testID={`payment-proof-${i}`} />
+              </View>
             ))}
           </View>
         ) : null}
@@ -588,19 +655,87 @@ export default function SessionScreen() {
             Waived: {formatPeso(d.waived)}
           </Text>
         ) : null}
-        <Text
-          style={[styles.balance, isNegativeBalance(d.balance) && styles.negative]}
-          testID="session-balance"
-        >
-          Balance: {formatPeso(d.balance)}
-        </Text>
-      </View>
+        {s.reservation_fee != null && !reservationFeeListedInCharges(d.charges) ? (
+          <Text style={styles.row} testID="reservation-fee-box">
+            Reservation fee: {formatPeso(s.reservation_fee)}
+          </Text>
+        ) : null}
+      </DetailSection>
 
-      {open && reservation && !pendingApproval ? (
-        <View style={{ marginHorizontal: theme.spacing.md }}>{moneyButtons}</View>
-      ) : null}
+      <DetailSection title={sessionDetailInfoTitle(reservation)} testID="session-info">
+        <InfoLine label="Listing" value={s.location_name} />
+        {s.area_name && !openReservation ? <InfoLine label="Area" value={s.area_name} /> : null}
+        <StatusLine
+          value={statusLabel}
+          tone={sessionStatusTone({
+            reservation,
+            approvalStatus: s.approval_status,
+            cancelledAt: s.cancelled_at,
+            paymentConfirmedAt: s.payment_confirmed_at,
+            paymentSubmittedAt: s.payment_submitted_at,
+            status: s.status,
+          })}
+        />
+        {hideStartsNow ? null : (
+          <InfoLine
+            label="Start"
+            value={s.start_asap ? 'Now' : formatLocalDateTime(s.started_at)}
+          />
+        )}
+        {s.end_at ? <InfoLine label="End" value={formatLocalDateTime(s.end_at)} /> : null}
+        {s.payment_due_at && !s.payment_submitted_at ? (
+          <Text style={styles.meta}>Pay by {formatLocalDateTime(s.payment_due_at)}</Text>
+        ) : null}
+        {showReservationValidUntil(s.is_reservation, s.valid_until) ? (
+          <InfoLine
+            label="Valid until"
+            value={formatLocalDateTime(s.valid_until)}
+            testID="reservation-valid-until"
+          />
+        ) : null}
+        {autoCancelled ? (
+          <Text style={styles.meta} testID="reservation-auto-cancelled">
+            {s.payment_confirmed_at
+              ? 'This reservation was cancelled automatically. Convert it to start the session.'
+              : 'This reservation was cancelled automatically. The fee was not confirmed, so it cannot be converted.'}
+          </Text>
+        ) : null}
+        {openReservation ? (
+          <View testID="reservation-area">
+            <FilterDropdown
+              label="Area"
+              value={s.area_id}
+              options={areas
+                .filter((a) => a.id === s.area_id || areaAllowsVehicle(a, s.vehicle_type))
+                .map((a) => ({ value: a.id, label: a.name }))}
+              onChange={(value) => {
+                if (value) changeArea(value);
+              }}
+              highlightActive={false}
+              style={styles.areaDropdown}
+              testID="reservation-area-picker"
+            />
+            {areaError ? (
+              <Text style={styles.error} testID="reservation-area-error">
+                {areaError}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+      </DetailSection>
+
+      <ReservedBySection
+        userLabel={sessionUserLabel(s.driver_name, !s.driver_id)}
+        avatarUrl={driverAvatar}
+        vehicleType={s.vehicle_type}
+        vehicleLabel={VEHICLE_TYPE_LABELS[s.vehicle_type as VehicleType] || s.vehicle_type}
+        plate={s.plate}
+        testID="session-reserved-by"
+      />
+
+      <View style={styles.actions} testID="session-actions">
       {ended && Number(d.refundable) > 0 ? (
-        <View style={styles.section} testID="session-payments">
+        <View testID="session-payments">
           <View testID="refund-box">
             <Text style={styles.label}>
               Refund (up to {formatPeso(d.refundable)}
@@ -654,55 +789,10 @@ export default function SessionScreen() {
         </View>
       ) : null}
 
-      {s.reservation_fee != null ? (
-        <View style={styles.section} testID="reservation-fee-box">
-          <Text style={styles.row}>Reservation fee: {formatPeso(s.reservation_fee)}</Text>
-          {s.payment_due_at && !s.payment_submitted_at ? (
-            <Text style={styles.meta}>Pay by {formatLocalDateTime(s.payment_due_at)}</Text>
-          ) : null}
-          {s.valid_until ? (
-            <Text style={styles.meta} testID="reservation-valid-until">
-              Valid until {formatLocalDateTime(s.valid_until)}
-            </Text>
-          ) : null}
-          {autoCancelled ? (
-            <Text style={styles.meta} testID="reservation-auto-cancelled">
-              {s.payment_confirmed_at
-                ? 'This reservation was cancelled automatically. Convert it to start the session.'
-                : 'This reservation was cancelled automatically. The fee was not confirmed, so it cannot be converted.'}
-            </Text>
-          ) : null}
-          <PaymentReceiptThumb path={s.receipt_path} testID="reservation-receipt" />
-        </View>
-      ) : null}
-
-      {openReservation ? (
-        <View style={styles.section} testID="reservation-area">
-          <Text style={styles.heading}>Area</Text>
-          <FilterDropdown
-            label="Area"
-            value={s.area_id}
-            options={areas
-              .filter((a) => a.id === s.area_id || areaAllowsVehicle(a, s.vehicle_type))
-              .map((a) => ({ value: a.id, label: a.name }))}
-            onChange={(value) => {
-              if (value) changeArea(value);
-            }}
-            highlightActive={false}
-            style={styles.areaDropdown}
-            testID="reservation-area-picker"
-          />
-          {areaError ? (
-            <Text style={styles.error} testID="reservation-area-error">
-              {areaError}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
+      {open && reservation && !pendingApproval ? moneyButtons : null}
 
       {pendingApproval ? (
-        <View style={styles.section} testID="reservation-approval">
-          <Text style={styles.heading}>For approval</Text>
+        <View testID="reservation-approval">
           {s.same_plate_overlap ? (
             <Text style={styles.error} testID="same-plate-overlap">
               This reservation overlaps another reservation for the same plate (
@@ -728,7 +818,7 @@ export default function SessionScreen() {
       ) : null}
 
       {canConfirmPay ? (
-        <View style={styles.section} testID="reservation-confirm-pay">
+        <View testID="reservation-confirm-pay" style={styles.actionGap}>
           <Button
             title="Confirm payment"
             onPress={confirmPayment}
@@ -739,7 +829,7 @@ export default function SessionScreen() {
       ) : null}
 
       {canConvert ? (
-        <View style={styles.section} testID="reservation-convert-box">
+        <View testID="reservation-convert-box" style={styles.actionGap}>
           <Button
             title="Convert to session"
             onPress={convertReservation}
@@ -750,7 +840,7 @@ export default function SessionScreen() {
       ) : null}
 
       {openReservation && !pendingApproval ? (
-        <View style={styles.section} testID="reservation-cancel-box">
+        <View testID="reservation-cancel-box" style={styles.actionGap}>
           <Button
             title="Cancel reservation"
             variant="danger"
@@ -759,6 +849,82 @@ export default function SessionScreen() {
           />
         </View>
       ) : null}
+
+      {!ended && !reservation ? moneyButtons : null}
+      {canEditSessionDetails(s) ? (
+        <Button
+          title="Edit details"
+          variant="outline"
+          onPress={openEdit}
+          testID="session-edit"
+          style={styles.actionGap}
+        />
+      ) : null}
+
+      {!ended && !reservation ? (
+        <View testID="session-end-box" style={styles.actionGap}>
+          {endError ? (
+            <View testID="end-blocked">
+              <Text style={styles.error}>{endError.text}</Text>
+              {endError.balance > 0 ? (
+                <Button
+                  title={`Apply payment of ${formatPeso(endError.balance)}`}
+                  size="small"
+                  onPress={() => openPay(endError.balance)}
+                  testID="end-pay-shortcut"
+                />
+              ) : null}
+              {endError.balance > 0 && d.can_waive ? (
+                <>
+                  <TextInput
+                    style={[styles.input, { marginTop: theme.spacing.sm }]}
+                    value={waiveNote}
+                    onChangeText={setWaiveNote}
+                    placeholder="Or waive it: reason"
+                    testID="waive-note"
+                  />
+                  <Button
+                    title="Waive balance and end"
+                    size="small"
+                    variant="outline"
+                    onPress={() => end(true)}
+                    disabled={!waiveNote.trim()}
+                    testID="waive-end"
+                    style={{ marginTop: theme.spacing.sm }}
+                  />
+                </>
+              ) : null}
+            </View>
+          ) : null}
+          <Button
+            title="End session"
+            variant="danger"
+            onPress={() => end(false)}
+            loading={ending}
+            testID="session-end"
+            style={{ marginTop: theme.spacing.sm }}
+          />
+        </View>
+      ) : null}
+
+      {error ? (
+        <Text style={styles.error} testID="session-error">
+          {error}
+        </Text>
+      ) : null}
+      {/* PAD-11: walk-ins have no driver account, so Open Chat is only for sessions
+          booked by a driver (driver_id is set on reservations, never on walk-ins). */}
+      {s.driver_id ? (
+        <Button
+          title="Open Chat"
+          icon="chatbubble-outline"
+          variant="outline"
+          onPress={() => router.push(`/chat/${s.location_id}?driverId=${s.driver_id}` as never)}
+          testID="session-chat"
+          style={styles.actionGap}
+        />
+      ) : null}
+      </View>
       <Modal
         visible={rejectOpen}
         transparent
@@ -831,76 +997,6 @@ export default function SessionScreen() {
           </View>
         </View>
       </Modal>
-
-      {!ended && !reservation ? (
-        <View style={styles.section} testID="session-end-box">
-          <Text style={styles.heading}>End session</Text>
-          <Text style={styles.meta}>
-            The amount is worked out at the end time, or now if there is no end. Any balance must be
-            settled first.
-          </Text>
-          {endError ? (
-            <View testID="end-blocked">
-              <Text style={styles.error}>{endError.text}</Text>
-              {endError.balance > 0 ? (
-                <Button
-                  title={`Apply payment of ${formatPeso(endError.balance)}`}
-                  size="small"
-                  onPress={() => openPay(endError.balance)}
-                  testID="end-pay-shortcut"
-                />
-              ) : null}
-              {endError.balance > 0 && d.can_waive ? (
-                <>
-                  <TextInput
-                    style={[styles.input, { marginTop: theme.spacing.sm }]}
-                    value={waiveNote}
-                    onChangeText={setWaiveNote}
-                    placeholder="Or waive it: reason"
-                    testID="waive-note"
-                  />
-                  <Button
-                    title="Waive balance and end"
-                    size="small"
-                    variant="outline"
-                    onPress={() => end(true)}
-                    disabled={!waiveNote.trim()}
-                    testID="waive-end"
-                    style={{ marginTop: theme.spacing.sm }}
-                  />
-                </>
-              ) : null}
-            </View>
-          ) : null}
-          {moneyButtons}
-          <Button
-            title="End session"
-            variant="danger"
-            onPress={() => end(false)}
-            loading={ending}
-            testID="session-end"
-            style={{ marginTop: theme.spacing.sm }}
-          />
-        </View>
-      ) : null}
-
-      {error ? (
-        <Text style={styles.error} testID="session-error">
-          {error}
-        </Text>
-      ) : null}
-      {/* PAD-11: walk-ins have no driver account, so Open Chat is only for sessions
-          booked by a driver (driver_id is set on reservations, never on walk-ins). */}
-      {s.driver_id ? (
-        <Button
-          title="Open Chat"
-          icon="chatbubble-outline"
-          variant="outline"
-          onPress={() => router.push(`/chat/${s.location_id}?driverId=${s.driver_id}` as never)}
-          testID="session-chat"
-          style={styles.chat}
-        />
-      ) : null}
     </ScrollView>
   );
 }
@@ -929,6 +1025,11 @@ const styles = StyleSheet.create({
     marginHorizontal: theme.spacing.md,
     marginBottom: theme.spacing.lg,
   },
+  actions: {
+    marginHorizontal: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
+  actionGap: { marginTop: theme.spacing.sm },
   action: { flex: 1 },
   moneyRow: {
     flexDirection: 'row',
@@ -962,11 +1063,18 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
   },
   toggle: { ...theme.typography.bodySmall, color: theme.colors.primary, fontWeight: '600' },
+  paymentLine: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginTop: 2,
+    paddingLeft: theme.spacing.sm,
+  },
   paymentRow: {
     ...theme.typography.bodySmall,
     color: theme.colors.text.secondary,
-    marginTop: 2,
-    paddingLeft: theme.spacing.sm,
+    flexShrink: 1,
   },
   confirmRow: {
     flexDirection: 'row',

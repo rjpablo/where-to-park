@@ -81,7 +81,8 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | After approval, or at once when skip approval is on, the driver pays and attaches proof. Staff confirm payment and convert to a session     |
 | 🟢     | A cancelled or auto-cancelled reservation cannot be paid. Convert of an auto-cancelled reservation needs a confirmed fee                   |
 | 🟢     | After a request is sent, Back does not return to the Reserve a spot form                                                                   |
-| 🟢     | Valid until is shown on the reservation. Staff cannot edit it on that stay                                                                 |
+| 🟢     | Valid until is shown on Reservation info only while the stay is a reservation. Staff cannot edit it on that stay                          |
+| 🟢     | Reservation Detail and Session show Amount due, Computation, stay info, Customer Info, and action buttons in that order. The action buttons have no card or Actions heading. Stay info keeps area for owner and staff, and the status value is bold, color-coded, and has no date. Customer Info shows the profile photo or a default user icon with the name, vehicle type with its icon, and plate. Computation lists the reservation fee under Other fees, and a payment with a photo has see proof. Parking fee starts collapsed; tapping it shows Applied rate first, with the rate name and the actual rate, then the calculation. Other fees is hidden when there are none, and otherwise starts expanded; tapping it hides or shows the fee lines. A started stay with no End shows (running) under Amount due and next to Parking fee |
 | 🟢     | Unpaid reservations and reservations past Valid until cancel automatically. The driver is reminded 5 minutes before each deadline            |
 | 🟢     | Reservation fee and a hold that expires                                                                                                        |
 | 🔴     | Automatic no-show release                                                                                                                      |
@@ -109,7 +110,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | Walk-in check-in: area, vehicle, plate, start, optional end, Automatic or a chosen rate, price before save                         |
 | 🟢     | One open session per plate per listing                                                                                             |
 | 🟢     | A full area, or an area switched to Full, still accepts a session after staff confirm                                              |
-| 🟢     | 🟧 Edit details: pencil in the blue header on an open walk-in. A reservation is not edited there                                   |
+| 🟢     | 🟧 Edit details on an open walk-in, below Apply payment and Add fee. A reservation is not edited there                              |
 | 🟢     | 🟧 Open Chat on the staff Session page only for sessions booked by a driver, not walk-ins                                          |
 | 🟢     | Apply payment (cash or another method) against the balance                                                                         |
 | 🟢     | 🟧 Add fee: tap a saved preset to apply it, or + for a custom fee in a sheet. Remove an additional fee while the session is open   |
