@@ -78,7 +78,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | 🟢     | While waiting, the driver can edit or cancel. Before convert, the driver can cancel. After payment, the fee is non-refundable                  |
 | 🟢     | Staff Approve for payment, or reject with slide-to-confirm. They can change the area. They cannot edit vehicle, plate, times, or rate         |
 | 🟢     | A waiting reservation has no Cancel, Apply payment, or Add fee until it is approved. Apply payment stays hidden until convert                  |
-| 🟢     | After approval, the driver pays the reservation fee on Make Payment and attaches proof. Staff see the receipt thumbnail                       |
+| 🟢     | After approval, the driver pays the reservation fee on Make Payment and attaches proof. Staff confirm payment and may extend Valid until     |
 | 🔴     | Reservation fee and a hold that expires                                                                                                        |
 | 🔴     | Automatic no-show release                                                                                                                      |
 

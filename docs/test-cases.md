@@ -204,7 +204,7 @@ Unit: `src/lib/slideToConfirm.test.ts`
 
 **RESERVE-06.** As staff, open a waiting request. **Expect:** **Approve for payment** is available. Reject opens a dialog with Slide to reject and Keep it. Cancel, Apply payment, and Add fee are absent until it is approved. Vehicle, plate, times, and rate cannot be edited. The area can be changed. After approval, the unpaid deadline is shown.
 
-**RESERVE-07.** On Availability, open the Reservations tab. **Expect:** a waiting reservation is tagged For Approval. After approval it is tagged Approved for payment, then Payment submitted after proof is sent.
+**RESERVE-07.** On Availability, open the Reservations tab. **Expect:** a waiting reservation is tagged For Approval. After approval it is tagged Approved for payment, then Payment submitted, then Ready to check in.
 
 **RESERVE-08.** Check in a walk-in. **Expect:** there is no approval step. It is treated as already approved.
 
@@ -214,7 +214,7 @@ Unit: `src/lib/reservations.test.ts`, `src/lib/reservationPolicy.test.ts`
 **RESERVE-10.** After approval, open Make Payment, attach proof of payment, and submit. **Expect:** Submit stays off until a photo is attached. The instruction and the button both say Attach proof of payment. After submit, reservation details show the receipt thumbnail, and a tap opens it fullscreen. The driver can replace the photo until payment is confirmed.
 Unit: `src/lib/reservations.test.ts`
 
-**RESERVE-11.** As staff, open a reservation with proof submitted, then tap the payment notification. **Expect:** the receipt thumbnail is shown. The payment notification opens the staff session.
+**RESERVE-11.** As staff, open a reservation with proof submitted, then tap the payment notification. **Expect:** the receipt thumbnail is shown. Confirm payment sets Valid until. Extend Valid until accepts a later time and refuses an earlier one. The payment notification opens the staff session. After confirmation, the driver sees to check in before Valid until.
 Unit: `src/lib/notificationRoute.test.ts`
 
 ## Pricing
