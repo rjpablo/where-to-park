@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../../src/components/Button';
 import { EvChargersSwitch } from '../../../src/components/EvChargersSwitch';
 import { OvernightFields } from '../../../src/components/OvernightFields';
+import { ReservationSettingsFields } from '../../../src/components/ReservationSettingsFields';
 import { ListingHoursFields } from '../../../src/components/ListingHoursFields';
 import { VehicleTypeChips } from '../../../src/components/VehicleTypeChips';
 import { ListingLeaveDialog } from '../../../src/components/ListingLeaveDialog';
@@ -21,6 +22,13 @@ import {
   reservationErrorMessage,
   reservationNoteError,
 } from '../../../src/lib/reservations';
+import {
+  durationToMinutes,
+  minutesToDuration,
+  parseReservationFee,
+  reservationPolicyError,
+  type DurationUnit,
+} from '../../../src/lib/reservationPolicy';
 import { listingMenuRoute } from '../../../src/lib/listingRoutes';
 import { supabase } from '../../../src/lib/supabase';
 import { firstParam } from '../../../src/lib/params';
@@ -54,6 +62,12 @@ export default function EditLocationScreen() {
   const [rules, setRules] = React.useState('');
   const [allowReservations, setAllowReservations] = React.useState(false);
   const [reservationNote, setReservationNote] = React.useState('');
+  const [reservationFee, setReservationFee] = React.useState('');
+  const [unpaidAmount, setUnpaidAmount] = React.useState('5');
+  const [unpaidUnit, setUnpaidUnit] = React.useState<DurationUnit>('minutes');
+  const [validityAmount, setValidityAmount] = React.useState('30');
+  const [validityUnit, setValidityUnit] = React.useState<DurationUnit>('minutes');
+  const [endRequired, setEndRequired] = React.useState(false);
   const [freeParking, setFreeParking] = React.useState(false);
   const [overnight, setOvernight] = React.useState(false);
   const [overnightEditing, setOvernightEditing] = React.useState(true);
@@ -89,7 +103,7 @@ export default function EditLocationScreen() {
         const { data, error: fetchError } = await supabase
           .from('locations')
           .select(
-            'name, address, rules, capacity, is_free, has_ev_chargers, open_all_day, opens_at, closes_at, location_policies(reservations_enabled, reservation_note, overnight_enabled, overnight_start, overnight_end, overnight_amount)'
+            'name, address, rules, capacity, is_free, has_ev_chargers, open_all_day, opens_at, closes_at, location_policies(reservations_enabled, reservation_note, reservation_fee, unpaid_cancel_minutes, validity_minutes, reservation_end_required, overnight_enabled, overnight_start, overnight_end, overnight_amount)'
           )
           .eq('id', id)
           .single();
@@ -102,6 +116,14 @@ export default function EditLocationScreen() {
           : data.location_policies;
         setAllowReservations(policy?.reservations_enabled === true);
         setReservationNote(policy?.reservation_note || '');
+        setReservationFee(policy?.reservation_fee != null ? String(policy.reservation_fee) : '');
+        const unpaid = minutesToDuration(policy?.unpaid_cancel_minutes ?? 5);
+        setUnpaidAmount(unpaid.amount);
+        setUnpaidUnit(unpaid.unit);
+        const validity = minutesToDuration(policy?.validity_minutes ?? 30);
+        setValidityAmount(validity.amount);
+        setValidityUnit(validity.unit);
+        setEndRequired(policy?.reservation_end_required === true);
         const overnightOn = policy?.overnight_enabled === true;
         const loadedStart = overnightTimeText(policy?.overnight_start);
         const loadedEnd = overnightTimeText(policy?.overnight_end);
@@ -186,6 +208,18 @@ export default function EditLocationScreen() {
       messageListingIssue('vehicles', vehicleSelectionIssue(vehicleTypes.length)),
       messageListingIssue(hoursIssue?.field ?? 'opens', hoursIssue?.message ?? null),
       messageListingIssue('reservationNote', reservationNoteError(reservationNote)),
+      messageListingIssue(
+        'reservationFee',
+        reservationPolicyError({
+          enabled: allowReservations,
+          freeParking,
+          fee: reservationFee,
+          unpaidAmount,
+          unpaidUnit,
+          validityAmount,
+          validityUnit,
+        })
+      ),
       overnightGate?.message === OVERNIGHT_SAVE_FIRST ? null : overnightGate,
     ]);
     if (issues.length) {
@@ -242,21 +276,29 @@ export default function EditLocationScreen() {
           return;
         }
       }
-      const { data: flagData, error: flagError } = await supabase.rpc('set_reservation_requests', {
-        p_location_id: id,
-        p_enabled: allowReservations,
-        p_note: normalizeReservationNote(reservationNote) ?? '',
-      });
-      if (flagError || flagData?.error) {
-        setError(flagError?.message || reservationErrorMessage(flagData?.error));
-        return;
-      }
       const { data: freeData, error: freeError } = await supabase.rpc('set_listing_free', {
         p_location_id: id,
         p_enabled: freeParking,
       });
       if (freeError || freeData?.error) {
-        setError(freeError?.message || 'Could not save free parking.');
+        setError(
+          freeError?.message ||
+            reservationErrorMessage(freeData?.error) ||
+            'Could not save free parking.'
+        );
+        return;
+      }
+      const { data: flagData, error: flagError } = await supabase.rpc('set_reservation_requests', {
+        p_location_id: id,
+        p_enabled: allowReservations && !freeParking,
+        p_note: normalizeReservationNote(reservationNote) ?? '',
+        p_fee: allowReservations && !freeParking ? parseReservationFee(reservationFee) : null,
+        p_unpaid_cancel_minutes: durationToMinutes(unpaidAmount, unpaidUnit),
+        p_validity_minutes: durationToMinutes(validityAmount, validityUnit),
+        p_end_required: endRequired,
+      });
+      if (flagError || flagData?.error) {
+        setError(flagError?.message || reservationErrorMessage(flagData?.error));
         return;
       }
       // PAD-9: saved only when it changed.
@@ -486,43 +528,28 @@ export default function EditLocationScreen() {
 
           <EvChargersSwitch value={hasEvChargers} onChange={setHasEvChargers} testID="edit-ev" />
 
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.switchLabel}>Allow reservation requests</Text>
-              <Text style={styles.switchHint}>
-                Drivers can ask for a future stay. You approve or reject each request.
-              </Text>
-            </View>
-            <Switch
-              value={allowReservations}
-              onValueChange={setAllowReservations}
-              accessibilityLabel="Allow reservation requests"
-              testID="edit-reservations"
-            />
-          </View>
-          {allowReservations ? (
-            <View>
-              <Text style={styles.label}>Note for drivers</Text>
-              <Text style={styles.switchHint}>
-                Shown after a driver sends a request, and added to the chat. For example, how to pay
-                the reservation fee.
-              </Text>
-              <View ref={fields.bindBox('reservationNote')} collapsable={false}>
-                <TextInput
-                  ref={fields.bindInput('reservationNote')}
-                  style={fields.inputStyle('reservationNote', styles.input, styles.textArea)}
-                  value={reservationNote}
-                  onChangeText={(value) => {
-                    setReservationNote(value);
-                    fields.clear('reservationNote');
-                  }}
-                  placeholder="Pay the reservation fee by GCash to…"
-                  multiline
-                  testID="edit-reservation-note"
-                />
-              </View>
-            </View>
-          ) : null}
+          <ReservationSettingsFields
+            allowReservations={allowReservations}
+            onAllowReservations={setAllowReservations}
+            freeParking={freeParking}
+            fee={reservationFee}
+            onFee={setReservationFee}
+            unpaidAmount={unpaidAmount}
+            onUnpaidAmount={setUnpaidAmount}
+            unpaidUnit={unpaidUnit}
+            onUnpaidUnit={setUnpaidUnit}
+            validityAmount={validityAmount}
+            onValidityAmount={setValidityAmount}
+            validityUnit={validityUnit}
+            onValidityUnit={setValidityUnit}
+            endRequired={endRequired}
+            onEndRequired={setEndRequired}
+            note={reservationNote}
+            onNote={setReservationNote}
+            feeTestID="edit-reservation-fee"
+            switchTestID="edit-reservations"
+            noteTestID="edit-reservation-note"
+          />
 
           <Text style={styles.label}>Map pin</Text>
           <MapPinPicker

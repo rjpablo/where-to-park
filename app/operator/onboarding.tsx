@@ -20,6 +20,7 @@ import { ListingLeaveDialog } from '../../src/components/ListingLeaveDialog';
 import { ListingRateSheet } from '../../src/components/ListingRateSheet';
 import { EvChargersSwitch } from '../../src/components/EvChargersSwitch';
 import { OvernightFields } from '../../src/components/OvernightFields';
+import { ReservationSettingsFields } from '../../src/components/ReservationSettingsFields';
 import { MapPinPicker } from '../../src/components/map/MapPinPicker';
 import { getGeocoder, resolveListingAddress } from '../../src/lib/geocoding';
 import {
@@ -27,6 +28,12 @@ import {
   reservationErrorMessage,
   reservationNoteError,
 } from '../../src/lib/reservations';
+import {
+  durationToMinutes,
+  parseReservationFee,
+  reservationPolicyError,
+  type DurationUnit,
+} from '../../src/lib/reservationPolicy';
 import { supabase } from '../../src/lib/supabase';
 import { useAuthStore } from '../../src/stores/authStore';
 import { vehicleTypesLabel, vehicleTypesToStore } from '../../src/lib/areas';
@@ -128,6 +135,12 @@ export default function OnboardingScreen() {
   const [overnightEnd, setOvernightEnd] = React.useState('');
   const [overnightPrice, setOvernightPrice] = React.useState('');
   const [reservationNote, setReservationNote] = React.useState('');
+  const [reservationFee, setReservationFee] = React.useState('');
+  const [unpaidAmount, setUnpaidAmount] = React.useState('5');
+  const [unpaidUnit, setUnpaidUnit] = React.useState<DurationUnit>('minutes');
+  const [validityAmount, setValidityAmount] = React.useState('30');
+  const [validityUnit, setValidityUnit] = React.useState<DurationUnit>('minutes');
+  const [endRequired, setEndRequired] = React.useState(false);
   const [rules, setRules] = React.useState('');
   const [photos, setPhotos] = React.useState<ListingPhotoDraft[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
@@ -225,7 +238,21 @@ export default function OnboardingScreen() {
                     ]),
               ]
             : step === 5
-              ? [messageListingIssue('reservationNote', reservationNoteError(reservationNote))]
+              ? [
+                  messageListingIssue('reservationNote', reservationNoteError(reservationNote)),
+                  messageListingIssue(
+                    'reservationFee',
+                    reservationPolicyError({
+                      enabled: allowReservations,
+                      freeParking,
+                      fee: reservationFee,
+                      unpaidAmount,
+                      unpaidUnit,
+                      validityAmount,
+                      validityUnit,
+                    })
+                  ),
+                ]
               : []
     );
     if (stopForOvernight(issues)) return;
@@ -262,6 +289,18 @@ export default function OnboardingScreen() {
     const issues = listingIssues([
       messageListingIssue(hoursIssue?.field ?? 'opens', hoursIssue?.message ?? null),
       messageListingIssue('reservationNote', reservationNoteError(reservationNote)),
+      messageListingIssue(
+        'reservationFee',
+        reservationPolicyError({
+          enabled: allowReservations,
+          freeParking,
+          fee: reservationFee,
+          unpaidAmount,
+          unpaidUnit,
+          validityAmount,
+          validityUnit,
+        })
+      ),
       areaIssue ? messageListingIssue(areaIssue.field, areaIssue.message) : null,
       ...(freeParking
         ? []
@@ -452,8 +491,12 @@ export default function OnboardingScreen() {
 
       const { data: flagData, error: flagError } = await supabase.rpc('set_reservation_requests', {
         p_location_id: locationId,
-        p_enabled: allowReservations,
+        p_enabled: allowReservations && !freeParking,
         p_note: normalizeReservationNote(reservationNote) ?? '',
+        p_fee: allowReservations && !freeParking ? parseReservationFee(reservationFee) : null,
+        p_unpaid_cancel_minutes: durationToMinutes(unpaidAmount, unpaidUnit),
+        p_validity_minutes: durationToMinutes(validityAmount, validityUnit),
+        p_end_required: endRequired,
       });
       if (flagError || flagData?.error) {
         setError(flagError?.message || reservationErrorMessage(flagData?.error));
@@ -873,43 +916,28 @@ export default function OnboardingScreen() {
                 testID="onboarding-rules"
               />
 
-              <View style={styles.switchRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.switchLabel}>Allow reservation requests</Text>
-                  <Text style={styles.switchHint}>
-                    Drivers can ask for a future stay. You approve or reject each request.
-                  </Text>
-                </View>
-                <Switch
-                  value={allowReservations}
-                  onValueChange={setAllowReservations}
-                  accessibilityLabel="Allow reservation requests"
-                  testID="onboarding-reservations"
-                />
-              </View>
-              {allowReservations ? (
-                <View>
-                  <Text style={styles.label}>Note for drivers</Text>
-                  <Text style={styles.switchHint}>
-                    Shown after a driver sends a request, and added to the chat. For example, how to
-                    pay the reservation fee.
-                  </Text>
-                  <View ref={fields.bindBox('reservationNote')} collapsable={false}>
-                    <TextInput
-                      ref={fields.bindInput('reservationNote')}
-                      style={fields.inputStyle('reservationNote', styles.input, styles.textArea)}
-                      value={reservationNote}
-                      onChangeText={(value) => {
-                        setReservationNote(value);
-                        fields.clear('reservationNote');
-                      }}
-                      placeholder="Pay the reservation fee by GCash to…"
-                      multiline
-                      testID="onboarding-reservation-note"
-                    />
-                  </View>
-                </View>
-              ) : null}
+              <ReservationSettingsFields
+                allowReservations={allowReservations}
+                onAllowReservations={setAllowReservations}
+                freeParking={freeParking}
+                fee={reservationFee}
+                onFee={setReservationFee}
+                unpaidAmount={unpaidAmount}
+                onUnpaidAmount={setUnpaidAmount}
+                unpaidUnit={unpaidUnit}
+                onUnpaidUnit={setUnpaidUnit}
+                validityAmount={validityAmount}
+                onValidityAmount={setValidityAmount}
+                validityUnit={validityUnit}
+                onValidityUnit={setValidityUnit}
+                endRequired={endRequired}
+                onEndRequired={setEndRequired}
+                note={reservationNote}
+                onNote={setReservationNote}
+                feeTestID="onboarding-reservation-fee"
+                switchTestID="onboarding-reservations"
+                noteTestID="onboarding-reservation-note"
+              />
 
               <Text style={styles.label}>Photos (optional)</Text>
               <FacilityPhotoField photos={photos} onChange={setPhotos} testID="onboarding-photo" />
@@ -1011,7 +1039,9 @@ export default function OnboardingScreen() {
               <View style={styles.reviewItem}>
                 <Text style={styles.reviewLabel}>Reservations</Text>
                 <Text style={styles.reviewValue} testID="onboarding-review-reservations">
-                  {allowReservations ? 'Requests allowed' : 'Requests off'}
+                  {allowReservations && !freeParking
+                    ? `Requests allowed · fee ₱${reservationFee || '—'}`
+                    : 'Requests off'}
                 </Text>
               </View>
               {allowReservations && reservationNote.trim() ? (

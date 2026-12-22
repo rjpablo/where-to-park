@@ -72,6 +72,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🟢     | Driver requests a spot: vehicle, plate, start, end, and the price before sending                                                               |
 | 🟢     | Operator note for drivers, only while reservation requests are on. After a request it is an alert, and it is posted in the listing chat        |
+| 🟢     | Reservation fee, unpaid window, validity, and Require end, only while reservation requests are on. Free parking cannot take requests           |
 | 🟢     | The stay goes to Main when that area accepts the vehicle, otherwise the next area that does                                                    |
 | 🟢     | Driver Sessions sections: waiting, approved, active, previous, rejected, cancelled                                                             |
 | 🟢     | While waiting, the driver can edit or cancel. An approved reservation can be cancelled. Cancel uses slide-to-confirm                           |

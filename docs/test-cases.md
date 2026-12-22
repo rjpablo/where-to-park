@@ -208,8 +208,8 @@ Unit: `src/lib/slideToConfirm.test.ts`
 
 **RESERVE-08.** Check in a walk-in. **Expect:** there is no approval step. It is treated as already approved.
 
-**RESERVE-09.** On List Your Space or Edit listing, turn reservation requests on, then off. **Expect:** Note for drivers is shown only while requests are on. A blank note is allowed. More than 500 characters is refused. After a driver sends a request, a saved note appears in an alert, and the same text is in the chat with that listing. Editing a request does not show the alert again.
-Unit: `src/lib/reservations.test.ts`
+**RESERVE-09.** On List Your Space or Edit listing, turn reservation requests on, then off. **Expect:** the reservation fee, unpaid window, validity, Require end date and time, and Note for drivers are shown only while requests are on. The fee is whole pesos of at least ₱1. Each window is at least 1 minute. Free parking cannot turn requests on. A blank note is allowed. More than 500 characters is refused. After a driver sends a request, a saved note appears in an alert, and the same text is in the chat with that listing. Editing a request does not show the alert again.
+Unit: `src/lib/reservations.test.ts`, `src/lib/reservationPolicy.test.ts`
 
 ## Pricing
 

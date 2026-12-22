@@ -9,6 +9,7 @@ export type ListingFieldId =
   | 'firstAmount'
   | 'succeeding'
   | 'reservationNote'
+  | 'reservationFee'
   | 'overnightStart'
   | 'overnightEnd'
   | 'overnightPrice'
@@ -46,7 +47,11 @@ export function stepForListingField(field: ListingFieldId): number {
   if (field === 'vehicles' || field === 'capacity' || field === 'areas' || field === 'areaName') {
     return 3;
   }
-  if (field === 'reservationNote') return 5;
-  if (field === 'overnightStart' || field === 'overnightEnd' || field === 'overnightPrice') return 4;
+  if (field === 'reservationNote' || field === 'reservationFee') {
+    return 5;
+  }
+  if (field === 'overnightStart' || field === 'overnightEnd' || field === 'overnightPrice') {
+    return 4;
+  }
   return 4;
 }
