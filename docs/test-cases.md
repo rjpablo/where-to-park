@@ -194,22 +194,28 @@ Unit: `src/lib/reservations.test.ts`, `src/lib/quotePreview.test.ts`, `src/lib/r
 **RESERVE-02.** Send a request whose vehicle is accepted by Main, then one whose vehicle is not. **Expect:** the first is assigned to Main. The second goes to the next area that accepts that vehicle. An area with no vehicle types selected accepts every type.
 Unit: `src/lib/reservations.test.ts`, `src/lib/areas.test.ts`
 
-**RESERVE-03.** Open Sessions as the driver. **Expect:** sections are Waiting for approval, Approved for payment, Active, Previous, Rejected, and Cancelled.
+**RESERVE-03.** Open Sessions as the driver. **Expect:** sections are Waiting for approval, Approved for payment, Payment submitted, Ready to check in, Active, Previous, Rejected, and Cancelled.
 Unit: `src/lib/reservations.test.ts`
 
 **RESERVE-04.** Open a waiting request. **Expect:** place, status, plate, vehicle, start, end, reservation fee, and a planned price when End is set. Edit returns to Reserve a spot. Cancel opens a dialog with slide-to-confirm and Keep it. Open Chat is at the bottom and opens the listing chat.
 Unit: `src/lib/slideToConfirm.test.ts`
 
-**RESERVE-05.** Open an approved reservation as the driver. **Expect:** copy says to pay the reservation fee by the unpaid deadline. It can be cancelled through the same dialog until it is converted. A rejected or cancelled request cannot be edited as if it were still waiting.
+**RESERVE-05.** Open an approved reservation as the driver. **Expect:** copy says to pay within the unpaid window, and **Pay** opens Make Payment. It can be cancelled through the same dialog. After payment, cancel says the reservation fee is non-refundable. A rejected or cancelled request cannot be edited as if it were still waiting.
 
 **RESERVE-06.** As staff, open a waiting request. **Expect:** **Approve for payment** is available. Reject opens a dialog with Slide to reject and Keep it. Cancel, Apply payment, and Add fee are absent until it is approved. Vehicle, plate, times, and rate cannot be edited. The area can be changed. After approval, the unpaid deadline is shown.
 
-**RESERVE-07.** On Availability, open the Reservations tab. **Expect:** a waiting reservation is tagged For Approval. An approved one is tagged Approved for payment.
+**RESERVE-07.** On Availability, open the Reservations tab. **Expect:** a waiting reservation is tagged For Approval. After approval it is tagged Approved for payment, then Payment submitted after proof is sent.
 
 **RESERVE-08.** Check in a walk-in. **Expect:** there is no approval step. It is treated as already approved.
 
 **RESERVE-09.** On List Your Space or Edit listing, turn reservation requests on, then off. **Expect:** the reservation fee, unpaid window, validity, Require end date and time, and Note for drivers are shown only while requests are on. The fee is whole pesos of at least ₱1. Each window is at least 1 minute. Free parking cannot turn requests on. A blank note is allowed. More than 500 characters is refused. After a driver sends a request, a saved note appears in an alert, and the same text is in the chat with that listing. Editing a request does not show the alert again.
 Unit: `src/lib/reservations.test.ts`, `src/lib/reservationPolicy.test.ts`
+
+**RESERVE-10.** After approval, open Make Payment, attach proof of payment, and submit. **Expect:** Submit stays off until a photo is attached. The instruction and the button both say Attach proof of payment. After submit, reservation details show the receipt thumbnail, and a tap opens it fullscreen. The driver can replace the photo until payment is confirmed.
+Unit: `src/lib/reservations.test.ts`
+
+**RESERVE-11.** As staff, open a reservation with proof submitted, then tap the payment notification. **Expect:** the receipt thumbnail is shown. The payment notification opens the staff session.
+Unit: `src/lib/notificationRoute.test.ts`
 
 ## Pricing
 

@@ -33,6 +33,14 @@ export function SessionSummary({ item, preview }: { item: any; preview: any | nu
           <View style={styles.approvalBadge} testID={`approval-badge-${item.plate}`}>
             <Text style={styles.approvalBadgeText}>For Approval</Text>
           </View>
+        ) : reservation && item.payment_confirmed_at ? (
+          <View style={styles.approvedBadge} testID={`approved-badge-${item.plate}`}>
+            <Text style={styles.approvedBadgeText}>Ready to check in</Text>
+          </View>
+        ) : reservation && item.payment_submitted_at ? (
+          <View style={styles.approvedBadge} testID={`approved-badge-${item.plate}`}>
+            <Text style={styles.approvedBadgeText}>Payment submitted</Text>
+          </View>
         ) : reservation ? (
           <View style={styles.approvedBadge} testID={`approved-badge-${item.plate}`}>
             <Text style={styles.approvedBadgeText}>Approved for payment</Text>

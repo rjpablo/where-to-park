@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
+import { PaymentReceiptThumb } from '../../src/components/PaymentReceiptThumb';
 import { FilterDropdown } from '../../src/components/FilterDropdown';
 import { SlideToConfirm } from '../../src/components/SlideToConfirm';
 import { AREA_SELECT, areaAllowsVehicle, sortAreas, type Area } from '../../src/lib/areas';
@@ -342,9 +343,11 @@ export default function SessionScreen() {
             ? `Reservation rejected ${formatLocalDateTime(s.cancelled_at)}`
             : reservation && s.approval_status === 'pending'
               ? `For approval · starts ${formatLocalDateTime(s.started_at)} (${startsIn(s.started_at)})`
-              : reservation && s.approval_status === 'approved'
-                ? `Approved for payment${s.payment_due_at ? ` · pay by ${formatLocalDateTime(s.payment_due_at)}` : ''}`
-                : reservation
+              : reservation && s.payment_submitted_at
+                ? 'Payment submitted'
+                : reservation && s.approval_status === 'approved'
+                  ? `Approved for payment${s.payment_due_at ? ` · pay by ${formatLocalDateTime(s.payment_due_at)}` : ''}`
+                  : reservation
                   ? `Reservation · starts ${formatLocalDateTime(s.started_at)} (${startsIn(s.started_at)})`
                   : s.status === 'overdue'
                     ? 'Overdue'
@@ -590,9 +593,10 @@ export default function SessionScreen() {
       {s.reservation_fee != null ? (
         <View style={styles.section} testID="reservation-fee-box">
           <Text style={styles.row}>Reservation fee: {formatPeso(s.reservation_fee)}</Text>
-          {s.payment_due_at ? (
+          {s.payment_due_at && !s.payment_submitted_at ? (
             <Text style={styles.meta}>Pay by {formatLocalDateTime(s.payment_due_at)}</Text>
           ) : null}
+          <PaymentReceiptThumb path={s.receipt_path} testID="reservation-receipt" />
         </View>
       ) : null}
 

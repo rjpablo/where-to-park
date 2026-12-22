@@ -138,6 +138,7 @@ export default function RootLayout() {
           <Stack.Screen name="reserve/[locationId]" options={{ title: 'Reserve a spot' }} />
           <Stack.Screen name="sessions/index" options={{ title: 'Sessions' }} />
           <Stack.Screen name="sessions/[id]" options={{ title: 'Session' }} />
+          <Stack.Screen name="sessions/pay/[id]" options={{ title: 'Make Payment' }} />
           <Stack.Screen name="operator/listings" options={{ title: 'My listings' }} />
           <Stack.Screen name="operator/reports/index" options={{ title: 'Reports' }} />
           <Stack.Screen name="operator/reports/collections" options={{ title: 'Collections' }} />

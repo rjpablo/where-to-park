@@ -1,7 +1,8 @@
 import React from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
+import { PaymentReceiptThumb } from '../../src/components/PaymentReceiptThumb';
 import { PlannedPrice } from '../../src/components/PlannedPrice';
 import { SlideToConfirm } from '../../src/components/SlideToConfirm';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
@@ -9,6 +10,7 @@ import { embeddedOne } from '../../src/lib/embed';
 import { firstParam } from '../../src/lib/params';
 import {
   canDriverCancelReservation,
+  canDriverPayReservation,
   driverSessionKind,
   reservationErrorMessage,
   type DriverSessionKind,
@@ -34,6 +36,10 @@ type SessionRow = {
   start_asap: boolean | null;
   reservation_fee: number | string | null;
   payment_due_at: string | null;
+  payment_submitted_at: string | null;
+  payment_confirmed_at: string | null;
+  valid_until: string | null;
+  auto_cancelled_at: string | null;
   rate_snapshot: { amount?: number | string | null; rate_name?: string | null } | null;
   locations: { name?: string | null } | { name?: string | null }[] | null;
 };
@@ -41,13 +47,15 @@ type SessionRow = {
 const STATUS: Record<DriverSessionKind, string> = {
   waiting: 'For approval',
   approved: 'Approved for payment',
+  payment_submitted: 'Payment submitted',
+  ready: 'Ready to check in',
   active: 'Active',
   previous: 'Previous',
   rejected: 'Rejected',
   cancelled: 'Cancelled',
 };
 
-/** Driver reservation and session details. Cancel stays available until convert. */
+/** Driver reservation and session details, including payment and cancel before convert. */
 export default function DriverSessionScreen() {
   const bottomInset = useBottomInset(theme.spacing.lg);
   const router = useRouter();
@@ -55,6 +63,7 @@ export default function DriverSessionScreen() {
   const user = useAuthStore((s) => s.user);
   const initialized = useAuthStore((s) => s.initialized);
   const [row, setRow] = React.useState<SessionRow | null>(null);
+  const [receiptPath, setReceiptPath] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [cancelling, setCancelling] = React.useState(false);
@@ -67,7 +76,7 @@ export default function DriverSessionScreen() {
     const { data, error: fetchError } = await supabase
       .from('parking_sessions')
       .select(
-        'id, location_id, plate, vehicle_type, started_at, scheduled_end_at, status, approval_status, cancelled_at, is_reservation, start_asap, reservation_fee, payment_due_at, rate_snapshot, locations(name)'
+        'id, location_id, plate, vehicle_type, started_at, scheduled_end_at, status, approval_status, cancelled_at, is_reservation, start_asap, reservation_fee, payment_due_at, payment_submitted_at, payment_confirmed_at, valid_until, auto_cancelled_at, rate_snapshot, locations(name)'
       )
       .eq('id', id)
       .eq('driver_id', user.id)
@@ -76,6 +85,12 @@ export default function DriverSessionScreen() {
     else {
       setError(null);
       setRow((data as SessionRow | null) ?? null);
+      const { data: receipt } = await supabase
+        .from('payment_receipts')
+        .select('storage_path')
+        .eq('session_id', id)
+        .maybeSingle();
+      setReceiptPath(receipt?.storage_path ?? null);
     }
     setLoading(false);
   }, [id, user]);
@@ -85,9 +100,11 @@ export default function DriverSessionScreen() {
     router.replace(`/auth?next=${encodeURIComponent(`/sessions/${id}`)}`);
   }, [initialized, user, id, router]);
 
-  React.useEffect(() => {
-    load();
-  }, [load]);
+  useFocusEffect(
+    React.useCallback(() => {
+      load();
+    }, [load])
+  );
 
   const cancel = async () => {
     setCancelling(true);
@@ -101,6 +118,7 @@ export default function DriverSessionScreen() {
       setCancelAttempt((n) => n + 1);
       return;
     }
+    setCancelOpen(false);
     showToast('Reservation cancelled', 'success');
     await load();
   };
@@ -124,7 +142,9 @@ export default function DriverSessionScreen() {
   const kind = driverSessionKind(row);
   const place = embeddedOne(row.locations)?.name || 'Parking';
   const fee = row.reservation_fee != null ? Number(row.reservation_fee) : null;
+  const canPay = canDriverPayReservation(row);
   const canCancel = canDriverCancelReservation(row);
+  const paid = !!row.payment_submitted_at || !!row.payment_confirmed_at;
   const stayTotal = row.rate_snapshot?.amount != null && row.scheduled_end_at;
 
   return (
@@ -169,10 +189,36 @@ export default function DriverSessionScreen() {
           the parking location.
         </Text>
       ) : null}
+      {kind === 'payment_submitted' ? (
+        <Text style={styles.note} testID="driver-session-wait-copy">
+          Proof of payment was sent. Wait for the listing to confirm it.
+        </Text>
+      ) : null}
+      {kind === 'ready' && row.valid_until ? (
+        <Text style={styles.note} testID="driver-session-valid-copy">
+          Check in before {formatLocalDateTime(row.valid_until)}, or this reservation will be
+          cancelled.
+        </Text>
+      ) : null}
+      {row.auto_cancelled_at && canPay ? (
+        <Text style={styles.note} testID="driver-session-expired-copy">
+          This reservation was cancelled because the fee was not paid in time. You can still attach
+          proof of payment so the listing can convert it.
+        </Text>
+      ) : null}
+      <PaymentReceiptThumb path={receiptPath} testID="driver-session-receipt" />
       {error ? (
         <Text style={styles.error} testID="driver-session-error">
           {error}
         </Text>
+      ) : null}
+      {canPay ? (
+        <Button
+          title={row.payment_submitted_at ? 'Replace proof of payment' : 'Pay'}
+          onPress={() => router.push(`/sessions/pay/${row.id}` as never)}
+          testID="driver-session-pay"
+          style={{ marginTop: theme.spacing.md }}
+        />
       ) : null}
       <Button
         title="Open Chat"
@@ -193,6 +239,11 @@ export default function DriverSessionScreen() {
         <View style={styles.backdrop}>
           <View style={styles.dialog} testID="driver-session-cancel-dialog">
             <Text style={styles.dialogTitle}>Cancel this reservation?</Text>
+            {paid ? (
+              <Text style={styles.note} testID="driver-session-cancel-fee">
+                The reservation fee is non-refundable. Other payments stay refundable.
+              </Text>
+            ) : null}
             <SlideToConfirm
               label="Slide to cancel"
               onConfirm={cancel}
@@ -259,7 +310,7 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center'
+    justifyContent: 'center',
   },
   dialog: {
     backgroundColor: theme.colors.background,

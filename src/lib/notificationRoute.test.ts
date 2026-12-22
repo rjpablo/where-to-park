@@ -40,6 +40,10 @@ test('location ref opens the listing; unknown -> Notifications', () => {
     notificationRoute({ type: 'fee_paid', ref_type: 'location', ref_id: S }),
     `/location/${S}`
   );
+  assert.equal(
+    notificationRoute({ type: 'fee_paid', ref_type: 'session', ref_id: S }),
+    `/staff/session?id=${S}`
+  );
   assert.equal(notificationRoute(null), '/notifications');
   assert.equal(
     notificationRoute({ type: 'scheduled_end', ref_type: 'session', ref_id: '../x?y' }),

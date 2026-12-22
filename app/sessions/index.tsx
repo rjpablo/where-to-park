@@ -31,12 +31,17 @@ type Row = {
   approval_status: string | null;
   cancelled_at: string | null;
   is_reservation: boolean | null;
+  payment_submitted_at: string | null;
+  payment_confirmed_at: string | null;
+  auto_cancelled_at: string | null;
   locations: { name?: string | null } | { name?: string | null }[] | null;
 };
 
 const STATUS: Record<DriverSessionKind, string> = {
   waiting: 'For approval',
   approved: 'Approved for payment',
+  payment_submitted: 'Payment submitted',
+  ready: 'Ready to check in',
   active: 'Active',
   previous: 'Previous',
   rejected: 'Rejected',
@@ -67,7 +72,7 @@ export default function SessionsScreen() {
       const { data, error: fetchError } = await supabase
         .from('parking_sessions')
         .select(
-          'id, plate, vehicle_type, started_at, scheduled_end_at, status, approval_status, cancelled_at, is_reservation, locations(name)'
+          'id, plate, vehicle_type, started_at, scheduled_end_at, status, approval_status, cancelled_at, is_reservation, payment_submitted_at, payment_confirmed_at, auto_cancelled_at, locations(name)'
         )
         .eq('driver_id', user.id)
         .order('started_at', { ascending: false });

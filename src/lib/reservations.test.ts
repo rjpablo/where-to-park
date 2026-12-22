@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   areaForVehicle,
   canDriverCancelReservation,
+  canDriverPayReservation,
   driverSessionKind,
   normalizeReservationNote,
   plannedPriceDetail,
@@ -44,7 +45,7 @@ test('area follows main, then the rest, and empty vehicle types take every type'
   assert.equal(areaForVehicle(areas, null), null);
 });
 
-test('driver sessions group by the reservation flag, then by approval', () => {
+test('driver sessions group by approval, payment, then convert', () => {
   assert.equal(
     driverSessionKind(
       { approval_status: 'pending', status: 'active', started_at: future, is_reservation: true },
@@ -54,16 +55,46 @@ test('driver sessions group by the reservation flag, then by approval', () => {
   );
   assert.equal(
     driverSessionKind(
-      { approval_status: 'approved', status: 'active', started_at: past, is_reservation: true },
+      { approval_status: 'approved', status: 'active', started_at: future, is_reservation: true },
       now
     ),
     'approved'
   );
   assert.equal(
+    driverSessionKind(
+      {
+        approval_status: 'approved',
+        status: 'active',
+        started_at: past,
+        is_reservation: true,
+        payment_submitted_at: past,
+      },
+      now
+    ),
+    'payment_submitted'
+  );
+  assert.equal(
+    driverSessionKind(
+      {
+        approval_status: 'approved',
+        status: 'active',
+        started_at: past,
+        is_reservation: true,
+        payment_submitted_at: past,
+        payment_confirmed_at: past,
+      },
+      now
+    ),
+    'ready'
+  );
+  assert.equal(
     driverSessionKind({ approval_status: null, status: 'active', started_at: future }, now),
     'approved'
   );
-  assert.equal(driverSessionKind({ status: 'active', started_at: past, is_reservation: false }, now), 'active');
+  assert.equal(
+    driverSessionKind({ status: 'active', started_at: past, is_reservation: false }, now),
+    'active'
+  );
   assert.equal(driverSessionKind({ status: 'ended', started_at: past }, now), 'previous');
   assert.equal(
     driverSessionKind(
@@ -81,13 +112,39 @@ test('driver sessions group by the reservation flag, then by approval', () => {
   );
 });
 
-test('a driver can cancel a reservation until it is converted', () => {
+test('driver pay and cancel stay open until convert', () => {
+  assert.equal(
+    canDriverPayReservation({
+      approval_status: 'approved',
+      is_reservation: true,
+      status: 'active',
+    }),
+    true
+  );
+  assert.equal(
+    canDriverPayReservation({
+      approval_status: 'approved',
+      is_reservation: true,
+      status: 'active',
+      payment_confirmed_at: past,
+    }),
+    false
+  );
+  assert.equal(
+    canDriverPayReservation({
+      approval_status: 'approved',
+      cancelled_at: past,
+      auto_cancelled_at: past,
+      status: 'ended',
+    }),
+    true
+  );
   assert.equal(
     canDriverCancelReservation({
       approval_status: 'approved',
       is_reservation: true,
       status: 'active',
-      started_at: past,
+      payment_confirmed_at: past,
     }),
     true
   );

@@ -22,7 +22,8 @@ export function locationPhotoPublicUrl(storagePath: string | null | undefined): 
 }
 
 async function uploadToBucket(
-  bucket: 'chat-images' | 'location-photos' | 'review-photos' | 'contact-images',
+  bucket:
+    'chat-images' | 'location-photos' | 'review-photos' | 'contact-images' | 'payment-receipts',
   path: string,
   base64: string,
   contentType: string,
@@ -77,6 +78,44 @@ export async function uploadChatImage(args: {
     };
   }
   return {};
+}
+
+export async function uploadPaymentReceipt(args: {
+  sessionId: string;
+  filename: string;
+  base64: string;
+  contentType: string;
+}): Promise<{ error?: string; path?: string }> {
+  const filename = sanitizeStorageFilename(args.filename, 'receipt.jpg');
+  const path = `${args.sessionId}/${filename}`;
+  const uploaded = await uploadToBucket('payment-receipts', path, args.base64, args.contentType);
+  if (!uploaded.error) {
+    const { data, error } = await supabase.rpc('submit_reservation_payment', {
+      p_session_id: args.sessionId,
+      p_filename: filename,
+      p_content_type: args.contentType,
+    });
+    if (error || data?.error) return { error: error?.message || String(data?.error) };
+    return { path: data?.path || path };
+  }
+
+  const { data, error } = await supabase.rpc('put_payment_receipt', {
+    p_session_id: args.sessionId,
+    p_filename: filename,
+    p_bytes_base64: args.base64,
+    p_content_type: args.contentType,
+  });
+  if (error || data?.error) {
+    return {
+      error:
+        error?.message ||
+        String(data?.error) ||
+        (isLocalSupabaseUrl()
+          ? 'Local Storage is not available on the proxy'
+          : 'Could not upload the receipt. Try another image.'),
+    };
+  }
+  return { path: data?.path || path };
 }
 
 export async function uploadLocationPhoto(args: {

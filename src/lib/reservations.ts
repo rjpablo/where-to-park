@@ -2,11 +2,20 @@
 export const INPUT_VEHICLE = 'input';
 
 export type DriverSessionKind =
-  'waiting' | 'approved' | 'active' | 'previous' | 'rejected' | 'cancelled';
+  | 'waiting'
+  | 'approved'
+  | 'payment_submitted'
+  | 'ready'
+  | 'active'
+  | 'previous'
+  | 'rejected'
+  | 'cancelled';
 
 export const DRIVER_SESSION_SECTIONS: { kind: DriverSessionKind; title: string }[] = [
   { kind: 'waiting', title: 'Waiting for approval' },
   { kind: 'approved', title: 'Approved for payment' },
+  { kind: 'payment_submitted', title: 'Payment submitted' },
+  { kind: 'ready', title: 'Ready to check in' },
   { kind: 'active', title: 'Active' },
   { kind: 'previous', title: 'Previous' },
   { kind: 'rejected', title: 'Rejected' },
@@ -86,7 +95,18 @@ type KindInput = {
   status?: string | null;
   started_at?: string | null;
   is_reservation?: boolean | null;
+  payment_submitted_at?: string | null;
+  payment_confirmed_at?: string | null;
+  auto_cancelled_at?: string | null;
 };
+
+/** Driver may attach or replace proof until the owner confirms payment. */
+export function canDriverPayReservation(s: KindInput): boolean {
+  if (s.approval_status !== 'approved' || s.payment_confirmed_at) return false;
+  if (s.cancelled_at && !s.auto_cancelled_at) return false;
+  if (s.auto_cancelled_at) return !s.payment_submitted_at;
+  return s.is_reservation !== false;
+}
 
 /** Driver may cancel any reservation that has not been converted. */
 export function canDriverCancelReservation(s: KindInput): boolean {
@@ -101,14 +121,18 @@ export function canDriverCancelReservation(s: KindInput): boolean {
 /** How a driver's own session is grouped. Rejected stays distinct from cancelled. */
 export function driverSessionKind(s: KindInput, now = Date.now()): DriverSessionKind {
   if (s.approval_status === 'rejected') return 'rejected';
-  if (s.cancelled_at) return 'cancelled';
+  if (s.cancelled_at && !s.auto_cancelled_at) return 'cancelled';
   const flagged = s.is_reservation === true;
   const start = s.started_at ? new Date(s.started_at).getTime() : NaN;
   const future = Number.isFinite(start) && start > now;
   const reservation = flagged || (s.is_reservation !== false && future);
   if (reservation && s.status !== 'ended') {
-    return s.approval_status === 'pending' ? 'waiting' : 'approved';
+    if (s.approval_status === 'pending') return 'waiting';
+    if (s.payment_confirmed_at) return 'ready';
+    if (s.payment_submitted_at) return 'payment_submitted';
+    return 'approved';
   }
+  if (s.auto_cancelled_at) return 'cancelled';
   if (s.status === 'active' || s.status === 'overdue') return 'active';
   return 'previous';
 }
@@ -137,6 +161,11 @@ const ERRORS: Record<string, string> = {
   reservation_window_invalid: 'Enter at least 1 minute for each reservation window.',
   free_no_reservations: 'Free parking cannot take reservation requests.',
   reservations_block_free: 'Turn reservation requests off before turning free parking on.',
+  payment_window_closed: 'The payment window for this reservation has ended.',
+  payment_confirmed: 'This payment has already been confirmed.',
+  payment_required: 'Confirm the reservation payment first.',
+  valid_until_not_extended: 'Valid until can only be moved later.',
+  not_approved: 'Approve the reservation first.',
   session_not_active: 'This reservation is already closed.',
   area_not_found: 'That area no longer exists.',
   vehicle_not_allowed: "This vehicle type isn't allowed in that area.",

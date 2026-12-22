@@ -38,6 +38,12 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
     const id = one(p, 'locationId');
     return id ? `/location/${encodeURIComponent(id)}` : SEARCH;
   },
+  'sessions/index': () => SEARCH,
+  'sessions/[id]': () => '/sessions',
+  'sessions/pay/[id]': (p) => {
+    const id = one(p, 'id');
+    return id ? `/sessions/${encodeURIComponent(id)}` : '/sessions';
+  },
   // A driver's chat goes back to the listing; an operator's (driverId set) to Messages.
   'chat/[locationId]': (p) => {
     if (one(p, 'driverId')) return '/operator/inbox';
