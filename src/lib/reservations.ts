@@ -105,6 +105,7 @@ export function driverSessionKind(s: KindInput, now = Date.now()): DriverSession
 
 const ERRORS: Record<string, string> = {
   reservations_disabled: 'This listing is not taking reservation requests.',
+  start_required: 'Enter a start date and time.',
   start_not_future: 'The start has to be in the future.',
   end_required: 'Enter an end date and time.',
   end_before_start: 'End must be after the start.',

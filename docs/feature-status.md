@@ -70,7 +70,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 
 | Status | Feature                                                                                                                                        |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🟢     | Driver requests a spot: vehicle, plate, start, end, and the price before sending                                                               |
+| 🟢     | Driver requests a spot: the header is the listing name and the page heading is Reserve a spot. Vehicle, plate, Now or a start, optional end unless the listing requires it, the fee, and Review details before sending |
 | 🟢     | Operator note for drivers, only while reservation requests are on. After a request it is an alert, and it is posted in the listing chat        |
 | 🟢     | Reservation fee, unpaid window, validity, and Require end, only while reservation requests are on. Free parking cannot take requests           |
 | 🟢     | The stay goes to Main when that area accepts the vehicle, otherwise the next area that does                                                    |

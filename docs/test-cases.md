@@ -188,8 +188,8 @@ Unit: `src/lib/shortcuts.test.ts`
 
 ## Reservations and driver sessions
 
-**RESERVE-01.** On a listing that allows requests, open Reserve a spot. **Expect:** a saved vehicle can be picked, or a vehicle and plate typed. Start and end are required. The price breakdown is shown before the request is sent.
-Unit: `src/lib/reservations.test.ts`, `src/lib/quotePreview.test.ts`
+**RESERVE-01.** On a listing that allows requests, open Reserve a spot. **Expect:** the header is the listing name and the page heading is Reserve a spot. A saved vehicle can be picked, or a vehicle and plate typed. **Now** hides Start. End is optional unless the listing requires it. The reservation fee is shown. With no End, the rate is shown and the stay total is not. **Review details** opens a sheet; **Request reservation** is in that sheet.
+Unit: `src/lib/reservations.test.ts`, `src/lib/quotePreview.test.ts`, `src/lib/reservationPolicy.test.ts`
 
 **RESERVE-02.** Send a request whose vehicle is accepted by Main, then one whose vehicle is not. **Expect:** the first is assigned to Main. The second goes to the next area that accepts that vehicle. An area with no vehicle types selected accepts every type.
 Unit: `src/lib/reservations.test.ts`, `src/lib/areas.test.ts`

@@ -34,6 +34,10 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   privacy: () => SEARCH,
   vehicles: () => SEARCH,
   'location/[id]': () => SEARCH,
+  'reserve/[locationId]': (p) => {
+    const id = one(p, 'locationId');
+    return id ? `/location/${encodeURIComponent(id)}` : SEARCH;
+  },
   // A driver's chat goes back to the listing; an operator's (driverId set) to Messages.
   'chat/[locationId]': (p) => {
     if (one(p, 'driverId')) return '/operator/inbox';

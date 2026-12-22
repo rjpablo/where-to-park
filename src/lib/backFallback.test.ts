@@ -54,6 +54,10 @@ test('messages and chat', () => {
   );
 });
 
+test('Reserve a spot falls back to the listing', () => {
+  assert.equal(backFallback('reserve/[locationId]', { locationId: L }), `/location/${L}`);
+});
+
 test('driver and admin screens fall back to search', () => {
   for (const r of [
     'auth',
