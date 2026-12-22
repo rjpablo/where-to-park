@@ -35,7 +35,7 @@ export function SessionSummary({ item, preview }: { item: any; preview: any | nu
           </View>
         ) : reservation ? (
           <View style={styles.approvedBadge} testID={`approved-badge-${item.plate}`}>
-            <Text style={styles.approvedBadgeText}>Approved</Text>
+            <Text style={styles.approvedBadgeText}>Approved for payment</Text>
           </View>
         ) : null}
         {isOverdue && (

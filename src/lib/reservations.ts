@@ -6,7 +6,7 @@ export type DriverSessionKind =
 
 export const DRIVER_SESSION_SECTIONS: { kind: DriverSessionKind; title: string }[] = [
   { kind: 'waiting', title: 'Waiting for approval' },
-  { kind: 'approved', title: 'Approved reservations' },
+  { kind: 'approved', title: 'Approved for payment' },
   { kind: 'active', title: 'Active' },
   { kind: 'previous', title: 'Previous' },
   { kind: 'rejected', title: 'Rejected' },
@@ -87,6 +87,16 @@ type KindInput = {
   started_at?: string | null;
   is_reservation?: boolean | null;
 };
+
+/** Driver may cancel any reservation that has not been converted. */
+export function canDriverCancelReservation(s: KindInput): boolean {
+  if (s.cancelled_at || s.approval_status === 'rejected') return false;
+  if (s.status && !['active', 'overdue'].includes(s.status)) return false;
+  if (s.is_reservation === false) return false;
+  if (s.is_reservation === true) return true;
+  const start = s.started_at ? new Date(s.started_at).getTime() : NaN;
+  return Number.isFinite(start) && start > Date.now();
+}
 
 /** How a driver's own session is grouped. Rejected stays distinct from cancelled. */
 export function driverSessionKind(s: KindInput, now = Date.now()): DriverSessionKind {

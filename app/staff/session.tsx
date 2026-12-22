@@ -342,15 +342,17 @@ export default function SessionScreen() {
             ? `Reservation rejected ${formatLocalDateTime(s.cancelled_at)}`
             : reservation && s.approval_status === 'pending'
               ? `For approval · starts ${formatLocalDateTime(s.started_at)} (${startsIn(s.started_at)})`
-              : reservation
-                ? `Reservation · starts ${formatLocalDateTime(s.started_at)} (${startsIn(s.started_at)})`
-                : s.status === 'overdue'
-                  ? 'Overdue'
-                  : ended && s.cancelled_at
-                    ? `Reservation cancelled ${formatLocalDateTime(s.cancelled_at)}`
-                    : ended
-                      ? `Ended ${formatLocalDateTime(s.ended_at)}`
-                      : 'Active'}
+              : reservation && s.approval_status === 'approved'
+                ? `Approved for payment${s.payment_due_at ? ` · pay by ${formatLocalDateTime(s.payment_due_at)}` : ''}`
+                : reservation
+                  ? `Reservation · starts ${formatLocalDateTime(s.started_at)} (${startsIn(s.started_at)})`
+                  : s.status === 'overdue'
+                    ? 'Overdue'
+                    : ended && s.cancelled_at
+                      ? `Reservation cancelled ${formatLocalDateTime(s.cancelled_at)}`
+                      : ended
+                        ? `Ended ${formatLocalDateTime(s.ended_at)}`
+                        : 'Active'}
         </Text>
       </View>
 
@@ -585,6 +587,15 @@ export default function SessionScreen() {
         </View>
       ) : null}
 
+      {s.reservation_fee != null ? (
+        <View style={styles.section} testID="reservation-fee-box">
+          <Text style={styles.row}>Reservation fee: {formatPeso(s.reservation_fee)}</Text>
+          {s.payment_due_at ? (
+            <Text style={styles.meta}>Pay by {formatLocalDateTime(s.payment_due_at)}</Text>
+          ) : null}
+        </View>
+      ) : null}
+
       {reservation ? (
         <View style={styles.section} testID="reservation-area">
           <Text style={styles.heading}>Area</Text>
@@ -619,7 +630,7 @@ export default function SessionScreen() {
             </Text>
           ) : (
             <Button
-              title="Approve"
+              title="Approve for payment"
               onPress={approve}
               loading={approving}
               testID="reservation-approve"

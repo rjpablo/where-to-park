@@ -36,7 +36,7 @@ type Row = {
 
 const STATUS: Record<DriverSessionKind, string> = {
   waiting: 'For approval',
-  approved: 'Approved',
+  approved: 'Approved for payment',
   active: 'Active',
   previous: 'Previous',
   rejected: 'Rejected',

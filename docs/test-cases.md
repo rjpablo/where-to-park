@@ -194,17 +194,17 @@ Unit: `src/lib/reservations.test.ts`, `src/lib/quotePreview.test.ts`, `src/lib/r
 **RESERVE-02.** Send a request whose vehicle is accepted by Main, then one whose vehicle is not. **Expect:** the first is assigned to Main. The second goes to the next area that accepts that vehicle. An area with no vehicle types selected accepts every type.
 Unit: `src/lib/reservations.test.ts`, `src/lib/areas.test.ts`
 
-**RESERVE-03.** Open Sessions as the driver. **Expect:** sections are Waiting for approval, Approved reservations, Active, Previous, Rejected, and Cancelled.
+**RESERVE-03.** Open Sessions as the driver. **Expect:** sections are Waiting for approval, Approved for payment, Active, Previous, Rejected, and Cancelled.
 Unit: `src/lib/reservations.test.ts`
 
-**RESERVE-04.** Open a waiting request. **Expect:** place, status, plate, vehicle, start, end, and a collapsible planned price. Edit returns to Reserve a spot. Cancel opens a dialog with slide-to-confirm and Keep it. Open Chat is at the bottom and opens the listing chat.
+**RESERVE-04.** Open a waiting request. **Expect:** place, status, plate, vehicle, start, end, reservation fee, and a planned price when End is set. Edit returns to Reserve a spot. Cancel opens a dialog with slide-to-confirm and Keep it. Open Chat is at the bottom and opens the listing chat.
 Unit: `src/lib/slideToConfirm.test.ts`
 
-**RESERVE-05.** Open an approved reservation as the driver. **Expect:** it can be cancelled through the same dialog. A rejected or cancelled request cannot be edited as if it were still waiting.
+**RESERVE-05.** Open an approved reservation as the driver. **Expect:** copy says to pay the reservation fee by the unpaid deadline. It can be cancelled through the same dialog until it is converted. A rejected or cancelled request cannot be edited as if it were still waiting.
 
-**RESERVE-06.** As staff, open a waiting request. **Expect:** Approve is available. Reject opens a dialog with Slide to reject and Keep it. Cancel, Apply payment, and Add fee are absent until it is approved. Vehicle, plate, times, and rate cannot be edited. The area can be changed.
+**RESERVE-06.** As staff, open a waiting request. **Expect:** **Approve for payment** is available. Reject opens a dialog with Slide to reject and Keep it. Cancel, Apply payment, and Add fee are absent until it is approved. Vehicle, plate, times, and rate cannot be edited. The area can be changed. After approval, the unpaid deadline is shown.
 
-**RESERVE-07.** On Availability, open the Reservations tab. **Expect:** an approved reservation is tagged Approved. A waiting one is tagged For Approval.
+**RESERVE-07.** On Availability, open the Reservations tab. **Expect:** a waiting reservation is tagged For Approval. An approved one is tagged Approved for payment.
 
 **RESERVE-08.** Check in a walk-in. **Expect:** there is no approval step. It is treated as already approved.
 

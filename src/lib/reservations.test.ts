@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   areaForVehicle,
+  canDriverCancelReservation,
   driverSessionKind,
   normalizeReservationNote,
   plannedPriceDetail,
@@ -77,6 +78,27 @@ test('driver sessions group by the reservation flag, then by approval', () => {
       now
     ),
     'cancelled'
+  );
+});
+
+test('a driver can cancel a reservation until it is converted', () => {
+  assert.equal(
+    canDriverCancelReservation({
+      approval_status: 'approved',
+      is_reservation: true,
+      status: 'active',
+      started_at: past,
+    }),
+    true
+  );
+  assert.equal(
+    canDriverCancelReservation({
+      approval_status: 'approved',
+      is_reservation: false,
+      status: 'active',
+      started_at: past,
+    }),
+    false
   );
 });
 

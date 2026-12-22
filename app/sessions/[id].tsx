@@ -8,6 +8,7 @@ import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { embeddedOne } from '../../src/lib/embed';
 import { firstParam } from '../../src/lib/params';
 import {
+  canDriverCancelReservation,
   driverSessionKind,
   reservationErrorMessage,
   type DriverSessionKind,
@@ -17,7 +18,7 @@ import { supabase } from '../../src/lib/supabase';
 import { theme } from '../../src/lib/theme';
 import { showToast } from '../../src/stores/toastStore';
 import { useAuthStore } from '../../src/stores/authStore';
-import { formatLocalDateTime } from '../../src/utils/formatters';
+import { formatLocalDateTime, formatPeso } from '../../src/utils/formatters';
 
 type SessionRow = {
   id: string;
@@ -29,20 +30,24 @@ type SessionRow = {
   status: string;
   approval_status: string | null;
   cancelled_at: string | null;
-  rate_snapshot: { amount?: number | string | null } | null;
+  is_reservation: boolean | null;
+  start_asap: boolean | null;
+  reservation_fee: number | string | null;
+  payment_due_at: string | null;
+  rate_snapshot: { amount?: number | string | null; rate_name?: string | null } | null;
   locations: { name?: string | null } | { name?: string | null }[] | null;
 };
 
 const STATUS: Record<DriverSessionKind, string> = {
   waiting: 'For approval',
-  approved: 'Approved',
+  approved: 'Approved for payment',
   active: 'Active',
   previous: 'Previous',
   rejected: 'Rejected',
   cancelled: 'Cancelled',
 };
 
-/** Read-only for the driver, except editing while For Approval and cancelling before the start. */
+/** Driver reservation and session details. Cancel stays available until convert. */
 export default function DriverSessionScreen() {
   const bottomInset = useBottomInset(theme.spacing.lg);
   const router = useRouter();
@@ -62,7 +67,7 @@ export default function DriverSessionScreen() {
     const { data, error: fetchError } = await supabase
       .from('parking_sessions')
       .select(
-        'id, location_id, plate, vehicle_type, started_at, scheduled_end_at, status, approval_status, cancelled_at, rate_snapshot, locations(name)'
+        'id, location_id, plate, vehicle_type, started_at, scheduled_end_at, status, approval_status, cancelled_at, is_reservation, start_asap, reservation_fee, payment_due_at, rate_snapshot, locations(name)'
       )
       .eq('id', id)
       .eq('driver_id', user.id)
@@ -118,6 +123,9 @@ export default function DriverSessionScreen() {
 
   const kind = driverSessionKind(row);
   const place = embeddedOne(row.locations)?.name || 'Parking';
+  const fee = row.reservation_fee != null ? Number(row.reservation_fee) : null;
+  const canCancel = canDriverCancelReservation(row);
+  const stayTotal = row.rate_snapshot?.amount != null && row.scheduled_end_at;
 
   return (
     <ScrollView
@@ -137,12 +145,29 @@ export default function DriverSessionScreen() {
       <Text style={styles.line}>
         {VEHICLE_TYPE_LABELS[row.vehicle_type as VehicleType] || row.vehicle_type}
       </Text>
-      <Text style={styles.line}>Starts {formatLocalDateTime(row.started_at)}</Text>
+      <Text style={styles.line}>
+        Starts {row.start_asap ? 'Now' : formatLocalDateTime(row.started_at)}
+      </Text>
       {row.scheduled_end_at ? (
         <Text style={styles.line}>Ends {formatLocalDateTime(row.scheduled_end_at)}</Text>
       ) : null}
-      {kind === 'waiting' || kind === 'approved' ? (
+      {fee != null && fee > 0 ? (
+        <Text style={styles.line} testID="driver-session-fee">
+          Reservation fee: {formatPeso(fee)}
+        </Text>
+      ) : null}
+      {stayTotal ? (
         <PlannedPrice price={row.rate_snapshot} startOpen testID="driver-session-price" />
+      ) : row.rate_snapshot?.rate_name ? (
+        <Text style={styles.line} testID="driver-session-rate">
+          Rate: {row.rate_snapshot.rate_name}
+        </Text>
+      ) : null}
+      {kind === 'approved' && row.payment_due_at ? (
+        <Text style={styles.note} testID="driver-session-pay-copy">
+          Pay the reservation fee by {formatLocalDateTime(row.payment_due_at)}. The rest is paid at
+          the parking location.
+        </Text>
       ) : null}
       {error ? (
         <Text style={styles.error} testID="driver-session-error">
@@ -194,7 +219,7 @@ export default function DriverSessionScreen() {
           style={{ marginTop: theme.spacing.md }}
         />
       ) : null}
-      {kind === 'waiting' || kind === 'approved' ? (
+      {canCancel ? (
         <Button
           title="Cancel reservation"
           variant="danger"
@@ -224,6 +249,11 @@ const styles = StyleSheet.create({
   },
   plate: { ...theme.typography.h2, color: theme.colors.text.primary },
   line: { ...theme.typography.body, color: theme.colors.text.primary, marginTop: theme.spacing.xs },
+  note: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.text.secondary,
+    marginTop: theme.spacing.md,
+  },
   error: { ...theme.typography.bodySmall, color: theme.colors.danger, marginTop: theme.spacing.md },
   chat: { marginTop: theme.spacing.lg },
   backdrop: {
