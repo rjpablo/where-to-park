@@ -1,5 +1,13 @@
 import React from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Button } from '../../../src/components/Button';
 import { PaymentProofLink } from '../../../src/components/PaymentReceiptThumb';
@@ -10,7 +18,7 @@ import {
   ParkingCalcDetails,
   ParkingStayLine,
   ReservedBySection,
-  StatusLine,
+  StatusBlock,
 } from '../../../src/components/SessionDetailLayout';
 import { SlideToConfirm } from '../../../src/components/SlideToConfirm';
 import { useBottomInset } from '../../../src/hooks/useBottomInset';
@@ -31,6 +39,7 @@ import {
   appliedRateLabel,
   reservationFeeListedInCharges,
   runningAmountLabel,
+  driverStayInstruction,
   sessionAmountDue,
   sessionDetailInfoTitle,
   sessionOtherFeesLabel,
@@ -77,46 +86,62 @@ export default function DriverSessionScreen() {
   const [showPayments, setShowPayments] = React.useState(false);
   const [priceOpen, setPriceOpen] = React.useState(false);
   const [feesOpen, setFeesOpen] = React.useState(true);
+  const [refreshing, setRefreshing] = React.useState(false);
 
-  const load = React.useCallback(async () => {
-    if (!id || !user) return;
-    setLoading(true);
-    const { data, error: fetchError } = await supabase.rpc('session_details', {
-      p_session_id: id,
-    });
-    if (fetchError || data?.error || data?.session?.driver_id !== user.id) {
-      setError('Could not open this session.');
-      setD(null);
-    } else {
-      setError(null);
-      let next = data;
-      if (
-        data.session?.rate_id &&
-        !appliedRateAmount(data.session.set_rate) &&
-        !appliedRateAmount(data.price)
-      ) {
-        const { data: rate } = await supabase
-          .from('rates')
-          .select(
-            'name, rate_type, hourly_amount, daily_amount, monthly_amount, first_hours, first_amount, succeeding_hourly_amount'
-          )
-          .eq('id', data.session.rate_id)
-          .maybeSingle();
-        if (rate) {
-          next = {
-            ...data,
-            session: {
-              ...data.session,
-              set_rate: rate,
-              set_rate_name: data.session.set_rate_name || rate.name,
-            },
-          };
-        }
+  const load = React.useCallback(
+    async (refresh = false) => {
+      if (!id || !user) {
+        setRefreshing(false);
+        return;
       }
-      setD(next);
-    }
-    setLoading(false);
-  }, [id, user]);
+      if (refresh) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const { data, error: fetchError } = await supabase.rpc('session_details', {
+          p_session_id: id,
+        });
+        if (fetchError || data?.error || data?.session?.driver_id !== user.id) {
+          setError('Could not open this session.');
+          if (!refresh) setD(null);
+        } else {
+          setError(null);
+          let next = data;
+          if (
+            data.session?.rate_id &&
+            !appliedRateAmount(data.session.set_rate) &&
+            !appliedRateAmount(data.price)
+          ) {
+            const { data: rate } = await supabase
+              .from('rates')
+              .select(
+                'name, rate_type, hourly_amount, daily_amount, monthly_amount, first_hours, first_amount, succeeding_hourly_amount'
+              )
+              .eq('id', data.session.rate_id)
+              .maybeSingle();
+            if (rate) {
+              next = {
+                ...data,
+                session: {
+                  ...data.session,
+                  set_rate: rate,
+                  set_rate_name: data.session.set_rate_name || rate.name,
+                },
+              };
+            }
+          }
+          setD(next);
+        }
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [id, user]
+  );
+
+  const onRefresh = React.useCallback(() => {
+    void load(true);
+  }, [load]);
 
   React.useEffect(() => {
     if (!initialized || user) return;
@@ -193,14 +218,48 @@ export default function DriverSessionScreen() {
     endedAt: row.ended_at,
     cancelledAt: row.cancelled_at,
   });
+  const stayInstruction = driverStayInstruction({
+    kind,
+    paymentDueText: row.payment_due_at ? formatLocalDateTime(row.payment_due_at) : null,
+    validUntilText: row.valid_until ? formatLocalDateTime(row.valid_until) : null,
+  });
+  const stayInstructionTestID =
+    kind === 'approved'
+      ? 'driver-session-pay-copy'
+      : kind === 'payment_submitted'
+        ? 'driver-session-wait-copy'
+        : 'driver-session-valid-copy';
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={bottomInset}
       testID="driver-session-ready"
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          colors={[theme.colors.primary]}
+          tintColor={theme.colors.primary}
+        />
+      }
     >
       <AmountDueBlock amount={amountDue} running={running} testID="driver-session-amount-due" />
+      <StatusBlock
+        value={STATUS[kind]}
+        tone={sessionStatusTone({
+          reservation,
+          approvalStatus: row.approval_status,
+          cancelledAt: row.cancelled_at,
+          paymentConfirmedAt: row.payment_confirmed_at,
+          paymentSubmittedAt: row.payment_submitted_at,
+          status: row.status,
+        })}
+        instructions={
+          stayInstruction ? [{ text: stayInstruction, testID: stayInstructionTestID }] : []
+        }
+        testID="driver-session-status"
+      />
 
       <DetailSection title="Computation" testID="driver-session-computation">
         {(() => {
@@ -316,18 +375,6 @@ export default function DriverSessionScreen() {
 
       <DetailSection title={sessionDetailInfoTitle(reservation)} testID="driver-session-info">
         <InfoLine label="Listing" value={row.location_name || 'Parking'} testID="driver-session-place" />
-        <StatusLine
-          value={STATUS[kind]}
-          tone={sessionStatusTone({
-            reservation,
-            approvalStatus: row.approval_status,
-            cancelledAt: row.cancelled_at,
-            paymentConfirmedAt: row.payment_confirmed_at,
-            paymentSubmittedAt: row.payment_submitted_at,
-            status: row.status,
-          })}
-          testID="driver-session-status"
-        />
         {hideStartsNow ? null : (
           <InfoLine
             label="Start"
@@ -341,23 +388,6 @@ export default function DriverSessionScreen() {
             value={formatLocalDateTime(row.valid_until)}
             testID="driver-session-valid-until"
           />
-        ) : null}
-        {kind === 'approved' && row.payment_due_at ? (
-          <Text style={styles.note} testID="driver-session-pay-copy">
-            Pay the reservation fee by {formatLocalDateTime(row.payment_due_at)}. The rest is paid at
-            the parking location.
-          </Text>
-        ) : null}
-        {kind === 'payment_submitted' ? (
-          <Text style={styles.note} testID="driver-session-wait-copy">
-            Proof of payment was sent. Wait for the listing to confirm it.
-          </Text>
-        ) : null}
-        {kind === 'ready' && row.valid_until ? (
-          <Text style={styles.note} testID="driver-session-valid-copy">
-            Check in before {formatLocalDateTime(row.valid_until)}, or this reservation will be
-            cancelled.
-          </Text>
         ) : null}
       </DetailSection>
 

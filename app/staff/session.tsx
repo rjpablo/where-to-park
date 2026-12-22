@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
+  RefreshControl,
   TextInput,
   TouchableOpacity,
   Modal,
@@ -20,7 +21,7 @@ import {
   ParkingCalcDetails,
   ParkingStayLine,
   ReservedBySection,
-  StatusLine,
+  StatusBlock,
 } from '../../src/components/SessionDetailLayout';
 import { SlideToConfirm } from '../../src/components/SlideToConfirm';
 import { AREA_SELECT, areaAllowsVehicle, sortAreas, type Area } from '../../src/lib/areas';
@@ -65,6 +66,7 @@ import {
   sessionUserLabel,
   showReservationValidUntil,
   staffSessionStatusLabel,
+  staffStayInstructions,
 } from '../../src/lib/sessionDetail';
 import { formatLocalDateTime, formatPeso } from '../../src/utils/formatters';
 
@@ -112,6 +114,7 @@ export default function SessionScreen() {
   const [confirmingPay, setConfirmingPay] = React.useState(false);
   const [converting, setConverting] = React.useState(false);
   const [driverAvatar, setDriverAvatar] = React.useState<string | null>(null);
+  const [refreshing, setRefreshing] = React.useState(false);
 
   const load = React.useCallback(async () => {
     if (!id) return;
@@ -162,6 +165,15 @@ export default function SessionScreen() {
       .eq('location_id', data.session.location_id);
     setAreas(sortAreas((areaRows || []) as unknown as Area[]));
   }, [id]);
+
+  const onRefresh = React.useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -457,8 +469,41 @@ export default function SessionScreen() {
     cancelledAt: s.cancelled_at,
   });
   return (
-    <ScrollView style={styles.container} contentContainerStyle={bottomInset} testID="session-ready">
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={bottomInset}
+      testID="session-ready"
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          colors={[theme.colors.primary]}
+          tintColor={theme.colors.primary}
+        />
+      }
+    >
       <AmountDueBlock amount={amountDue} running={running} />
+      <StatusBlock
+        value={statusLabel}
+        tone={sessionStatusTone({
+          reservation,
+          approvalStatus: s.approval_status,
+          cancelledAt: s.cancelled_at,
+          paymentConfirmedAt: s.payment_confirmed_at,
+          paymentSubmittedAt: s.payment_submitted_at,
+          status: s.status,
+        })}
+        instructions={staffStayInstructions({
+          paymentDueText: s.payment_due_at ? formatLocalDateTime(s.payment_due_at) : null,
+          paymentSubmittedAt: s.payment_submitted_at,
+          autoCancelled,
+          paymentConfirmedAt: s.payment_confirmed_at,
+        }).map((text) => ({
+          text,
+          testID: text.startsWith('Pay by ') ? 'session-pay-by' : 'reservation-auto-cancelled',
+        }))}
+        testID="session-status"
+      />
 
       <DetailSection title="Computation" testID="session-balance-box">
         {(() => {
@@ -665,17 +710,6 @@ export default function SessionScreen() {
       <DetailSection title={sessionDetailInfoTitle(reservation)} testID="session-info">
         <InfoLine label="Listing" value={s.location_name} />
         {s.area_name && !openReservation ? <InfoLine label="Area" value={s.area_name} /> : null}
-        <StatusLine
-          value={statusLabel}
-          tone={sessionStatusTone({
-            reservation,
-            approvalStatus: s.approval_status,
-            cancelledAt: s.cancelled_at,
-            paymentConfirmedAt: s.payment_confirmed_at,
-            paymentSubmittedAt: s.payment_submitted_at,
-            status: s.status,
-          })}
-        />
         {hideStartsNow ? null : (
           <InfoLine
             label="Start"
@@ -683,22 +717,12 @@ export default function SessionScreen() {
           />
         )}
         {s.end_at ? <InfoLine label="End" value={formatLocalDateTime(s.end_at)} /> : null}
-        {s.payment_due_at && !s.payment_submitted_at ? (
-          <Text style={styles.meta}>Pay by {formatLocalDateTime(s.payment_due_at)}</Text>
-        ) : null}
         {showReservationValidUntil(s.is_reservation, s.valid_until) ? (
           <InfoLine
             label="Valid until"
             value={formatLocalDateTime(s.valid_until)}
             testID="reservation-valid-until"
           />
-        ) : null}
-        {autoCancelled ? (
-          <Text style={styles.meta} testID="reservation-auto-cancelled">
-            {s.payment_confirmed_at
-              ? 'This reservation was cancelled automatically. Convert it to start the session.'
-              : 'This reservation was cancelled automatically. The fee was not confirmed, so it cannot be converted.'}
-          </Text>
         ) : null}
         {openReservation ? (
           <View testID="reservation-area">

@@ -61,6 +61,49 @@ export function staffSessionStatusLabel(input: {
 export type SessionStatusTone =
   'waiting' | 'approved' | 'submitted' | 'ready' | 'active' | 'overdue' | 'ended' | 'cancelled';
 
+/** Driver instruction under the status on Reservation Detail and Session. */
+export function driverStayInstruction(input: {
+  kind?: string | null;
+  paymentDueText?: string | null;
+  validUntilText?: string | null;
+}): string | null {
+  if (input.kind === 'approved' && input.paymentDueText) {
+    return (
+      `Pay the reservation fee by ${input.paymentDueText}. ` +
+      'The rest is paid at the parking location.'
+    );
+  }
+  if (input.kind === 'payment_submitted') {
+    return 'Proof of payment was sent. Wait for the listing to confirm it.';
+  }
+  if (input.kind === 'ready' && input.validUntilText) {
+    return `Check in before ${input.validUntilText}, or this reservation will be cancelled.`;
+  }
+  return null;
+}
+
+/** Staff instructions under the status on Reservation Detail and Session. */
+export function staffStayInstructions(input: {
+  paymentDueText?: string | null;
+  paymentSubmittedAt?: string | null;
+  autoCancelled?: boolean | null;
+  paymentConfirmedAt?: string | null;
+}): string[] {
+  const lines: string[] = [];
+  if (input.paymentDueText && !input.paymentSubmittedAt) {
+    lines.push(`Pay by ${input.paymentDueText}`);
+  }
+  if (input.autoCancelled) {
+    lines.push(
+      input.paymentConfirmedAt
+        ? 'This reservation was cancelled automatically. Convert it to start the session.'
+        : 'This reservation was cancelled automatically. ' +
+            'The fee was not confirmed, so it cannot be converted.'
+    );
+  }
+  return lines;
+}
+
 /** Color group for the status value on Reservation Detail and Session. */
 export function sessionStatusTone(input: {
   reservation?: boolean | null;

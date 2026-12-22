@@ -152,20 +152,27 @@ export function InfoLine({
   );
 }
 
-export function StatusLine({
+export function StatusBlock({
   value,
   tone,
+  instructions,
   testID,
 }: {
   value: string;
   tone: SessionStatusTone;
+  instructions?: { text: string; testID?: string }[];
   testID?: string;
 }) {
   return (
-    <Text style={styles.row} testID={testID}>
-      Status:{' '}
-      <Text style={[styles.statusValue, { color: STATUS_COLOR[tone] }]}>{value}</Text>
-    </Text>
+    <View style={styles.statusBlock} testID={testID}>
+      <Text style={styles.amountDueLabel}>Status</Text>
+      <Text style={[styles.statusDisplayValue, { color: STATUS_COLOR[tone] }]}>{value}</Text>
+      {(instructions || []).map((line) => (
+        <Text key={line.text} style={styles.statusInstruction} testID={line.testID}>
+          {line.text}
+        </Text>
+      ))}
+    </View>
   );
 }
 
@@ -230,6 +237,23 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 2,
   },
+  statusBlock: {
+    alignItems: 'center',
+    paddingHorizontal: theme.spacing.md,
+    paddingBottom: theme.spacing.lg,
+  },
+  statusDisplayValue: {
+    ...theme.typography.h3,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginTop: theme.spacing.xs,
+  },
+  statusInstruction: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.text.secondary,
+    textAlign: 'center',
+    marginTop: theme.spacing.sm,
+  },
   negative: { color: theme.colors.danger },
   section: {
     marginHorizontal: theme.spacing.md,
@@ -245,7 +269,6 @@ const styles = StyleSheet.create({
     color: theme.colors.text.secondary,
     marginTop: 2,
   },
-  statusValue: { fontWeight: '700' },
   userRow: {
     flexDirection: 'row',
     alignItems: 'center',

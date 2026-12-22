@@ -17,6 +17,8 @@ import {
   sessionStatusTone,
   sessionUserLabel,
   staffSessionStatusLabel,
+  driverStayInstruction,
+  staffStayInstructions,
 } from './sessionDetail.ts';
 
 test('info section title follows reservation or session', () => {
@@ -97,6 +99,48 @@ test('reservation fee under extra fees is detected from the charge list', () => 
   assert.equal(reservationFeeListedInCharges([{ type: 'reservation_fee' }]), true);
   assert.equal(reservationFeeListedInCharges([{ type: 'additional_fee' }]), false);
   assert.equal(reservationFeeListedInCharges([]), false);
+});
+
+test('stay instructions sit with the status for payment and check-in', () => {
+  assert.equal(
+    driverStayInstruction({
+      kind: 'approved',
+      paymentDueText: '23 Dec 2026, 8:00 AM',
+    }),
+    'Pay the reservation fee by 23 Dec 2026, 8:00 AM. The rest is paid at the parking location.'
+  );
+  assert.equal(
+    driverStayInstruction({ kind: 'payment_submitted' }),
+    'Proof of payment was sent. Wait for the listing to confirm it.'
+  );
+  assert.equal(
+    driverStayInstruction({
+      kind: 'ready',
+      validUntilText: '23 Dec 2026, 8:30 AM',
+    }),
+    'Check in before 23 Dec 2026, 8:30 AM, or this reservation will be cancelled.'
+  );
+  assert.equal(driverStayInstruction({ kind: 'waiting' }), null);
+  assert.deepEqual(staffStayInstructions({ paymentDueText: '23 Dec 2026, 8:00 AM' }), [
+    'Pay by 23 Dec 2026, 8:00 AM',
+  ]);
+  assert.deepEqual(
+    staffStayInstructions({
+      paymentDueText: '23 Dec 2026, 8:00 AM',
+      paymentSubmittedAt: '2026-12-23T00:00:00Z',
+    }),
+    []
+  );
+  assert.deepEqual(staffStayInstructions({ autoCancelled: true }), [
+    'This reservation was cancelled automatically. The fee was not confirmed, so it cannot be converted.',
+  ]);
+  assert.deepEqual(
+    staffStayInstructions({
+      autoCancelled: true,
+      paymentConfirmedAt: '2026-12-23T00:00:00Z',
+    }),
+    ['This reservation was cancelled automatically. Convert it to start the session.']
+  );
 });
 
 test('staff status labels omit the date', () => {
