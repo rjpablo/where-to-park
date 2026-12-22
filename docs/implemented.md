@@ -139,6 +139,8 @@ Staff **Approve for payment** or reject a waiting request from the staff session
 
 Reject works like cancel: a **Reject** button, then a dialog with **Slide to reject** and **Keep it**.
 
+The server cancels an unpaid reservation when the payment window ends, and a confirmed reservation when Valid until passes. It reminds the driver 5 minutes before each deadline, or when the window starts if that window is 5 minutes or less. A proof submit that arrives before the unpaid cancel still counts. After unpaid cancel, the driver can still attach proof, and staff can convert only after the fee is confirmed. After Valid until cancel, staff can convert with the already confirmed fee.
+
 ## Pricing
 
 A whole peso is shown without .00. A price with centavos keeps them, such as ₱10.50. One database function, `price_stay`, prices a stay. Session quotes, reservation quotes, walk-in quotes, and the Rates preview all call it. The Rates preview stays hourly: it does not switch a stay onto a monthly rate.

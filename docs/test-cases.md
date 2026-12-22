@@ -219,6 +219,8 @@ Unit: `src/lib/notificationRoute.test.ts`
 
 **RESERVE-12.** After payment is confirmed, convert the reservation. **Expect:** the stay leaves Reservations and joins Sessions / Active. Occupancy counts it from convert. Cancel is gone. Staff End session as usual.
 
+**RESERVE-13.** Leave an approved reservation unpaid past the payment window, then leave a confirmed reservation past Valid until. **Expect:** each is cancelled automatically. After unpaid cancel, the driver can still attach proof, and staff can convert only after the fee is confirmed. After Valid until cancel, staff can convert with the already confirmed fee. The driver is reminded 5 minutes before each deadline, or when the window starts if it is 5 minutes or less.
+
 ## Pricing
 
 **PRICE-01.** Save an hourly rate, a daily rate, a flat-then-hourly rate, and a monthly rate. **Expect:** each type requires its own amounts. Flat-then-hourly also requires the first-N hours and the succeeding hourly amount. The breakdown for that type reads "Flat for first Nh" and "N succeeding hours".
