@@ -327,7 +327,6 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.reservation_check(uuid, vehicle_type, text, timestamptz, timestamptz, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.reservation_check(uuid, vehicle_type, text, timestamptz, timestamptz, boolean, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.reservation_quote(uuid, vehicle_type, timestamptz, timestamptz, boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.reservation_quote(uuid, vehicle_type, timestamptz, timestamptz, boolean) TO authenticated, service_role;

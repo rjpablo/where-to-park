@@ -20,6 +20,8 @@ export function ReservationSettingsFields({
   onValidityUnit,
   endRequired,
   onEndRequired,
+  skipApproval,
+  onSkipApproval,
   note,
   onNote,
   feeTestID,
@@ -41,6 +43,8 @@ export function ReservationSettingsFields({
   onValidityUnit: (value: DurationUnit) => void;
   endRequired: boolean;
   onEndRequired: (value: boolean) => void;
+  skipApproval: boolean;
+  onSkipApproval: (value: boolean) => void;
   note: string;
   onNote: (value: string) => void;
   feeTestID: string;
@@ -55,7 +59,9 @@ export function ReservationSettingsFields({
           <Text style={styles.switchHint}>
             {freeParking
               ? 'Free parking cannot take reservation requests.'
-              : 'Drivers can ask for a stay. You approve each request for payment.'}
+              : skipApproval
+                ? 'Drivers can ask for a stay and pay the fee right away.'
+                : 'Drivers can ask for a stay. You approve each request for payment.'}
           </Text>
         </View>
         <Switch
@@ -72,7 +78,9 @@ export function ReservationSettingsFields({
         <View>
           <Text style={styles.label}>Reservation fee</Text>
           <Text style={styles.switchHint}>
-            Whole pesos. Paid online after you approve the request.
+            {skipApproval
+              ? 'Whole pesos. Paid online after the request is sent.'
+              : 'Whole pesos. Paid online after you approve the request.'}
           </Text>
           <TextInput
             style={styles.input}
@@ -135,6 +143,21 @@ export function ReservationSettingsFields({
               onValueChange={onEndRequired}
               accessibilityLabel="Require end date and time"
               testID={`${feeTestID}-end-required`}
+            />
+          </View>
+
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.switchLabel}>Skip approval for payment</Text>
+              <Text style={styles.switchHint}>
+                Drivers can pay as soon as they send a request. The payment window starts then.
+              </Text>
+            </View>
+            <Switch
+              value={skipApproval}
+              onValueChange={onSkipApproval}
+              accessibilityLabel="Skip approval for payment"
+              testID={`${feeTestID}-skip-approval`}
             />
           </View>
 

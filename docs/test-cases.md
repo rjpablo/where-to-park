@@ -188,7 +188,7 @@ Unit: `src/lib/shortcuts.test.ts`
 
 ## Reservations and driver sessions
 
-**RESERVE-01.** On a listing that allows requests, open Reserve a spot. **Expect:** the header is the listing name and the page heading is Reserve a spot. A saved vehicle can be picked, or a vehicle and plate typed. **Now** hides Start. End is optional unless the listing requires it. The reservation fee is shown. With no End, the rate is shown and the stay total is not. **Review details** opens a sheet; **Request reservation** is in that sheet.
+**RESERVE-01.** On a listing that allows requests, open Reserve a spot. **Expect:** the header is the listing name and the page heading is Reserve a spot. Vehicle fields sit under Vehicle, and Now, Start, and End sit under Schedule. A saved vehicle can be picked, or a vehicle and plate typed. **Now** hides Start. End is optional unless the listing requires it. The reservation fee is shown. With no End, the rate name and amounts are shown and the stay total is not. There is a gap between the rate and **Review details**. **Review details** opens its own screen; **Request reservation** is on that screen. After the request is sent, Back does not return to the Reserve a spot form.
 Unit: `src/lib/reservations.test.ts`, `src/lib/quotePreview.test.ts`, `src/lib/reservationPolicy.test.ts`
 
 **RESERVE-02.** Send a request whose vehicle is accepted by Main, then one whose vehicle is not. **Expect:** the first is assigned to Main. The second goes to the next area that accepts that vehicle. An area with no vehicle types selected accepts every type.
@@ -197,32 +197,35 @@ Unit: `src/lib/reservations.test.ts`, `src/lib/areas.test.ts`
 **RESERVE-03.** Open Sessions as the driver. **Expect:** sections are Waiting for approval, Approved for payment, Payment submitted, Ready to check in, Active, Previous, Rejected, and Cancelled.
 Unit: `src/lib/reservations.test.ts`
 
-**RESERVE-04.** Open a waiting request. **Expect:** place, status, plate, vehicle, start, end, reservation fee, and a planned price when End is set. Edit returns to Reserve a spot. Cancel opens a dialog with slide-to-confirm and Keep it. Open Chat is at the bottom and opens the listing chat.
-Unit: `src/lib/slideToConfirm.test.ts`
+**RESERVE-04.** Open a waiting request. **Expect:** the header is Reservation Detail. Place, status, plate, vehicle, end, reservation fee, and a planned price when End is set. A reservation that starts Now does not show Starts Now. With no End, the rate name and amounts are shown. Edit returns to Reserve a spot. Cancel opens a dialog with slide-to-confirm and Keep it. Open Chat is at the bottom and opens the listing chat.
+Unit: `src/lib/slideToConfirm.test.ts`, `src/lib/reservations.test.ts`
 
-**RESERVE-05.** Open an approved reservation as the driver. **Expect:** copy says to pay within the unpaid window, and **Pay** opens Make Payment. It can be cancelled through the same dialog. After payment, cancel says the reservation fee is non-refundable. A rejected or cancelled request cannot be edited as if it were still waiting.
+**RESERVE-05.** Open an approved reservation as the driver. **Expect:** copy says to pay within the unpaid window, and **Pay** opens Make Payment. It can be cancelled through the same dialog. After payment, cancel says the reservation fee is non-refundable. A rejected or cancelled request cannot be edited as if it were still waiting. A cancelled or auto-cancelled reservation has no **Pay** button, and Make Payment stays closed.
+Unit: `src/lib/reservations.test.ts`, `src/lib/backFallback.test.ts`
+
+**RESERVE-06.** As staff, open a waiting request. **Expect:** the header is Reservation Detail. **Approve for payment** is available. Reject opens a dialog with Slide to reject and Keep it. Cancel, Apply payment, and Add fee are absent until it is approved. Vehicle, plate, times, and rate cannot be edited. The area can be changed. After approval, the unpaid deadline is shown. With no End, the rate name and amounts are shown, Planned stay is not ₱0, and From is hidden. After convert, the header is Session and From can show.
 Unit: `src/lib/reservations.test.ts`
-
-**RESERVE-06.** As staff, open a waiting request. **Expect:** **Approve for payment** is available. Reject opens a dialog with Slide to reject and Keep it. Cancel, Apply payment, and Add fee are absent until it is approved. Vehicle, plate, times, and rate cannot be edited. The area can be changed. After approval, the unpaid deadline is shown.
 
 **RESERVE-07.** On Availability, open the Reservations tab. **Expect:** a waiting reservation is tagged For Approval. After approval it is tagged Approved for payment, then Payment submitted, then Ready to check in.
 
 **RESERVE-08.** Check in a walk-in. **Expect:** there is no approval step. It is treated as already approved.
 
-**RESERVE-09.** On List Your Space or Edit listing, turn reservation requests on, then off. **Expect:** the reservation fee, unpaid window, validity, Require end date and time, and Note for drivers are shown only while requests are on. The fee is whole pesos of at least ₱1. Each window is at least 1 minute. Free parking cannot turn requests on. A blank note is allowed. More than 500 characters is refused. After a driver sends a request, a saved note appears in an alert, and the same text is in the chat with that listing. Editing a request does not show the alert again.
+**RESERVE-09.** On List Your Space or Edit listing, turn reservation requests on, then off. **Expect:** the reservation fee, unpaid window, validity, Require end date and time, Skip approval for payment, and Note for drivers are shown only while requests are on. The fee is whole pesos of at least ₱1. Each window is at least 1 minute. Free parking cannot turn requests on. A blank note is allowed. More than 500 characters is refused. After a driver sends a request, a saved note appears in an alert, and the same text is in the chat with that listing. Editing a request does not show the alert again.
 Unit: `src/lib/reservations.test.ts`, `src/lib/reservationPolicy.test.ts`
 
 **RESERVE-10.** After approval, open Make Payment, attach proof of payment, and submit. **Expect:** Submit stays off until a photo is attached. The instruction and the button both say Attach proof of payment. After submit, reservation details show the receipt thumbnail, and a tap opens it fullscreen. The driver can replace the photo until payment is confirmed.
 Unit: `src/lib/reservations.test.ts`
 
-**RESERVE-11.** As staff, open a reservation with proof submitted, then tap the payment notification. **Expect:** the receipt thumbnail is shown. Confirm payment sets Valid until. Extend Valid until accepts a later time and refuses an earlier one. Convert to session is available only after payment is confirmed. The payment notification opens the staff session. After confirmation, the driver sees to check in before Valid until.
+**RESERVE-11.** As staff, open a reservation with proof submitted, then tap the payment notification. **Expect:** the receipt thumbnail is shown. Confirm payment sets Valid until. Valid until is shown and cannot be edited. Convert to session is available only after payment is confirmed. The payment notification opens the staff session. After confirmation, the driver sees to check in before Valid until.
 Unit: `src/lib/notificationRoute.test.ts`
 
 **RESERVE-12.** After payment is confirmed, convert the reservation. **Expect:** the stay leaves Reservations and joins Sessions / Active. Occupancy counts it from convert. Cancel is gone. Staff End session as usual.
 
-**RESERVE-13.** Leave an approved reservation unpaid past the payment window, then leave a confirmed reservation past Valid until. **Expect:** each is cancelled automatically. After unpaid cancel, the driver can still attach proof, and staff can convert only after the fee is confirmed. After Valid until cancel, staff can convert with the already confirmed fee. The driver is reminded 5 minutes before each deadline, or when the window starts if it is 5 minutes or less.
+**RESERVE-13.** Leave an approved reservation unpaid past the payment window, then leave a confirmed reservation past Valid until. **Expect:** each is cancelled automatically. After unpaid cancel, the driver cannot pay, and staff cannot convert. After Valid until cancel, staff can convert with the already confirmed fee. The driver is reminded 5 minutes before each deadline, or when the window starts if it is 5 minutes or less.
 
 **RESERVE-14.** Cancel a reservation after the fee was paid, then open the staff refund. **Expect:** the refundable amount leaves the reservation fee out. Other payments stay refundable.
+
+**RESERVE-15.** Turn on Skip approval for payment, then send a request. **Expect:** the reservation is Approved for payment at once. **Pay** is available, and the unpaid window has started. Staff do not see Approve for payment. A same-plate overlap is refused when the request is sent.
 
 ## Pricing
 
@@ -390,7 +393,7 @@ Unit: `src/lib/overnight.test.ts`, `src/lib/listingForm.test.ts`
 
 ## Chat and notifications
 
-**CHAT-01.** Open Messages as a driver, then as staff. **Expect:** the driver sees their own conversations. Staff also see driver threads on their listings. A row shows the latest message and an unread mark. Opening a row opens that thread. A `driverId` on the chat route opens that driver's thread.
+**CHAT-01.** Open Messages as a driver, then as staff. **Expect:** the driver sees their own conversations. Staff also see driver threads on their listings. A row shows the latest message and an unread mark. Opening a row opens that thread. A `driverId` on the chat route opens that driver's thread. After a reservation request, the thread shows Reservation made and does not show Session started. Session started appears after staff convert the reservation.
 
 **CHAT-02.** Send a text and a photo in a thread. **Expect:** both appear. The photo uses a signed URL and is not signed again while the URL is still fresh.
 Unit: `src/lib/signedUrls.test.ts`, `src/lib/inbox.test.ts`
@@ -463,7 +466,7 @@ Unit: `supabase/functions/send-email/lib.test.ts`
 
 ## Admin
 
-**ADMIN-01.** Open the Verification Queue. **Expect:** listings waiting for verification are listed, each as Hidden or Published, and Unverified. Open shows the public page. An unpublished listing can still be opened by the admin.
+**ADMIN-01.** Open the Verification Queue. **Expect:** listings waiting for verification are listed, each as Hidden or Published, and Unverified. The operator name is not shown. Open shows the public page. An unpublished listing can still be opened by the admin.
 
 **ADMIN-02.** Publish a hidden listing without verifying it. **Expect:** it becomes visible in search. Listing details and the results sheet do not show Unverified. It remains in the queue. The operator is notified.
 

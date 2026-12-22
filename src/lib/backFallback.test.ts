@@ -46,6 +46,12 @@ test('listing page and List Your Space fall back to My listings, My listings to 
 
 test('Reserve a spot falls back to the listing', () => {
   assert.equal(backFallback('reserve/[locationId]', { locationId: L }), `/location/${L}`);
+  assert.equal(backFallback('reserve/[locationId]/index', { locationId: L }), `/location/${L}`);
+  assert.equal(backFallback('reserve/[locationId]/review', { locationId: L }), `/reserve/${L}`);
+  assert.equal(
+    backFallback('reserve/[locationId]/review', { locationId: L, session: 's1' }),
+    `/reserve/${L}?session=s1`
+  );
 });
 
 test('messages and chat', () => {
@@ -61,6 +67,7 @@ test('messages and chat', () => {
 test('driver reservation screens fall back one level', () => {
   assert.equal(backFallback('sessions/index'), '/search');
   assert.equal(backFallback('sessions/[id]'), '/sessions');
+  assert.equal(backFallback('sessions/[id]/index'), '/sessions');
   assert.equal(backFallback('sessions/pay/[id]', { id: 's1' }), '/sessions/s1');
   assert.equal(backFallback('reserve/[locationId]', { locationId: L }), `/location/${L}`);
 });

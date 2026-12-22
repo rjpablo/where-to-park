@@ -38,8 +38,20 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
     const id = one(p, 'locationId');
     return id ? `/location/${encodeURIComponent(id)}` : SEARCH;
   },
+  'reserve/[locationId]/index': (p) => {
+    const id = one(p, 'locationId');
+    return id ? `/location/${encodeURIComponent(id)}` : SEARCH;
+  },
+  'reserve/[locationId]/review': (p) => {
+    const id = one(p, 'locationId');
+    const session = one(p, 'session');
+    if (!id) return SEARCH;
+    const q = session ? `?session=${encodeURIComponent(session)}` : '';
+    return `/reserve/${encodeURIComponent(id)}${q}`;
+  },
   'sessions/index': () => SEARCH,
   'sessions/[id]': () => '/sessions',
+  'sessions/[id]/index': () => '/sessions',
   'sessions/pay/[id]': (p) => {
     const id = one(p, 'id');
     return id ? `/sessions/${encodeURIComponent(id)}` : '/sessions';

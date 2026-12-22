@@ -1,26 +1,42 @@
 import React from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Button } from '../../src/components/Button';
-import { PaymentReceiptThumb } from '../../src/components/PaymentReceiptThumb';
-import { PlannedPrice } from '../../src/components/PlannedPrice';
-import { SlideToConfirm } from '../../src/components/SlideToConfirm';
-import { useBottomInset } from '../../src/hooks/useBottomInset';
-import { embeddedOne } from '../../src/lib/embed';
-import { firstParam } from '../../src/lib/params';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Button } from '../../../src/components/Button';
+import { PaymentReceiptThumb } from '../../../src/components/PaymentReceiptThumb';
+import { PlannedPrice } from '../../../src/components/PlannedPrice';
+import { SlideToConfirm } from '../../../src/components/SlideToConfirm';
+import { useBottomInset } from '../../../src/hooks/useBottomInset';
+import { embeddedOne } from '../../../src/lib/embed';
+import { firstParam } from '../../../src/lib/params';
 import {
   canDriverCancelReservation,
   canDriverPayReservation,
   driverSessionKind,
   reservationErrorMessage,
+  reservationRateLine,
+  sessionScreenTitle,
   type DriverSessionKind,
-} from '../../src/lib/reservations';
-import { VEHICLE_TYPE_LABELS, type VehicleType } from '../../src/lib/searchFilters';
-import { supabase } from '../../src/lib/supabase';
-import { theme } from '../../src/lib/theme';
-import { showToast } from '../../src/stores/toastStore';
-import { useAuthStore } from '../../src/stores/authStore';
-import { formatLocalDateTime, formatPeso } from '../../src/utils/formatters';
+} from '../../../src/lib/reservations';
+import { VEHICLE_TYPE_LABELS, type VehicleType } from '../../../src/lib/searchFilters';
+import { supabase } from '../../../src/lib/supabase';
+import { theme } from '../../../src/lib/theme';
+import { isReservation } from '../../../src/lib/walkIn';
+import { showToast } from '../../../src/stores/toastStore';
+import { useAuthStore } from '../../../src/stores/authStore';
+import { formatLocalDateTime, formatPeso } from '../../../src/utils/formatters';
+
+type RateSnapshot = {
+  amount?: number | string | null;
+  rate_id?: string | null;
+  rate_name?: string | null;
+  rate_type?: string | null;
+  hourly_amount?: number | string | null;
+  daily_amount?: number | string | null;
+  monthly_amount?: number | string | null;
+  first_hours?: number | string | null;
+  first_amount?: number | string | null;
+  succeeding_hourly_amount?: number | string | null;
+};
 
 type SessionRow = {
   id: string;
@@ -40,7 +56,7 @@ type SessionRow = {
   payment_confirmed_at: string | null;
   valid_until: string | null;
   auto_cancelled_at: string | null;
-  rate_snapshot: { amount?: number | string | null; rate_name?: string | null } | null;
+  rate_snapshot: RateSnapshot | null;
   locations: { name?: string | null } | { name?: string | null }[] | null;
 };
 
@@ -59,10 +75,12 @@ const STATUS: Record<DriverSessionKind, string> = {
 export default function DriverSessionScreen() {
   const bottomInset = useBottomInset(theme.spacing.lg);
   const router = useRouter();
+  const navigation = useNavigation();
   const id = firstParam(useLocalSearchParams<{ id?: string }>().id);
   const user = useAuthStore((s) => s.user);
   const initialized = useAuthStore((s) => s.initialized);
   const [row, setRow] = React.useState<SessionRow | null>(null);
+  const [rate, setRate] = React.useState<RateSnapshot | null>(null);
   const [receiptPath, setReceiptPath] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -76,7 +94,10 @@ export default function DriverSessionScreen() {
     const { data, error: fetchError } = await supabase
       .from('parking_sessions')
       .select(
-        'id, location_id, plate, vehicle_type, started_at, scheduled_end_at, status, approval_status, cancelled_at, is_reservation, start_asap, reservation_fee, payment_due_at, payment_submitted_at, payment_confirmed_at, valid_until, auto_cancelled_at, rate_snapshot, locations(name)'
+        'id, location_id, plate, vehicle_type, started_at, scheduled_end_at, status, ' +
+        'approval_status, cancelled_at, is_reservation, start_asap, reservation_fee, ' +
+        'payment_due_at, payment_submitted_at, payment_confirmed_at, valid_until, ' +
+        'auto_cancelled_at, rate_snapshot, locations(name)'
       )
       .eq('id', id)
       .eq('driver_id', user.id)
@@ -84,7 +105,33 @@ export default function DriverSessionScreen() {
     if (fetchError) setError('Could not open this session.');
     else {
       setError(null);
-      setRow((data as SessionRow | null) ?? null);
+      const next = (data as SessionRow | null) ?? null;
+      setRow(next);
+      const snapshot = next?.rate_snapshot;
+      if (snapshot?.rate_id && snapshot.first_amount == null && snapshot.hourly_amount == null) {
+        const { data: rateRow } = await supabase
+          .from('rates')
+          .select('*')
+          .eq('id', snapshot.rate_id)
+          .maybeSingle();
+        setRate(
+          rateRow
+            ? {
+                ...snapshot,
+                rate_name: rateRow.name,
+                rate_type: rateRow.rate_type,
+                hourly_amount: rateRow.hourly_amount,
+                daily_amount: rateRow.daily_amount,
+                monthly_amount: rateRow.monthly_amount,
+                first_hours: rateRow.first_hours,
+                first_amount: rateRow.first_amount,
+                succeeding_hourly_amount: rateRow.succeeding_hourly_amount,
+              }
+            : snapshot
+        );
+      } else {
+        setRate(snapshot ?? null);
+      }
       const { data: receipt } = await supabase
         .from('payment_receipts')
         .select('storage_path')
@@ -123,6 +170,11 @@ export default function DriverSessionScreen() {
     await load();
   };
 
+  const reservation = row ? isReservation(row) : false;
+  React.useEffect(() => {
+    navigation.setOptions({ title: sessionScreenTitle(reservation) });
+  }, [navigation, reservation]);
+
   if (!initialized || !user || loading) {
     return (
       <View style={[styles.container, styles.centered]} testID="driver-session-loading">
@@ -146,6 +198,8 @@ export default function DriverSessionScreen() {
   const canCancel = canDriverCancelReservation(row);
   const paid = !!row.payment_submitted_at || !!row.payment_confirmed_at;
   const stayTotal = row.rate_snapshot?.amount != null && row.scheduled_end_at;
+  const hideStartsNow = reservation && row.start_asap === true;
+  const rateLine = reservationRateLine(rate ?? row.rate_snapshot);
 
   return (
     <ScrollView
@@ -165,9 +219,11 @@ export default function DriverSessionScreen() {
       <Text style={styles.line}>
         {VEHICLE_TYPE_LABELS[row.vehicle_type as VehicleType] || row.vehicle_type}
       </Text>
-      <Text style={styles.line}>
-        Starts {row.start_asap ? 'Now' : formatLocalDateTime(row.started_at)}
-      </Text>
+      {hideStartsNow ? null : (
+        <Text style={styles.line}>
+          Starts {row.start_asap ? 'Now' : formatLocalDateTime(row.started_at)}
+        </Text>
+      )}
       {row.scheduled_end_at ? (
         <Text style={styles.line}>Ends {formatLocalDateTime(row.scheduled_end_at)}</Text>
       ) : null}
@@ -178,9 +234,9 @@ export default function DriverSessionScreen() {
       ) : null}
       {stayTotal ? (
         <PlannedPrice price={row.rate_snapshot} startOpen testID="driver-session-price" />
-      ) : row.rate_snapshot?.rate_name ? (
+      ) : rateLine ? (
         <Text style={styles.line} testID="driver-session-rate">
-          Rate: {row.rate_snapshot.rate_name}
+          Rate: {rateLine}
         </Text>
       ) : null}
       {kind === 'approved' && row.payment_due_at ? (
@@ -198,12 +254,6 @@ export default function DriverSessionScreen() {
         <Text style={styles.note} testID="driver-session-valid-copy">
           Check in before {formatLocalDateTime(row.valid_until)}, or this reservation will be
           cancelled.
-        </Text>
-      ) : null}
-      {row.auto_cancelled_at && canPay ? (
-        <Text style={styles.note} testID="driver-session-expired-copy">
-          This reservation was cancelled because the fee was not paid in time. You can still attach
-          proof of payment so the listing can convert it.
         </Text>
       ) : null}
       <PaymentReceiptThumb path={receiptPath} testID="driver-session-receipt" />
@@ -299,13 +349,21 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
   },
   plate: { ...theme.typography.h2, color: theme.colors.text.primary },
-  line: { ...theme.typography.body, color: theme.colors.text.primary, marginTop: theme.spacing.xs },
+  line: {
+    ...theme.typography.body,
+    color: theme.colors.text.primary,
+    marginTop: theme.spacing.xs,
+  },
   note: {
     ...theme.typography.bodySmall,
     color: theme.colors.text.secondary,
     marginTop: theme.spacing.md,
   },
-  error: { ...theme.typography.bodySmall, color: theme.colors.danger, marginTop: theme.spacing.md },
+  error: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.danger,
+    marginTop: theme.spacing.md,
+  },
   chat: { marginTop: theme.spacing.lg },
   backdrop: {
     flex: 1,

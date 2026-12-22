@@ -9,14 +9,18 @@ import {
   TouchableOpacity,
   Modal,
 } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
-import { DateTimeField } from '../../src/components/DateTimeField';
 import { FilterDropdown } from '../../src/components/FilterDropdown';
 import { PaymentReceiptThumb } from '../../src/components/PaymentReceiptThumb';
 import { SlideToConfirm } from '../../src/components/SlideToConfirm';
 import { AREA_SELECT, areaAllowsVehicle, sortAreas, type Area } from '../../src/lib/areas';
-import { reservationErrorMessage, plannedPriceDetail } from '../../src/lib/reservations';
+import {
+  reservationErrorMessage,
+  plannedPriceDetail,
+  reservationRateLine,
+  sessionScreenTitle,
+} from '../../src/lib/reservations';
 import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
 import { showToast } from '../../src/stores/toastStore';
@@ -36,8 +40,6 @@ import {
   walkInErrorMessage,
   type PaymentMethod,
   setRateLabel,
-  manilaDateTime,
-  manilaToIso,
 } from '../../src/lib/walkIn';
 import { VEHICLE_TYPE_LABELS, type VehicleType } from '../../src/lib/searchFilters';
 import { Ionicons } from '@expo/vector-icons';
@@ -59,6 +61,7 @@ export default function SessionScreen() {
   const [d, setD] = React.useState<any>(null);
   const [error, setError] = React.useState<string | null>(null);
   const router = useRouter();
+  const navigation = useNavigation();
   const [showPayments, setShowPayments] = React.useState(false);
   const [confirmFee, setConfirmFee] = React.useState<string | null>(null);
   const [feeError, setFeeError] = React.useState<string | null>(null);
@@ -84,10 +87,6 @@ export default function SessionScreen() {
   const [ending, setEnding] = React.useState(false);
   const [confirmingPay, setConfirmingPay] = React.useState(false);
   const [converting, setConverting] = React.useState(false);
-  const [extending, setExtending] = React.useState(false);
-  const [extendDate, setExtendDate] = React.useState('');
-  const [extendTime, setExtendTime] = React.useState('');
-  const [extendError, setExtendError] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     if (!id) return;
@@ -98,11 +97,6 @@ export default function SessionScreen() {
     }
     setError(null);
     setD(data);
-    if (data.session?.valid_until) {
-      const until = manilaDateTime(data.session.valid_until);
-      setExtendDate(until.date);
-      setExtendTime(until.time);
-    }
     const { data: areaRows } = await supabase
       .from('areas')
       .select(AREA_SELECT)
@@ -283,30 +277,6 @@ export default function SessionScreen() {
     }
   };
 
-  const extendValidity = async () => {
-    setExtendError(null);
-    const iso = manilaToIso(extendDate, extendTime, 'Valid until');
-    if (typeof iso !== 'string') {
-      setExtendError(iso.error);
-      return;
-    }
-    setExtending(true);
-    try {
-      const { data, error: e } = await supabase.rpc('extend_reservation_validity', {
-        p_session_id: id,
-        p_valid_until: iso,
-      });
-      if (e || data?.error) {
-        setExtendError(reservationErrorMessage(data?.error || e?.message));
-        return;
-      }
-      showToast('Valid until extended', 'success');
-      await load();
-    } finally {
-      setExtending(false);
-    }
-  };
-
   const changeArea = async (areaId: string) => {
     if (!d || areaId === d.session.area_id) return;
     setAreaError(null);
@@ -347,6 +317,11 @@ export default function SessionScreen() {
     }
   };
 
+  const reservation = !!d?.session?.reservation;
+  React.useEffect(() => {
+    navigation.setOptions({ title: sessionScreenTitle(reservation) });
+  }, [navigation, reservation]);
+
   if (!d) {
     return (
       <View style={[styles.container, styles.centered]} testID="session-loading">
@@ -364,7 +339,6 @@ export default function SessionScreen() {
   const s = d.session;
   const ended = s.status === 'ended';
   // A reservation stays a reservation until staff convert it.
-  const reservation = !!s.reservation;
   const pendingApproval = reservation && s.approval_status === 'pending' && !s.cancelled_at;
   const autoCancelled = !!s.auto_cancelled_at;
   const openReservation = reservation && !s.cancelled_at;
@@ -372,9 +346,9 @@ export default function SessionScreen() {
     reservation &&
     !!s.payment_submitted_at &&
     !s.payment_confirmed_at &&
-    (!s.cancelled_at || autoCancelled);
-  const canConvert = reservation && !!s.payment_confirmed_at && (!s.cancelled_at || autoCancelled);
-  const canExtend = openReservation && !!s.payment_confirmed_at && !!s.valid_until;
+    !s.cancelled_at;
+  const canConvert =
+    reservation && !!s.payment_confirmed_at && (!s.cancelled_at || autoCancelled);
   const open = canEditSession(s);
   // Apply payment (only with a balance) and Add fee: above End session (rj t134u). A
   // reservation that is still For Approval has neither; an approved one does.
@@ -444,16 +418,22 @@ export default function SessionScreen() {
       </View>
 
       <View style={styles.section} testID="session-balance-box">
-        <Text style={styles.row}>
-          {reservation ? 'Planned stay' : 'Parking'}: {formatPeso(d.parking)}
-        </Text>
+        {reservation && !s.end_at ? (
+          <Text style={styles.row} testID="session-rate">
+            Rate: {reservationRateLine(d.price) || 'Rate'}
+          </Text>
+        ) : (
+          <Text style={styles.row}>
+            {reservation ? 'Planned stay' : 'Parking'}: {formatPeso(d.parking)}
+          </Text>
+        )}
         {setRateLabel(s) ? (
           <Text style={styles.meta} testID="session-set-rate">
             Set rate: {setRateLabel(s)}
           </Text>
         ) : null}
         {(() => {
-          const calc = plannedPriceDetail(d.price);
+          const calc = reservation && !s.end_at ? null : plannedPriceDetail(d.price);
           const canCalc = !!calc && (calc.lines.length > 0 || !!calc.summary);
           if (!canCalc || !calc) return null;
           return (
@@ -491,13 +471,13 @@ export default function SessionScreen() {
             the active rates in effect.
           </Text>
         ) : null}
-        <Text style={styles.meta} testID="session-price-detail">
-          {reservation && !s.end_at
-            ? `From ${formatLocalDateTime(s.started_at)} · minimum charge until an End is set`
-            : d.price?.until_now
+        {reservation ? null : (
+          <Text style={styles.meta} testID="session-price-detail">
+            {d.price?.until_now
               ? `Up to now (${formatLocalDateTime(d.price.until)})`
               : `To ${formatLocalDateTime(d.price?.until)}`}
-        </Text>
+          </Text>
+        )}
         {d.charges.length ? (
           <View testID="session-fees">
             <Text style={styles.row} testID="session-extra">
@@ -687,7 +667,9 @@ export default function SessionScreen() {
           ) : null}
           {autoCancelled ? (
             <Text style={styles.meta} testID="reservation-auto-cancelled">
-              This reservation was cancelled automatically. Convert it after the fee is confirmed.
+              {s.payment_confirmed_at
+                ? 'This reservation was cancelled automatically. Convert it to start the session.'
+                : 'This reservation was cancelled automatically. The fee was not confirmed, so it cannot be converted.'}
             </Text>
           ) : null}
           <PaymentReceiptThumb path={s.receipt_path} testID="reservation-receipt" />
@@ -763,41 +745,6 @@ export default function SessionScreen() {
             onPress={convertReservation}
             loading={converting}
             testID="reservation-convert"
-          />
-        </View>
-      ) : null}
-
-      {canExtend ? (
-        <View style={styles.section} testID="reservation-extend-box">
-          <Text style={styles.heading}>Extend Valid until</Text>
-          <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-            <DateTimeField
-              mode="date"
-              value={extendDate}
-              onChange={setExtendDate}
-              style={{ flex: 1 }}
-              testID="reservation-extend-date"
-            />
-            <DateTimeField
-              mode="time"
-              value={extendTime}
-              onChange={setExtendTime}
-              style={{ flex: 1 }}
-              testID="reservation-extend-time"
-            />
-          </View>
-          {extendError ? (
-            <Text style={styles.error} testID="reservation-extend-error">
-              {extendError}
-            </Text>
-          ) : null}
-          <Button
-            title="Extend Valid until"
-            variant="outline"
-            onPress={extendValidity}
-            loading={extending}
-            testID="reservation-extend"
-            style={{ marginTop: theme.spacing.sm }}
           />
         </View>
       ) : null}

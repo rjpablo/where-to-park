@@ -103,9 +103,16 @@ type KindInput = {
 /** Driver may attach or replace proof until the owner confirms payment. */
 export function canDriverPayReservation(s: KindInput): boolean {
   if (s.approval_status !== 'approved' || s.payment_confirmed_at) return false;
-  if (s.cancelled_at && !s.auto_cancelled_at) return false;
-  if (s.auto_cancelled_at) return !s.payment_submitted_at;
+  if (s.cancelled_at || s.auto_cancelled_at) return false;
   return s.is_reservation !== false;
+}
+
+/** After a new request, leave the form so Back does not reopen it. */
+export function reservationAfterSubmitNav(locationId: string, sessionId: string) {
+  return {
+    leaveFormTo: `/location/${locationId}`,
+    session: `/sessions/${sessionId}`,
+  };
 }
 
 /** Driver may cancel any reservation that has not been converted. */
@@ -164,7 +171,6 @@ const ERRORS: Record<string, string> = {
   payment_window_closed: 'The payment window for this reservation has ended.',
   payment_confirmed: 'This payment has already been confirmed.',
   payment_required: 'Confirm the reservation payment first.',
-  valid_until_not_extended: 'Valid until can only be moved later.',
   not_approved: 'Approve the reservation first.',
   session_not_active: 'This reservation is already closed.',
   area_not_found: 'That area no longer exists.',
@@ -262,4 +268,46 @@ export function plannedPriceDetail(price: unknown): PlannedPriceDetail | null {
   }
   if (amount == null && lines.length === 0 && !summary) return null;
   return { amount, summary, note: null, lines };
+}
+
+function peso(n: unknown): string {
+  const num = Number(n ?? 0);
+  const fixed = (Number.isFinite(num) ? num : 0).toFixed(2);
+  return `₱${fixed.endsWith('.00') ? fixed.slice(0, -3) : fixed}`;
+}
+
+/** Rate name and amounts, used when a reservation has no End and no stay total. */
+export function reservationRateLine(price: unknown): string | null {
+  if (!price || typeof price !== 'object') return null;
+  const row = price as Record<string, unknown>;
+  const name = String(row.rate_name || '').trim();
+  let detail = '';
+  switch (row.rate_type) {
+    case 'hourly':
+      if (row.hourly_amount != null) detail = `${peso(row.hourly_amount)}/h`;
+      break;
+    case 'daily':
+      if (row.daily_amount != null) detail = `${peso(row.daily_amount)}/day`;
+      break;
+    case 'monthly':
+      if (row.monthly_amount != null) detail = `${peso(row.monthly_amount)}/month`;
+      break;
+    case 'flat_then_hourly':
+      if (row.first_amount != null && row.first_hours != null) {
+        detail =
+          `${peso(row.first_amount)} first ${row.first_hours}h, then ` +
+          `${peso(row.succeeding_hourly_amount)}/h`;
+      }
+      break;
+    case 'free':
+      detail = 'Free';
+      break;
+  }
+  if (name && detail) return `${name} · ${detail}`;
+  return name || detail || null;
+}
+
+/** Header title before a reservation is converted to a session. */
+export function sessionScreenTitle(isReservation: boolean): string {
+  return isReservation ? 'Reservation Detail' : 'Session';
 }

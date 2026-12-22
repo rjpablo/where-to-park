@@ -36,7 +36,7 @@ export default function VerificationQueueScreen() {
     try {
       const { data, error: fetchError } = await supabase
         .from('locations')
-        .select('*, operators(display_name)')
+        .select('*')
         .eq('verification_status', 'unverified')
         .is('rejected_at', null)
         .is('deleted_at', null)
@@ -133,7 +133,6 @@ export default function VerificationQueueScreen() {
       </View>
 
       <Text style={styles.cardAddress}>{item.address}</Text>
-      <Text style={styles.cardOperator}>Operator: {item.operators?.display_name || 'Unknown'}</Text>
       <Text style={styles.cardTime}>
         Submitted {formatLocalDateTime(item.created_at)} ({formatRelativeTime(item.created_at)})
       </Text>

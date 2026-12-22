@@ -70,15 +70,18 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 
 | Status | Feature                                                                                                                                        |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🟢     | Driver requests a spot: the header is the listing name and the page heading is Reserve a spot. Vehicle, plate, Now or a start, optional end unless the listing requires it, the fee, and Review details before sending |
+| 🟢     | Driver requests a spot: the header is the listing name and the page heading is Reserve a spot. Vehicle and Schedule group their fields. Rate details, the fee, and Review details on its own screen before sending |
 | 🟢     | Operator note for drivers, only while reservation requests are on. After a request it is an alert, and it is posted in the listing chat        |
-| 🟢     | Reservation fee, unpaid window, validity, and Require end, only while reservation requests are on. Free parking cannot take requests           |
+| 🟢     | Reservation fee, unpaid window, validity, Require end, and skip approval, only while reservation requests are on. Free parking cannot take requests |
 | 🟢     | The stay goes to Main when that area accepts the vehicle, otherwise the next area that does                                                    |
 | 🟢     | Driver Sessions sections: waiting, approved for payment, payment submitted, ready to check in, active, previous, rejected, cancelled           |
 | 🟢     | While waiting, the driver can edit or cancel. Before convert, the driver can cancel. After payment, the fee is non-refundable                  |
 | 🟢     | Staff Approve for payment, or reject with slide-to-confirm. They can change the area. They cannot edit vehicle, plate, times, or rate         |
 | 🟢     | A waiting reservation has no Cancel, Apply payment, or Add fee until it is approved. Apply payment stays hidden until convert                  |
-| 🟢     | After approval, the driver pays and attaches proof. Staff confirm payment, may extend Valid until, and convert to a session                  |
+| 🟢     | After approval, or at once when skip approval is on, the driver pays and attaches proof. Staff confirm payment and convert to a session     |
+| 🟢     | A cancelled or auto-cancelled reservation cannot be paid. Convert of an auto-cancelled reservation needs a confirmed fee                   |
+| 🟢     | After a request is sent, Back does not return to the Reserve a spot form                                                                   |
+| 🟢     | Valid until is shown on the reservation. Staff cannot edit it on that stay                                                                 |
 | 🟢     | Unpaid reservations and reservations past Valid until cancel automatically. The driver is reminded 5 minutes before each deadline            |
 | 🟢     | Reservation fee and a hold that expires                                                                                                        |
 | 🔴     | Automatic no-show release                                                                                                                      |

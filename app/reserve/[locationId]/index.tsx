@@ -1,8 +1,6 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,31 +9,30 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { Button } from '../../src/components/Button';
-import { PlannedPrice } from '../../src/components/PlannedPrice';
-import { DateTimeField } from '../../src/components/DateTimeField';
-import { FilterDropdown } from '../../src/components/FilterDropdown';
-import { useBottomInset } from '../../src/hooks/useBottomInset';
-import { manilaDateTime, sessionTimes } from '../../src/lib/walkIn';
-import { firstParam } from '../../src/lib/params';
+import { Button } from '../../../src/components/Button';
+import { PlannedPrice } from '../../../src/components/PlannedPrice';
+import { DateTimeField } from '../../../src/components/DateTimeField';
+import { FilterDropdown } from '../../../src/components/FilterDropdown';
+import { useBottomInset } from '../../../src/hooks/useBottomInset';
+import { manilaDateTime, sessionTimes } from '../../../src/lib/walkIn';
+import { firstParam } from '../../../src/lib/params';
 import {
   INPUT_VEHICLE,
   areaForVehicle,
-  reservationDriverNote,
   reservationErrorMessage,
-} from '../../src/lib/reservations';
+  reservationRateLine,
+} from '../../../src/lib/reservations';
 import {
   VEHICLE_TYPE_LABELS,
   VEHICLE_TYPES,
   isVehicleType,
   type VehicleType,
-} from '../../src/lib/searchFilters';
-import { supabase } from '../../src/lib/supabase';
-import { logActivity } from '../../src/lib/activityLog';
-import { theme } from '../../src/lib/theme';
-import { showToast } from '../../src/stores/toastStore';
-import { useAuthStore } from '../../src/stores/authStore';
-import { formatLocalDateTime, formatPeso } from '../../src/utils/formatters';
+} from '../../../src/lib/searchFilters';
+import { supabase } from '../../../src/lib/supabase';
+import { theme } from '../../../src/lib/theme';
+import { useAuthStore } from '../../../src/stores/authStore';
+import { formatPeso } from '../../../src/utils/formatters';
+
 type SavedVehicle = {
   id: string;
   nickname: string;
@@ -82,13 +79,11 @@ export default function ReserveScreen() {
   const [startNow, setStartNow] = React.useState(false);
   const [endRequired, setEndRequired] = React.useState(false);
   const [reservationFee, setReservationFee] = React.useState<number | null>(null);
-  const [reviewOpen, setReviewOpen] = React.useState(false);
   const [locked, setLocked] = React.useState<string | null>(null);
   const [quote, setQuote] = React.useState<unknown>(null);
   const [quoteError, setQuoteError] = React.useState<string | null>(null);
   const [quoting, setQuoting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [saving, setSaving] = React.useState(false);
 
   const returnPath = `/reserve/${locationId}${sessionId ? `?session=${sessionId}` : ''}`;
 
@@ -125,7 +120,8 @@ export default function ReserveScreen() {
           ? supabase
               .from('parking_sessions')
               .select(
-                'id, driver_id, location_id, plate, vehicle_type, started_at, scheduled_end_at, approval_status, cancelled_at, status, start_asap'
+                'id, driver_id, location_id, plate, vehicle_type, started_at, scheduled_end_at, ' +
+                'approval_status, cancelled_at, status, start_asap'
               )
               .eq('id', sessionId)
               .maybeSingle()
@@ -219,6 +215,7 @@ export default function ReserveScreen() {
   const startPast = !startNow && !!startAt && new Date(startAt).getTime() <= Date.now();
   const missingEnd = endRequired && !!startAt && !('error' in times) && !endAt;
   const partialEnd = !endDate.trim() !== !endTime.trim();
+  const rateLine = reservationRateLine(quote);
 
   React.useEffect(() => {
     if (
@@ -281,47 +278,29 @@ export default function ReserveScreen() {
                   ? times.error
                   : quoteError;
 
-  const submit = async () => {
+  const openReview = () => {
     if (!locationId || !type || !startAt || blocker) return;
     if (endRequired && !endAt) return;
     if (choice === INPUT_VEHICLE && saveVehicle && !nickname.trim()) {
       setError('Enter a name to save this vehicle.');
       return;
     }
-    setSaving(true);
     setError(null);
-    const payload = {
-      p_vehicle_type: type,
-      p_plate: plateValue,
-      p_started_at: startAt,
-      p_end_at: endAt,
-      p_start_asap: startNow,
-      p_vehicle_id: choice === INPUT_VEHICLE ? null : choice,
-      p_save_nickname: choice === INPUT_VEHICLE && saveVehicle ? nickname.trim() : null,
-    };
-    const { data, error: rpcError } = sessionId
-      ? await supabase.rpc('update_reservation_request', { p_session_id: sessionId, ...payload })
-      : await supabase.rpc('request_reservation', { p_location_id: locationId, ...payload });
-    setSaving(false);
-    if (rpcError || data?.error) {
-      setError(reservationErrorMessage(data?.error || rpcError?.message));
-      return;
-    }
-    if (!sessionId && locationId) {
-      logActivity('listing_reservation_request', {
-        locationId: String(locationId),
-        source: 'reserve',
-      });
-    }
-    setReviewOpen(false);
-    const openSession = () => router.replace(`/sessions/${data.session_id}` as never);
-    const note = sessionId ? null : reservationDriverNote(data?.driver_note);
-    if (note) {
-      Alert.alert('Reservation request sent', note, [{ text: 'OK', onPress: openSession }]);
-      return;
-    }
-    showToast(sessionId ? 'Reservation updated' : 'Reservation request sent', 'success');
-    openSession();
+    router.push({
+      pathname: '/reserve/[locationId]/review',
+      params: {
+        locationId,
+        ...(sessionId ? { session: sessionId } : {}),
+        choice,
+        vehicleType: type,
+        plate: plateValue,
+        saveVehicle: saveVehicle ? '1' : '',
+        nickname: nickname.trim(),
+        startNow: startNow ? '1' : '',
+        startAt,
+        endAt: endAt || '',
+      },
+    } as never);
   };
 
   if (!initialized || !user || loading) {
@@ -348,126 +327,131 @@ export default function ReserveScreen() {
         Reserve a spot
       </Text>
 
-      <Text style={styles.label}>Vehicle</Text>
-      <FilterDropdown
-        label="Vehicle"
-        value={choice}
-        options={vehicleOptions}
-        onChange={(value) => {
-          if (value) setChoice(value);
-        }}
-        highlightActive={false}
-        style={styles.dropdown}
-        testID="reserve-vehicle"
-      />
+      <Text style={styles.sectionTitle}>Vehicle</Text>
+      <View style={styles.nested}>
+        <FilterDropdown
+          label="Vehicle"
+          value={choice}
+          options={vehicleOptions}
+          onChange={(value) => {
+            if (value) setChoice(value);
+          }}
+          highlightActive={false}
+          style={styles.dropdown}
+          testID="reserve-vehicle"
+        />
 
-      {selected ? (
-        <View style={styles.vehicleCard} testID="reserve-saved-vehicle">
-          <Text style={styles.vehicleLine}>
-            {VEHICLE_TYPE_LABELS[selected.vehicle_type as VehicleType] || selected.vehicle_type}
-          </Text>
-          <Text style={styles.vehicleLine}>{selected.plate || 'No plate number'}</Text>
-        </View>
-      ) : (
-        <>
-          <Text style={styles.label}>Vehicle type</Text>
-          <FilterDropdown
-            label="Type"
-            value={vehicleType}
-            options={[
-              { value: null, label: 'Choose a type' },
-              ...VEHICLE_TYPES.map((v) => ({ value: v, label: VEHICLE_TYPE_LABELS[v] })),
-            ]}
-            onChange={(value) => {
-              if (value && isVehicleType(value)) setVehicleType(value);
-            }}
-            highlightActive={false}
-            style={styles.dropdown}
-            testID="reserve-type"
-          />
-          <Text style={styles.label}>Plate number</Text>
-          <TextInput
-            style={styles.input}
-            value={plate}
-            onChangeText={setPlate}
-            autoCapitalize="characters"
-            placeholder="ABC 1234"
-            testID="reserve-plate"
-          />
-          <TouchableOpacity
-            onPress={() => setSaveVehicle((v) => !v)}
-            style={styles.checkRow}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: saveVehicle }}
-            testID="reserve-save-vehicle"
-          >
-            <Text style={styles.checkMark}>{saveVehicle ? '☑' : '☐'}</Text>
-            <Text style={styles.checkLabel}>Save vehicle</Text>
-          </TouchableOpacity>
-          {saveVehicle ? (
-            <>
-              <Text style={styles.label}>Vehicle name</Text>
-              <TextInput
-                style={styles.input}
-                value={nickname}
-                onChangeText={setNickname}
-                placeholder="My car"
-                testID="reserve-nickname"
-              />
-            </>
-          ) : null}
-        </>
-      )}
-
-      <TouchableOpacity
-        onPress={() => setStartNow((v) => !v)}
-        style={styles.checkRow}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: startNow }}
-        testID="reserve-now"
-      >
-        <Text style={styles.checkMark}>{startNow ? '☑' : '☐'}</Text>
-        <Text style={styles.checkLabel}>Now</Text>
-      </TouchableOpacity>
-      {startNow ? null : (
-        <>
-          <Text style={styles.label}>Start</Text>
-          <View style={styles.timeRow}>
-            <DateTimeField
-              mode="date"
-              value={startDate}
-              onChange={setStartDate}
-              style={styles.timeField}
-              testID="reserve-start-date"
-            />
-            <DateTimeField
-              mode="time"
-              value={startTime}
-              onChange={setStartTime}
-              style={styles.timeField}
-              testID="reserve-start-time"
-            />
+        {selected ? (
+          <View style={styles.vehicleCard} testID="reserve-saved-vehicle">
+            <Text style={styles.vehicleLine}>
+              {VEHICLE_TYPE_LABELS[selected.vehicle_type as VehicleType] || selected.vehicle_type}
+            </Text>
+            <Text style={styles.vehicleLine}>{selected.plate || 'No plate number'}</Text>
           </View>
-        </>
-      )}
-      <Text style={styles.label}>{endRequired ? 'End' : 'End (optional)'}</Text>
-      <View style={styles.timeRow}>
-        <DateTimeField
-          mode="date"
-          value={endDate}
-          onChange={setEndDate}
-          allowEmpty={!endRequired}
-          style={styles.timeField}
-          testID="reserve-end-date"
-        />
-        <DateTimeField
-          mode="time"
-          value={endTime}
-          onChange={setEndTime}
-          allowEmpty={!endRequired}
-          style={styles.timeField}
-          testID="reserve-end-time"
-        />
+        ) : (
+          <>
+            <Text style={styles.label}>Vehicle type</Text>
+            <FilterDropdown
+              label="Type"
+              value={vehicleType}
+              options={[
+                { value: null, label: 'Choose a type' },
+                ...VEHICLE_TYPES.map((v) => ({ value: v, label: VEHICLE_TYPE_LABELS[v] })),
+              ]}
+              onChange={(value) => {
+                if (value && isVehicleType(value)) setVehicleType(value);
+              }}
+              highlightActive={false}
+              style={styles.dropdown}
+              testID="reserve-type"
+            />
+            <Text style={styles.label}>Plate number</Text>
+            <TextInput
+              style={styles.input}
+              value={plate}
+              onChangeText={setPlate}
+              autoCapitalize="characters"
+              placeholder="ABC 1234"
+              testID="reserve-plate"
+            />
+            <TouchableOpacity
+              onPress={() => setSaveVehicle((v) => !v)}
+              style={styles.checkRow}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: saveVehicle }}
+              testID="reserve-save-vehicle"
+            >
+              <Text style={styles.checkMark}>{saveVehicle ? '☑' : '☐'}</Text>
+              <Text style={styles.checkLabel}>Save vehicle</Text>
+            </TouchableOpacity>
+            {saveVehicle ? (
+              <>
+                <Text style={styles.label}>Vehicle name</Text>
+                <TextInput
+                  style={styles.input}
+                  value={nickname}
+                  onChangeText={setNickname}
+                  placeholder="My car"
+                  testID="reserve-nickname"
+                />
+              </>
+            ) : null}
+          </>
+        )}
+      </View>
+
+      <Text style={styles.sectionTitle}>Schedule</Text>
+      <View style={styles.nested}>
+        <TouchableOpacity
+          onPress={() => setStartNow((v) => !v)}
+          style={styles.checkRow}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: startNow }}
+          testID="reserve-now"
+        >
+          <Text style={styles.checkMark}>{startNow ? '☑' : '☐'}</Text>
+          <Text style={styles.checkLabel}>Now</Text>
+        </TouchableOpacity>
+        {startNow ? null : (
+          <>
+            <Text style={styles.label}>Start</Text>
+            <View style={styles.timeRow}>
+              <DateTimeField
+                mode="date"
+                value={startDate}
+                onChange={setStartDate}
+                style={styles.timeField}
+                testID="reserve-start-date"
+              />
+              <DateTimeField
+                mode="time"
+                value={startTime}
+                onChange={setStartTime}
+                style={styles.timeField}
+                testID="reserve-start-time"
+              />
+            </View>
+          </>
+        )}
+        <Text style={styles.label}>{endRequired ? 'End' : 'End (optional)'}</Text>
+        <View style={styles.timeRow}>
+          <DateTimeField
+            mode="date"
+            value={endDate}
+            onChange={setEndDate}
+            allowEmpty={!endRequired}
+            style={styles.timeField}
+            testID="reserve-end-date"
+          />
+          <DateTimeField
+            mode="time"
+            value={endTime}
+            onChange={setEndTime}
+            allowEmpty={!endRequired}
+            style={styles.timeField}
+            testID="reserve-end-time"
+          />
+        </View>
       </View>
 
       {reservationFee != null ? (
@@ -482,9 +466,9 @@ export default function ReserveScreen() {
           alwaysOpen
           testID="reserve-price"
         />
-      ) : quote && typeof quote === 'object' && quote !== null && 'rate_name' in quote ? (
+      ) : rateLine ? (
         <Text style={styles.feeLine} testID="reserve-rate">
-          Rate: {String((quote as { rate_name?: string }).rate_name || 'Rate')}
+          Rate: {rateLine}
         </Text>
       ) : null}
       {blocker ? (
@@ -501,56 +485,14 @@ export default function ReserveScreen() {
       {locked ? null : (
         <Button
           title={sessionId ? 'Save changes' : 'Review details'}
-          onPress={() => setReviewOpen(true)}
+          onPress={openReview}
           disabled={
             !!blocker || !startAt || !type || !plateValue || quoting || (endRequired && !endAt)
           }
+          style={styles.reviewButton}
           testID="reserve-review"
         />
       )}
-      <Modal
-        visible={reviewOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setReviewOpen(false)}
-      >
-        <View style={styles.sheetBackdrop}>
-          <View style={styles.sheet} testID="reserve-review-sheet">
-            <Text style={styles.pageTitle}>Review details</Text>
-            <Text style={styles.reviewLine}>{locationName}</Text>
-            <Text style={styles.reviewLine}>
-              {VEHICLE_TYPE_LABELS[type as VehicleType] || type} · {plateValue}
-            </Text>
-            <Text style={styles.reviewLine}>
-              Start: {startNow ? 'Now' : startAt ? formatLocalDateTime(startAt) : '—'}
-            </Text>
-            <Text style={styles.reviewLine}>
-              End: {endAt ? formatLocalDateTime(endAt) : 'Not set'}
-            </Text>
-            {reservationFee != null ? (
-              <Text style={styles.reviewLine}>Reservation fee: {formatPeso(reservationFee)}</Text>
-            ) : null}
-            <Text style={styles.reviewNote}>
-              The reservation fee is paid online after the reservation is approved. The rest is paid
-              at the parking location.
-            </Text>
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-            <Button
-              title={sessionId ? 'Save changes' : 'Request reservation'}
-              onPress={submit}
-              loading={saving}
-              testID="reserve-submit"
-            />
-            <Button
-              title="Back"
-              variant="outline"
-              onPress={() => setReviewOpen(false)}
-              disabled={saving}
-              testID="reserve-review-back"
-            />
-          </View>
-        </View>
-      </Modal>
     </ScrollView>
   );
 }
@@ -568,6 +510,14 @@ const styles = StyleSheet.create({
     color: theme.colors.text.primary,
     marginBottom: theme.spacing.md,
   },
+  sectionTitle: {
+    ...theme.typography.body,
+    fontWeight: '700',
+    color: theme.colors.text.primary,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.xs,
+  },
+  nested: { paddingLeft: theme.spacing.md },
   label: {
     ...theme.typography.bodySmall,
     fontWeight: '600',
@@ -606,24 +556,7 @@ const styles = StyleSheet.create({
     color: theme.colors.text.primary,
     marginTop: theme.spacing.md,
   },
-  reviewLine: { ...theme.typography.body, color: theme.colors.text.primary },
-  reviewNote: {
-    ...theme.typography.bodySmall,
-    color: theme.colors.text.secondary,
-    marginVertical: theme.spacing.sm,
-  },
-  sheetBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: theme.colors.background,
-    padding: theme.spacing.lg,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    gap: theme.spacing.sm,
-  },
+  reviewButton: { marginTop: theme.spacing.lg },
   timeField: { flex: 1 },
   error: {
     ...theme.typography.bodySmall,

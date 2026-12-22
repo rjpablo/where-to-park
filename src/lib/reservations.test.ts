@@ -5,11 +5,14 @@ import {
   canDriverCancelReservation,
   canDriverPayReservation,
   driverSessionKind,
+  reservationAfterSubmitNav,
   normalizeReservationNote,
   plannedPriceDetail,
   reservationDriverNote,
   reservationNoteError,
+  reservationRateLine,
   reservationsAllowed,
+  sessionScreenTitle,
 } from './reservations.ts';
 
 const now = Date.parse('2026-11-09T00:00:00Z');
@@ -137,7 +140,16 @@ test('driver pay and cancel stay open until convert', () => {
       auto_cancelled_at: past,
       status: 'ended',
     }),
-    true
+    false
+  );
+  assert.equal(
+    canDriverPayReservation({
+      approval_status: 'approved',
+      cancelled_at: past,
+      is_reservation: true,
+      status: 'ended',
+    }),
+    false
   );
   assert.equal(
     canDriverCancelReservation({
@@ -222,4 +234,35 @@ test('planned price explains billed hours and each rate', () => {
       { label: 'Overnight: 1 night', amount: 200 },
     ]
   );
+});
+
+test('a reservation with no stay total shows the rate name and amounts', () => {
+  assert.equal(
+    reservationRateLine({
+      rate_name: 'Regular Rate',
+      rate_type: 'flat_then_hourly',
+      first_hours: 3,
+      first_amount: 50,
+      succeeding_hourly_amount: 20,
+    }),
+    'Regular Rate · ₱50 first 3h, then ₱20/h'
+  );
+  assert.equal(
+    reservationRateLine({ rate_name: 'Hourly', rate_type: 'hourly', hourly_amount: 40 }),
+    'Hourly · ₱40/h'
+  );
+  assert.equal(reservationRateLine({ rate_name: 'Regular Rate' }), 'Regular Rate');
+  assert.equal(reservationRateLine(null), null);
+});
+
+test('an unconverted reservation uses Reservation Detail as the header title', () => {
+  assert.equal(sessionScreenTitle(true), 'Reservation Detail');
+  assert.equal(sessionScreenTitle(false), 'Session');
+});
+
+test('after a new request, Back leaves the listing and does not reopen the form', () => {
+  assert.deepEqual(reservationAfterSubmitNav('loc-1', 's1'), {
+    leaveFormTo: '/location/loc-1',
+    session: '/sessions/s1',
+  });
 });

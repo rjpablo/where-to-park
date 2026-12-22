@@ -68,6 +68,7 @@ export default function EditLocationScreen() {
   const [validityAmount, setValidityAmount] = React.useState('30');
   const [validityUnit, setValidityUnit] = React.useState<DurationUnit>('minutes');
   const [endRequired, setEndRequired] = React.useState(false);
+  const [skipApproval, setSkipApproval] = React.useState(false);
   const [freeParking, setFreeParking] = React.useState(false);
   const [overnight, setOvernight] = React.useState(false);
   const [overnightEditing, setOvernightEditing] = React.useState(true);
@@ -103,7 +104,7 @@ export default function EditLocationScreen() {
         const { data, error: fetchError } = await supabase
           .from('locations')
           .select(
-            'name, address, rules, capacity, is_free, has_ev_chargers, open_all_day, opens_at, closes_at, location_policies(reservations_enabled, reservation_note, reservation_fee, unpaid_cancel_minutes, validity_minutes, reservation_end_required, overnight_enabled, overnight_start, overnight_end, overnight_amount)'
+            'name, address, rules, capacity, is_free, has_ev_chargers, open_all_day, opens_at, closes_at, location_policies(reservations_enabled, reservation_note, reservation_fee, unpaid_cancel_minutes, validity_minutes, reservation_end_required, reservation_skip_approval, overnight_enabled, overnight_start, overnight_end, overnight_amount)'
           )
           .eq('id', id)
           .single();
@@ -124,6 +125,7 @@ export default function EditLocationScreen() {
         setValidityAmount(validity.amount);
         setValidityUnit(validity.unit);
         setEndRequired(policy?.reservation_end_required === true);
+        setSkipApproval(policy?.reservation_skip_approval === true);
         const overnightOn = policy?.overnight_enabled === true;
         const loadedStart = overnightTimeText(policy?.overnight_start);
         const loadedEnd = overnightTimeText(policy?.overnight_end);
@@ -296,6 +298,7 @@ export default function EditLocationScreen() {
         p_unpaid_cancel_minutes: durationToMinutes(unpaidAmount, unpaidUnit),
         p_validity_minutes: durationToMinutes(validityAmount, validityUnit),
         p_end_required: endRequired,
+        p_skip_approval: skipApproval,
       });
       if (flagError || flagData?.error) {
         setError(flagError?.message || reservationErrorMessage(flagData?.error));
@@ -544,6 +547,8 @@ export default function EditLocationScreen() {
             onValidityUnit={setValidityUnit}
             endRequired={endRequired}
             onEndRequired={setEndRequired}
+            skipApproval={skipApproval}
+            onSkipApproval={setSkipApproval}
             note={reservationNote}
             onNote={setReservationNote}
             feeTestID="edit-reservation-fee"

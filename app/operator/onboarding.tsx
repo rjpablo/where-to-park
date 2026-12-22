@@ -141,6 +141,7 @@ export default function OnboardingScreen() {
   const [validityAmount, setValidityAmount] = React.useState('30');
   const [validityUnit, setValidityUnit] = React.useState<DurationUnit>('minutes');
   const [endRequired, setEndRequired] = React.useState(false);
+  const [skipApproval, setSkipApproval] = React.useState(false);
   const [rules, setRules] = React.useState('');
   const [photos, setPhotos] = React.useState<ListingPhotoDraft[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
@@ -497,6 +498,7 @@ export default function OnboardingScreen() {
         p_unpaid_cancel_minutes: durationToMinutes(unpaidAmount, unpaidUnit),
         p_validity_minutes: durationToMinutes(validityAmount, validityUnit),
         p_end_required: endRequired,
+        p_skip_approval: skipApproval,
       });
       if (flagError || flagData?.error) {
         setError(flagError?.message || reservationErrorMessage(flagData?.error));
@@ -932,6 +934,8 @@ export default function OnboardingScreen() {
                 onValidityUnit={setValidityUnit}
                 endRequired={endRequired}
                 onEndRequired={setEndRequired}
+                skipApproval={skipApproval}
+                onSkipApproval={setSkipApproval}
                 note={reservationNote}
                 onNote={setReservationNote}
                 feeTestID="onboarding-reservation-fee"
@@ -1040,7 +1044,9 @@ export default function OnboardingScreen() {
                 <Text style={styles.reviewLabel}>Reservations</Text>
                 <Text style={styles.reviewValue} testID="onboarding-review-reservations">
                   {allowReservations && !freeParking
-                    ? `Requests allowed · fee ₱${reservationFee || '—'}`
+                    ? `Requests allowed · fee ₱${reservationFee || '—'}${
+                        skipApproval ? ' · pay without approval' : ''
+                      }`
                     : 'Requests off'}
                 </Text>
               </View>
