@@ -36,6 +36,15 @@ export function reservationsAllowed(policies: unknown): boolean {
   return onePolicy(policies)?.reservations_enabled === true;
 }
 
+/** Shown on Sessions and Reservations when the listing is not taking requests. */
+export function reservationsDisabledNote(policies: unknown): string | null {
+  if (reservationsAllowed(policies)) return null;
+  return (
+    'This listing is not accepting reservations. ' +
+    'To start accepting them, turn on reservation requests in Edit details.'
+  );
+}
+
 /** Operator note shown to a driver after they request a spot. */
 export const RESERVATION_NOTE_MAX = 500;
 

@@ -321,9 +321,18 @@ export function filterByPlate<T extends { plate?: string | null }>(items: T[], q
  * Session board was dropped; Availability lists the active sessions).
  */
 export function sessionReturnRoute(
-  _from: string | null | undefined,
+  from: string | null | undefined,
   params: Record<string, string>
-): { pathname: '/operator/availability'; params: Record<string, string> } {
+): {
+  pathname: '/operator/availability' | '/operator/sessions';
+  params: Record<string, string>;
+} {
+  if (from === 'listing-sessions') {
+    return {
+      pathname: '/operator/sessions',
+      params: params.locationId ? { locationId: params.locationId } : params,
+    };
+  }
   return { pathname: '/operator/availability', params };
 }
 

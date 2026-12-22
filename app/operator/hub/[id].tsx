@@ -171,6 +171,13 @@ export default function ListingHubScreen() {
           testID="hub-availability"
         />
         <Button
+          title="Sessions and Reservations"
+          icon="list-outline"
+          variant="outline"
+          onPress={() => go('/operator/sessions', { locationId: location.id })}
+          testID="hub-sessions"
+        />
+        <Button
           title="View listing"
           icon="eye-outline"
           variant="outline"

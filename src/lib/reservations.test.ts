@@ -12,6 +12,7 @@ import {
   reservationNoteError,
   reservationRateLine,
   reservationsAllowed,
+  reservationsDisabledNote,
   sessionScreenTitle,
 } from './reservations.ts';
 
@@ -23,6 +24,16 @@ test('reservations are allowed only when the policy says so', () => {
   assert.equal(reservationsAllowed(null), false);
   assert.equal(reservationsAllowed({ reservations_enabled: false }), false);
   assert.equal(reservationsAllowed([{ reservations_enabled: true }]), true);
+});
+
+test('a listing with reservations off shows the enable note', () => {
+  assert.equal(reservationsDisabledNote({ reservations_enabled: true }), null);
+  assert.equal(
+    reservationsDisabledNote({ reservations_enabled: false }),
+    'This listing is not accepting reservations. ' +
+      'To start accepting them, turn on reservation requests in Edit details.'
+  );
+  assert.match(reservationsDisabledNote(null) || '', /not accepting reservations/);
 });
 
 test('a reservation note is trimmed, and a blank one is not shown', () => {

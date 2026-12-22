@@ -155,6 +155,7 @@ export default function RootLayout() {
           <Stack.Screen name="operator/fees" options={{ title: 'Fee Presets' }} />
           <Stack.Screen name="operator/inbox" options={{ title: 'Messages' }} />
           <Stack.Screen name="operator/availability" options={{ title: 'Availability' }} />
+          <Stack.Screen name="operator/sessions" options={{ title: 'Sessions and Reservations' }} />
           <Stack.Screen
             name="operator/slots-editor"
             options={{ title: 'Available slots editor' }}

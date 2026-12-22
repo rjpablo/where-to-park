@@ -95,6 +95,7 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   'operator/fees': (p) => listingParent(p),
   'operator/staff': (p) => listingParent(p),
   'operator/availability': (p) => listingParent(p),
+  'operator/sessions': (p) => listingParent(p),
   // Available slots editor: back to that listing's Availability screen.
   // (rj t139u: per area; back to the same area.)
   'operator/slots-editor': (p) => {
@@ -110,7 +111,11 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   // One session: back to that listing's Availability screen (🟧 Session board dropped).
   'staff/session': (p) => {
     const id = one(p, 'locationId');
-    return id ? `/operator/availability?locationId=${encodeURIComponent(id)}` : LISTINGS;
+    if (!id) return LISTINGS;
+    if (one(p, 'from') === 'listing-sessions') {
+      return `/operator/sessions?locationId=${encodeURIComponent(id)}`;
+    }
+    return `/operator/availability?locationId=${encodeURIComponent(id)}`;
   },
   // Edit details / Apply payment (rj t131u): back to that session's page.
   'staff/session-edit': (p) => sessionParent(p),

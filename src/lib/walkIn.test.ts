@@ -245,6 +245,13 @@ test('sessionReturnRoute: back to Availability when opened from its Sessions tab
   assert.equal(sessionReturnRoute('other', {}).pathname, '/operator/availability');
 });
 
+test('sessionReturnRoute: back to Sessions and Reservations when opened from that list', () => {
+  assert.deepEqual(sessionReturnRoute('listing-sessions', { locationId: 'L', ended: 'ABC' }), {
+    pathname: '/operator/sessions',
+    params: { locationId: 'L' },
+  });
+});
+
 test('plate_active: friendly message naming the plate, and the session to open', () => {
   assert.equal(
     plateActiveMessage('QZ 7001'),

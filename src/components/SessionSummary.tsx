@@ -14,7 +14,9 @@ export function SessionSummary({ item, preview }: { item: any; preview: any | nu
   const parkingSoFar = Number(preview?.parking_so_far ?? 0);
   const extraFees = Number(preview?.extra_fees ?? 0);
   const isOverdue = item.status === 'overdue';
-  const reservation = isReservation(item);
+  const reservation = item.is_reservation === true || isReservation(item);
+  const cancelled = !!(item.cancelled_at || item.approval_status === 'rejected');
+  const ended = item.status === 'ended';
   const overdueMin = Number(
     item.overdue_minutes ||
       (item.scheduled_end_at
@@ -29,7 +31,17 @@ export function SessionSummary({ item, preview }: { item: any; preview: any | nu
           <Text style={styles.sessionPlate}>{item.plate || 'Unknown'}</Text>
           <Text style={styles.sessionType}>{item.vehicle_type || 'car'}</Text>
         </View>
-        {reservation && item.approval_status === 'pending' ? (
+        {cancelled ? (
+          <View style={styles.cancelledBadge} testID={`cancelled-badge-${item.plate}`}>
+            <Text style={styles.cancelledBadgeText}>
+              {item.approval_status === 'rejected' ? 'Rejected' : 'Cancelled'}
+            </Text>
+          </View>
+        ) : ended ? (
+          <View style={styles.endedBadge} testID={`ended-badge-${item.plate}`}>
+            <Text style={styles.endedBadgeText}>Ended</Text>
+          </View>
+        ) : reservation && item.approval_status === 'pending' ? (
           <View style={styles.approvalBadge} testID={`approval-badge-${item.plate}`}>
             <Text style={styles.approvalBadgeText}>For Approval</Text>
           </View>
@@ -60,7 +72,7 @@ export function SessionSummary({ item, preview }: { item: any; preview: any | nu
 
       <View style={styles.sessionDetails}>
         <Text style={styles.sessionTime} testID={`session-start-${item.plate}`}>
-          {reservation
+          {reservation && !ended
             ? `Starts: ${formatLocalDateTime(item.started_at)} (${startsIn(item.started_at)})`
             : `Started: ${formatLocalDateTime(item.started_at)} (${formatRelativeTime(item.started_at)})`}
         </Text>
@@ -71,7 +83,8 @@ export function SessionSummary({ item, preview }: { item: any; preview: any | nu
         ) : null}
         <Text style={styles.sessionLocation}>{item.locations?.name}</Text>
         <Text style={styles.sessionTime} testID={`parking-so-far-${item.plate}`}>
-          {reservation ? 'Planned stay' : 'Parking so far'}: {formatPeso(parkingSoFar)}
+          {reservation ? 'Planned stay' : ended ? 'Parking' : 'Parking so far'}:{' '}
+          {formatPeso(parkingSoFar)}
         </Text>
         {extraFees ? (
           <Text style={styles.sessionTime} testID={`extra-fees-${item.plate}`}>
@@ -149,6 +162,24 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.xs,
     backgroundColor: theme.colors.danger,
     borderRadius: theme.borderRadius.sm,
+  },
+  cancelledBadge: {
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
+    backgroundColor: '#fee2e2',
+    borderRadius: theme.borderRadius.sm,
+  },
+  cancelledBadgeText: { ...theme.typography.caption, color: '#991b1b', fontWeight: '700' },
+  endedBadge: {
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
+    backgroundColor: theme.colors.surfaceDark,
+    borderRadius: theme.borderRadius.sm,
+  },
+  endedBadgeText: {
+    ...theme.typography.caption,
+    color: theme.colors.text.secondary,
+    fontWeight: '700',
   },
   overdueBadgeText: { ...theme.typography.caption, color: '#fff', fontWeight: '700' },
   sessionDetails: { marginBottom: theme.spacing.md },

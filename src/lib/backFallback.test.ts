@@ -11,6 +11,7 @@ test('listing subpages fall back to that listing', () => {
     'operator/fees',
     'operator/staff',
     'operator/availability',
+    'operator/sessions',
     'staff/checkin',
   ]) {
     assert.equal(backFallback(r, { locationId: L }), `/operator/hub/${L}`, r);
@@ -117,6 +118,10 @@ test('session edit / pay go back to their session page; session from Availabilit
   assert.equal(
     backFallback('staff/session', { id: 's', locationId: 'L', from: 'availability' }),
     '/operator/availability?locationId=L'
+  );
+  assert.equal(
+    backFallback('staff/session', { id: 's', locationId: 'L', from: 'listing-sessions' }),
+    '/operator/sessions?locationId=L'
   );
 });
 
