@@ -126,7 +126,7 @@ Reviews can be written by a signed-in driver, with a star rating, text, and phot
 
 ## Reservations and driver sessions
 
-A reservation is a parking session whose start is still in the future. The listing must have **Allow reservation requests** on (set during listing creation and on Edit listing). While that is on, the operator can write a note for drivers, such as how to pay the reservation fee. The driver picks a saved vehicle or types one, a plate, a start, and an end. The price breakdown is shown before the request is sent. After a new request is sent, that note is shown in an alert, and the same text is posted in the chat between the listing and the driver. The stay is assigned to the Main area when that area accepts the vehicle, otherwise the next area that does.
+A reservation stays a reservation until staff convert it. The listing must have **Allow reservation requests** on (set during listing creation and on Edit listing). While that is on, the operator can write a note for drivers, such as how to pay the reservation fee. The driver picks a saved vehicle or types one, a plate, a start, and an end. The price breakdown is shown before the request is sent. After a new request is sent, that note is shown in an alert, and the same text is posted in the chat between the listing and the driver. The stay is assigned to the Main area when that area accepts the vehicle, otherwise the next area that does.
 
 **Sessions** (`/sessions`) lists the signed-in driver's sessions in sections: Waiting for approval, Approved reservations, Active, Previous, Rejected, Cancelled.
 
@@ -169,7 +169,7 @@ A rate can be limited to days of the week (Asia/Manila, based on the day the sta
 
 Availability is counted per area, then added up for the listing.
 
-Every listing has a **Main** area. It cannot be renamed or deleted. An area can monitor a spot count or not, and can accept all vehicle types or only some. Free spots in a monitored area are total spots minus started open sessions in that area, minus Reserved, minus Unavailable, and never below zero. Switching the area to **Full** makes drivers see zero spots. Unmonitored areas do not contribute a number. A listing is full only when every area that takes the vehicle is full. Future reservations do not take a spot until they start.
+Every listing has a **Main** area. It cannot be renamed or deleted. An area can monitor a spot count or not, and can accept all vehicle types or only some. Free spots in a monitored area are total spots minus started open sessions in that area, minus Reserved, minus Unavailable, and never below zero. Switching the area to **Full** makes drivers see zero spots. Unmonitored areas do not contribute a number. A listing is full only when every area that takes the vehicle is full. Reservations do not take a spot until they are converted.
 
 **Availability** (`/operator/availability`) picks an area. For a monitored area it shows 🟧 **Free Spots** with the free count (number only), 🟧 **−** and **+** buttons on either side that change it by one and save straight away (− disabled at 0, + may go above the area's total; sessions still update it), a pencil to the slots editor (🟧 hidden for now, rj Dec 13 2026), and the Full switch 🟧 (its thumb keeps the default colour when on). For an unmonitored area it shows Available or Full. Below that, **Sessions** and **Reservations** are separate tabs. Each tab has its own plate filter. **+** opens Check In for the selected area.
 

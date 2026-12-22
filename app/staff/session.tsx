@@ -289,7 +289,7 @@ export default function SessionScreen() {
 
   const s = d.session;
   const ended = s.status === 'ended';
-  // A future start is a reservation (0049): cancelled, not ended, before it starts.
+  // A reservation stays a reservation until staff convert it.
   const reservation = !ended && !!s.reservation;
   const pendingApproval = reservation && s.approval_status === 'pending';
   const open = canEditSession(s);

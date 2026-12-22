@@ -30,6 +30,7 @@ type Row = {
   status: string;
   approval_status: string | null;
   cancelled_at: string | null;
+  is_reservation: boolean | null;
   locations: { name?: string | null } | { name?: string | null }[] | null;
 };
 
@@ -66,7 +67,7 @@ export default function SessionsScreen() {
       const { data, error: fetchError } = await supabase
         .from('parking_sessions')
         .select(
-          'id, plate, vehicle_type, started_at, scheduled_end_at, status, approval_status, cancelled_at, locations(name)'
+          'id, plate, vehicle_type, started_at, scheduled_end_at, status, approval_status, cancelled_at, is_reservation, locations(name)'
         )
         .eq('driver_id', user.id)
         .order('started_at', { ascending: false });

@@ -136,6 +136,8 @@ test('waived amount from charges', async () => {
 test('reservations: future start, labels (0049)', async () => {
   const { isReservation, startsIn, walkInErrorMessage } = await import('./walkIn.ts');
   const now = Date.parse('2026-11-01T00:00:00Z');
+  assert.equal(isReservation({ is_reservation: true, status: 'active' }, now), true);
+  assert.equal(isReservation({ is_reservation: false, started_at: '2026-11-01T02:00:00Z', status: 'active' }, now), false);
   assert.equal(isReservation({ started_at: '2026-11-01T02:00:00Z', status: 'active' }, now), true);
   assert.equal(isReservation({ started_at: '2026-10-31T23:00:00Z', status: 'active' }, now), false);
   assert.equal(isReservation({ started_at: '2026-11-01T02:00:00Z', status: 'ended' }, now), false);
@@ -278,8 +280,12 @@ test('session page actions: edit while open; pay only with a balance; prefill', 
   assert.equal(canApplyPayment({ status: 'ended' }, 50), false);
   const future = { status: 'active', started_at: '2026-11-10T00:00:00Z' };
   assert.equal(canApplyPayment({ ...future, approval_status: 'pending' }, 50, at), false);
-  assert.equal(canApplyPayment({ ...future, approval_status: 'approved' }, 50, at), true);
-  assert.equal(canApplyPayment({ ...future, approval_status: null }, 50, at), true);
+  assert.equal(canApplyPayment({ ...future, approval_status: 'approved' }, 50, at), false);
+  assert.equal(canApplyPayment({ ...future, approval_status: null }, 50, at), false);
+  assert.equal(
+    canApplyPayment({ status: 'active', started_at: '2026-10-31T23:00:00Z', is_reservation: false }, 50, at),
+    true
+  );
   assert.equal(paymentPrefill(undefined, '120.5'), '120.50');
   assert.equal(paymentPrefill('40', 120), '40.00');
   assert.equal(paymentPrefill('500', 120), '120.00');

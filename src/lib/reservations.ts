@@ -85,15 +85,18 @@ type KindInput = {
   cancelled_at?: string | null;
   status?: string | null;
   started_at?: string | null;
+  is_reservation?: boolean | null;
 };
 
 /** How a driver's own session is grouped. Rejected stays distinct from cancelled. */
 export function driverSessionKind(s: KindInput, now = Date.now()): DriverSessionKind {
   if (s.approval_status === 'rejected') return 'rejected';
   if (s.cancelled_at) return 'cancelled';
+  const flagged = s.is_reservation === true;
   const start = s.started_at ? new Date(s.started_at).getTime() : NaN;
   const future = Number.isFinite(start) && start > now;
-  if (future && s.status !== 'ended') {
+  const reservation = flagged || (s.is_reservation !== false && future);
+  if (reservation && s.status !== 'ended') {
     return s.approval_status === 'pending' ? 'waiting' : 'approved';
   }
   if (s.status === 'active' || s.status === 'overdue') return 'active';

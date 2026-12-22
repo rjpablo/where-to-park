@@ -197,14 +197,29 @@ export function sessionWaived(session: any): number {
   return folios.reduce((s: number, f: any) => s + waivedAmount(f?.folio_charges), 0);
 }
 
-/** A session whose start is still in the future is a reservation (0049). */
+/** A reservation stays a reservation until staff convert it. */
 export function isReservation(
-  s: { started_at?: string | null; status?: string | null } | null | undefined,
-  now: number = Date.now()
+  s:
+    | {
+        started_at?: string | null;
+        status?: string | null;
+        is_reservation?: boolean | null;
+        auto_cancelled_at?: string | null;
+      }
+    | null
+    | undefined,
+  _now: number = Date.now()
 ): boolean {
-  if (!s?.started_at || (s.status && !['active', 'overdue'].includes(s.status))) return false;
+  if (!s) return false;
+  if (s.is_reservation === true) {
+    if (s.auto_cancelled_at) return true;
+    return !s.status || ['active', 'overdue'].includes(s.status);
+  }
+  if (s.is_reservation === false) return false;
+  // Older rows before the flag: a future start is still a reservation.
+  if (!s.started_at || (s.status && !['active', 'overdue'].includes(s.status))) return false;
   const t = new Date(s.started_at).getTime();
-  return Number.isFinite(t) && t > now;
+  return Number.isFinite(t) && t > _now;
 }
 
 /** 'in 45min', 'in 3h', 'in 2d' for a future time ('now' when it's not in the future). */
@@ -335,7 +350,15 @@ export function canEditSession(s: { status?: string | null } | null | undefined)
 
 /** A reservation's details stay fixed. Staff change its area on the session screen. */
 export function canEditSessionDetails(
-  s: { status?: string | null; started_at?: string | null } | null | undefined,
+  s:
+    | {
+        status?: string | null;
+        started_at?: string | null;
+        is_reservation?: boolean | null;
+        auto_cancelled_at?: string | null;
+      }
+    | null
+    | undefined,
   now: number = Date.now()
 ): boolean {
   return canEditSession(s) && !isReservation(s, now);
@@ -345,14 +368,20 @@ export function canEditSessionDetails(
  * approved first (a staff walk-in, with no approval state, already is). */
 export function canApplyPayment(
   s:
-    | { status?: string | null; started_at?: string | null; approval_status?: string | null }
+    | {
+        status?: string | null;
+        started_at?: string | null;
+        approval_status?: string | null;
+        is_reservation?: boolean | null;
+        auto_cancelled_at?: string | null;
+      }
     | null
     | undefined,
   balance: unknown,
   now: number = Date.now()
 ): boolean {
   if (!canEditSession(s) || balanceToSettle(balance) <= 0) return false;
-  return !(isReservation(s, now) && s?.approval_status === 'pending');
+  return !isReservation(s, now);
 }
 
 /** Payment screen amount: the requested amount (e.g. from 'Apply payment of ₱X') when valid,

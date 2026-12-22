@@ -43,20 +43,26 @@ test('area follows main, then the rest, and empty vehicle types take every type'
   assert.equal(areaForVehicle(areas, null), null);
 });
 
-test('driver sessions group by approval, then by whether they have started', () => {
+test('driver sessions group by the reservation flag, then by approval', () => {
   assert.equal(
-    driverSessionKind({ approval_status: 'pending', status: 'active', started_at: future }, now),
+    driverSessionKind(
+      { approval_status: 'pending', status: 'active', started_at: future, is_reservation: true },
+      now
+    ),
     'waiting'
   );
   assert.equal(
-    driverSessionKind({ approval_status: 'approved', status: 'active', started_at: future }, now),
+    driverSessionKind(
+      { approval_status: 'approved', status: 'active', started_at: past, is_reservation: true },
+      now
+    ),
     'approved'
   );
   assert.equal(
     driverSessionKind({ approval_status: null, status: 'active', started_at: future }, now),
     'approved'
   );
-  assert.equal(driverSessionKind({ status: 'active', started_at: past }, now), 'active');
+  assert.equal(driverSessionKind({ status: 'active', started_at: past, is_reservation: false }, now), 'active');
   assert.equal(driverSessionKind({ status: 'ended', started_at: past }, now), 'previous');
   assert.equal(
     driverSessionKind(
