@@ -353,3 +353,36 @@ export function reservationRateLine(price: unknown): string | null {
 export function sessionScreenTitle(isReservation: boolean): string {
   return isReservation ? 'Reservation Detail' : 'Session';
 }
+
+const VALIDITY_DEFAULT_MINUTES = 30;
+
+/** Listing validity as minutes, hours, or days, matching the operator setting. */
+function validityPhrase(minutes: number | null | undefined): string {
+  const n = Number(minutes);
+  const total = Number.isFinite(n) && n >= 1 ? n : VALIDITY_DEFAULT_MINUTES;
+  if (total % 1440 === 0) {
+    const days = total / 1440;
+    return `${days} ${days === 1 ? 'day' : 'days'}`;
+  }
+  if (total % 60 === 0) {
+    const hours = total / 60;
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+  }
+  return `${total} ${total === 1 ? 'minute' : 'minutes'}`;
+}
+
+/** Review details note: non-refundable fee, arrival window, then how the fee is paid. */
+export function reservationReviewFeeNote(
+  skipApproval: boolean,
+  validityMinutes: number | null | undefined
+): string {
+  const pay = skipApproval
+    ? 'The reservation fee is paid online now. The rest is paid at the parking location.'
+    : 'The reservation fee is paid online after the reservation is approved. The rest is paid at the parking location.';
+  return (
+    'PLEASE READ: The reservation fee is non-refundable. You will have ' +
+    `${validityPhrase(validityMinutes)} to arrive at the location once the reservation fee has been confirmed. ` +
+    'If you do not arrive on time, the reservation fee is forfeited. ' +
+    pay
+  );
+}

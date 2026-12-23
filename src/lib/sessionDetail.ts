@@ -78,7 +78,6 @@ export function staffPaymentReviewNote(): string {
 export function driverStayInstruction(input: {
   kind?: string | null;
   paymentDueText?: string | null;
-  validUntilText?: string | null;
 }): string | null {
   if (input.kind === 'waiting') {
     return 'You can pay the reservation fee once the operator has approved the reservation.';
@@ -94,9 +93,6 @@ export function driverStayInstruction(input: {
       'Proof of payment was sent. The listing can confirm or reject it. ' +
       'If they do neither, it is confirmed automatically within 5 minutes.'
     );
-  }
-  if (input.kind === 'ready' && input.validUntilText) {
-    return `Check in before ${input.validUntilText}, or this reservation will be cancelled.`;
   }
   return null;
 }

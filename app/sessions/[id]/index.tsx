@@ -52,6 +52,7 @@ import {
   sessionUserLabel,
   showReservationValidUntil,
 } from '../../../src/lib/sessionDetail';
+import { checkInClockParts } from '../../../src/lib/checkInClock';
 import {
   unpaidReleaseClockParts,
   type UnpaidReleaseClockTone,
@@ -239,20 +240,18 @@ export default function DriverSessionScreen() {
   const stayInstruction = driverStayInstruction({
     kind,
     paymentDueText: row.payment_due_at ? formatLocalDateTime(row.payment_due_at) : null,
-    validUntilText: row.valid_until ? formatLocalDateTime(row.valid_until) : null,
   });
   const stayInstructionTestID =
     kind === 'waiting'
       ? 'driver-session-approval-copy'
       : kind === 'approved'
         ? 'driver-session-pay-copy'
-        : kind === 'payment_submitted'
-          ? 'driver-session-wait-copy'
-          : 'driver-session-valid-copy';
+        : 'driver-session-wait-copy';
   const releaseClock =
     kind === 'approved' && !row.payment_submitted_at
       ? unpaidReleaseClockParts(row.payment_due_at, now)
       : null;
+  const checkInClock = kind === 'ready' ? checkInClockParts(row.valid_until, now) : null;
 
   return (
     <ScrollView
@@ -294,6 +293,13 @@ export default function DriverSessionScreen() {
             {releaseClock.time}
           </Text>
           {releaseClock.suffix}
+        </Text>
+      ) : null}
+      {checkInClock ? (
+        <Text style={styles.releaseClock} testID="driver-session-check-in-clock">
+          {checkInClock.prefix}
+          <Text style={styles.releaseClockTime}>{checkInClock.time}</Text>
+          {checkInClock.suffix}
         </Text>
       ) : null}
 

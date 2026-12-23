@@ -12,6 +12,7 @@ import {
   reservationDriverNote,
   reservationNoteError,
   reservationRateLine,
+  reservationReviewFeeNote,
   reservationStartLabel,
   reservationsAllowed,
   reservationsDisabledNote,
@@ -333,4 +334,22 @@ test('after a new request, Back leaves the listing and does not reopen the form'
     leaveFormTo: '/location/loc-1',
     session: '/sessions/s1',
   });
+});
+
+test('the review fee note uses the listing validity and the payment timing', () => {
+  assert.equal(
+    reservationReviewFeeNote(false, 30),
+    'PLEASE READ: The reservation fee is non-refundable. You will have 30 minutes to arrive at the location once the reservation fee has been confirmed. If you do not arrive on time, the reservation fee is forfeited. The reservation fee is paid online after the reservation is approved. The rest is paid at the parking location.'
+  );
+  assert.equal(
+    reservationReviewFeeNote(true, 30),
+    'PLEASE READ: The reservation fee is non-refundable. You will have 30 minutes to arrive at the location once the reservation fee has been confirmed. If you do not arrive on time, the reservation fee is forfeited. The reservation fee is paid online now. The rest is paid at the parking location.'
+  );
+  assert.match(reservationReviewFeeNote(false, 1), /You will have 1 minute /);
+  assert.match(reservationReviewFeeNote(false, 60), /You will have 1 hour /);
+  assert.match(reservationReviewFeeNote(false, 120), /You will have 2 hours /);
+  assert.match(reservationReviewFeeNote(false, 90), /You will have 90 minutes /);
+  assert.match(reservationReviewFeeNote(false, 1440), /You will have 1 day /);
+  assert.match(reservationReviewFeeNote(false, 2880), /You will have 2 days /);
+  assert.match(reservationReviewFeeNote(false, null), /You will have 30 minutes /);
 });

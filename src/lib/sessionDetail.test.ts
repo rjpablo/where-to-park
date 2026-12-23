@@ -116,13 +116,7 @@ test('stay instructions sit with the status for payment and check-in', () => {
     driverStayInstruction({ kind: 'payment_submitted' }),
     'Proof of payment was sent. The listing can confirm or reject it. If they do neither, it is confirmed automatically within 5 minutes.'
   );
-  assert.equal(
-    driverStayInstruction({
-      kind: 'ready',
-      validUntilText: '23 Dec 2026, 8:30 AM',
-    }),
-    'Check in before 23 Dec 2026, 8:30 AM, or this reservation will be cancelled.'
-  );
+  assert.equal(driverStayInstruction({ kind: 'ready' }), null);
   assert.equal(
     driverStayInstruction({ kind: 'waiting' }),
     'You can pay the reservation fee once the operator has approved the reservation.'

@@ -1,5 +1,13 @@
 import React from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../../../src/components/Button';
 import { PlannedPrice } from '../../../src/components/PlannedPrice';
@@ -11,6 +19,7 @@ import {
   reservationErrorMessage,
   reservationAfterSubmitNav,
   reservationRateLine,
+  reservationReviewFeeNote,
   reservationStartLabel,
 } from '../../../src/lib/reservations';
 import {
@@ -58,9 +67,11 @@ export default function ReserveReviewScreen() {
   const [locationName, setLocationName] = React.useState('');
   const [reservationFee, setReservationFee] = React.useState<number | null>(null);
   const [skipApproval, setSkipApproval] = React.useState(false);
+  const [validityMinutes, setValidityMinutes] = React.useState<number | null>(null);
   const [quote, setQuote] = React.useState<unknown>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
+  const [understood, setUnderstood] = React.useState(false);
 
   const returnPath = `/reserve/${locationId}/review`;
 
@@ -81,7 +92,9 @@ export default function ReserveReviewScreen() {
       const [locationRes, quoteRes] = await Promise.all([
         supabase
           .from('locations')
-          .select('name, location_policies(reservation_fee, reservation_skip_approval)')
+          .select(
+            'name, location_policies(reservation_fee, reservation_skip_approval, validity_minutes)'
+          )
           .eq('id', locationId)
           .maybeSingle(),
         supabase.rpc('reservation_quote', {
@@ -114,6 +127,7 @@ export default function ReserveReviewScreen() {
             : null;
       setReservationFee(fee);
       setSkipApproval(policy?.reservation_skip_approval === true);
+      setValidityMinutes(policy?.validity_minutes != null ? Number(policy.validity_minutes) : null);
       setQuote(
         quoteRes.data.price ??
           (quoteRes.data.amount != null ? { amount: quoteRes.data.amount } : null)
@@ -127,6 +141,7 @@ export default function ReserveReviewScreen() {
   }, [locationId, user, vehicleType, startAt, endAt, startNow]);
 
   const submit = async () => {
+    if (!understood) return;
     if (!locationId || !vehicleType || !isVehicleType(vehicleType) || !startAt || !plate) return;
     setSaving(true);
     setError(null);
@@ -218,18 +233,26 @@ export default function ReserveReviewScreen() {
           {formatPeso(reservationFee)}
         </Text>
       ) : null}
-      <Text style={styles.reviewNote}>
-        {skipApproval
-          ? 'The reservation fee is paid online now. The rest is paid at the parking location.'
-          : 'The reservation fee is paid online after the reservation is approved. The rest is paid at the parking location.'}
+      <Text style={styles.reviewNote} testID="reserve-review-fee-note">
+        {reservationReviewFeeNote(skipApproval, validityMinutes)}
       </Text>
+      <TouchableOpacity
+        onPress={() => setUnderstood((v) => !v)}
+        style={styles.checkRow}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: understood }}
+        testID="reserve-review-understood"
+      >
+        <Text style={styles.checkMark}>{understood ? '☑' : '☐'}</Text>
+        <Text style={styles.checkLabel}>I have read and understood the information above.</Text>
+      </TouchableOpacity>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.actions}>
         <Button
           title={sessionId ? 'Save changes' : 'Request reservation'}
           onPress={submit}
           loading={saving}
-          disabled={!!error}
+          disabled={!!error || !understood}
           testID="reserve-submit"
         />
         <Button
@@ -267,7 +290,20 @@ const styles = StyleSheet.create({
   reviewNote: {
     ...theme.typography.bodySmall,
     color: theme.colors.text.secondary,
-    marginVertical: theme.spacing.md,
+    marginTop: theme.spacing.md,
+  },
+  checkRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
+  checkMark: { fontSize: 18, color: theme.colors.text.primary, lineHeight: 22 },
+  checkLabel: {
+    ...theme.typography.body,
+    color: theme.colors.text.primary,
+    flex: 1,
   },
   error: {
     ...theme.typography.bodySmall,
