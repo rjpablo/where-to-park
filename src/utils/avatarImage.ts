@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { AVATAR_SIZE, squareCrop } from '../lib/avatar';
+import { ensurePickerLibraryAccess } from './photoLibraryAccess';
 
 /** A square ~512 px JPEG, ready to upload (rj t179u). */
 export type AvatarImage = { base64: string; contentType: 'image/jpeg' };
@@ -40,8 +41,7 @@ export async function processAvatarWebFile(file: Blob): Promise<AvatarImage> {
 /** Native: gallery with the square crop editor. Null when cancelled. */
 export async function pickAvatarImage(): Promise<AvatarImage | null> {
   if (Platform.OS === 'web') throw new Error('Use the file picker on the web');
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) throw new Error('Photo library permission is required');
+  await ensurePickerLibraryAccess();
   const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ImagePicker.MediaTypeOptions.Images,
     quality: 1,

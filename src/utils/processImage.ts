@@ -2,6 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { processChatImageFile } from './chatImage';
+import { ensurePickerLibraryAccess } from './photoLibraryAccess';
 
 export const MAX_IMAGE_EDGE = 1280;
 
@@ -53,10 +54,7 @@ export async function processImageUri(
 export async function pickProcessedImage(
   options: { crop?: boolean } = {}
 ): Promise<ProcessedImage | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
-    throw new Error('Photo library permission is required');
-  }
+  await ensurePickerLibraryAccess();
   const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     quality: 1,
@@ -71,10 +69,7 @@ export async function pickProcessedImage(
 /** Several photos at once. Cropping is off because the picker cannot crop a multi-select. */
 export async function pickProcessedImages(limit: number): Promise<ProcessedImage[]> {
   if (limit < 1) return [];
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
-    throw new Error('Photo library permission is required');
-  }
+  await ensurePickerLibraryAccess();
   const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     quality: 1,
