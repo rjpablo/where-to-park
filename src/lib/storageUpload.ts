@@ -21,9 +21,23 @@ export function locationPhotoPublicUrl(storagePath: string | null | undefined): 
   return `${base}/storage/v1/object/public/location-photos/${path}`;
 }
 
+export function paymentOptionQrUrl(storagePath: string | null | undefined): string | null {
+  if (!storagePath) return null;
+  if (/^https?:\/\//i.test(storagePath)) return storagePath;
+  const path = storagePath.replace(/^payment-option-qr\//, '').replace(/^\//, '');
+  const base = getSupabaseUrl();
+  if (!base || !path) return null;
+  return `${base}/storage/v1/object/public/payment-option-qr/${path}`;
+}
+
 async function uploadToBucket(
   bucket:
-    'chat-images' | 'location-photos' | 'review-photos' | 'contact-images' | 'payment-receipts',
+    | 'chat-images'
+    | 'location-photos'
+    | 'review-photos'
+    | 'contact-images'
+    | 'payment-receipts'
+    | 'payment-option-qr',
   path: string,
   base64: string,
   contentType: string,
@@ -78,6 +92,19 @@ export async function uploadChatImage(args: {
     };
   }
   return {};
+}
+
+export async function uploadPaymentOptionQr(args: {
+  optionId: string;
+  base64: string;
+  contentType: string;
+}): Promise<{ error?: string; path?: string }> {
+  const path = `${args.optionId}/qr.jpg`;
+  const uploaded = await uploadToBucket('payment-option-qr', path, args.base64, args.contentType);
+  if (uploaded.error) {
+    return { error: uploaded.error.message || 'Could not upload the QR code. Try another image.' };
+  }
+  return { path };
 }
 
 export async function uploadPaymentReceipt(args: {

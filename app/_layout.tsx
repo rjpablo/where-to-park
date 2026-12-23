@@ -173,6 +173,7 @@ export default function RootLayout() {
           <Stack.Screen name="admin/activity/index" options={{ title: 'Activity' }} />
           <Stack.Screen name="admin/activity/[locationId]" options={{ title: 'Listing activity' }} />
           <Stack.Screen name="admin/settings" options={{ title: 'System Settings' }} />
+          <Stack.Screen name="admin/payment-option" options={{ title: 'Payment Option Details' }} />
           <Stack.Screen name="admin/map-center" options={{ title: 'Default map center' }} />
           <Stack.Screen name="contact" options={{ title: 'Contact Us' }} />
           <Stack.Screen

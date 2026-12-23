@@ -22,6 +22,14 @@
         }
       ],
       [
+        "expo-media-library",
+        {
+          "photosPermission": "Parkaboo saves payment QR codes to your photos.",
+          "savePhotosPermission": "Parkaboo saves payment QR codes to your photos.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#2563eb"

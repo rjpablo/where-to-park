@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -13,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
+import { PaymentOptionQr } from '../../src/components/PaymentOptionQr';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { ACTIVITY_TYPES, activityLabel } from '../../src/lib/activity';
 import {
@@ -39,6 +41,11 @@ import {
   type MapCenter,
 } from '../../src/lib/defaultMapCenter';
 import { getGeocoder } from '../../src/lib/geocoding';
+import {
+  parsePaymentOptions,
+  paymentOptionTypeLabel,
+  type PaymentOption,
+} from '../../src/lib/paymentOptions';
 import { supabase } from '../../src/lib/supabase';
 import { theme } from '../../src/lib/theme';
 import { showToast } from '../../src/stores/toastStore';
@@ -85,6 +92,11 @@ export default function AdminSettingsScreen() {
   const [backendEnvironment, setBackendEnvironment] = useState<BackendEnvironment>('production');
   const [backendLoaded, setBackendLoaded] = useState(false);
   const [backendSaving, setBackendSaving] = useState(false);
+  const [paymentOptions, setPaymentOptions] = useState<PaymentOption[]>([]);
+  const [paymentLoaded, setPaymentLoaded] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [deleteOption, setDeleteOption] = useState<PaymentOption | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { height: windowHeight } = useWindowDimensions();
 
   const loadBackend = React.useCallback(async () => {
@@ -259,6 +271,38 @@ export default function AdminSettingsScreen() {
     setCenterSaving(false);
   };
 
+  const loadPaymentOptions = React.useCallback(async () => {
+    setPaymentError(null);
+    const { data, error: rpcError } = await supabase.rpc('get_payment_options');
+    if (rpcError) {
+      setPaymentError(rpcError.message || 'Could not load payment options');
+      setPaymentOptions([]);
+    } else {
+      setPaymentOptions(parsePaymentOptions(data));
+    }
+    setPaymentLoaded(true);
+  }, []);
+
+  const confirmDeleteOption = async () => {
+    if (!deleteOption) return;
+    setDeleting(true);
+    setPaymentError(null);
+    const { data, error: rpcError } = await supabase.rpc('admin_delete_payment_option', {
+      p_id: deleteOption.id,
+    });
+    if (rpcError || data?.error) {
+      setPaymentError(rpcError?.message || String(data?.error));
+    } else {
+      if (typeof data?.qr_path === 'string' && data.qr_path) {
+        await supabase.storage.from('payment-option-qr').remove([data.qr_path]);
+      }
+      setDeleteOption(null);
+      showToast('Payment option deleted', 'success');
+      await loadPaymentOptions();
+    }
+    setDeleting(false);
+  };
+
   const loadLogging = React.useCallback(async () => {
     setLogError(null);
     const { data, error: rpcError } = await supabase.rpc('admin_activity_logging');
@@ -296,8 +340,18 @@ export default function AdminSettingsScreen() {
         void loadMinVersion();
         void loadCenter();
         void loadLogging();
+        void loadPaymentOptions();
       }
-    }, [load, loadBackend, loadCenter, loadLogging, loadMinVersion, loadRefresh, user?.is_admin])
+    }, [
+      load,
+      loadBackend,
+      loadCenter,
+      loadLogging,
+      loadMinVersion,
+      loadPaymentOptions,
+      loadRefresh,
+      user?.is_admin,
+    ])
   );
 
   const save = async () => {
@@ -361,6 +415,64 @@ export default function AdminSettingsScreen() {
           );
         })}
       </View>
+      <View style={styles.divider} />
+      <Text style={styles.sectionTitle}>Payment Options</Text>
+      <Text style={styles.intro}>
+        GCash and Maya accounts drivers can use when they pay a reservation fee.
+      </Text>
+      {paymentError ? <Text style={styles.error}>{paymentError}</Text> : null}
+      {!paymentLoaded ? (
+        <Text style={styles.meta}>Loading…</Text>
+      ) : paymentOptions.length === 0 ? (
+        <Text style={styles.meta} testID="settings-payment-options-empty">
+          No payment options yet.
+        </Text>
+      ) : (
+        paymentOptions.map((option) => (
+          <View
+            key={option.id}
+            style={styles.payCard}
+            testID={`settings-payment-option-${option.id}`}
+          >
+            <View style={styles.payCopy}>
+              <Text style={styles.place}>{paymentOptionTypeLabel(option.type)}</Text>
+              <Text style={styles.meta}>Account Name: {option.account_name}</Text>
+              <Text style={styles.meta}>Account No: {option.account_no}</Text>
+              <View style={styles.row}>
+                <Button
+                  title="Edit"
+                  variant="outline"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/admin/payment-option',
+                      params: { id: option.id },
+                    })
+                  }
+                  style={styles.rowButton}
+                  testID={`settings-payment-option-edit-${option.id}`}
+                />
+                <Button
+                  title="Delete"
+                  variant="dangerOutline"
+                  onPress={() => setDeleteOption(option)}
+                  style={styles.rowButton}
+                  testID={`settings-payment-option-delete-${option.id}`}
+                />
+              </View>
+            </View>
+            <PaymentOptionQr
+              path={option.qr_path}
+              testID={`settings-payment-option-qr-${option.id}`}
+            />
+          </View>
+        ))
+      )}
+      <Button
+        title="+ Add"
+        onPress={() => router.push('/admin/payment-option')}
+        testID="settings-payment-option-add"
+      />
+
       <View style={styles.divider} />
       <Text style={styles.intro}>
         A parking search never looks farther than this. When the map covers a wider area, the driver
@@ -586,6 +698,42 @@ export default function AdminSettingsScreen() {
         </View>
       </View>
     </Modal>
+    <Modal
+      visible={!!deleteOption}
+      transparent
+      animationType="fade"
+      onRequestClose={() => {
+        if (!deleting) setDeleteOption(null);
+      }}
+    >
+      <Pressable
+        style={styles.deleteBackdrop}
+        onPress={() => {
+          if (!deleting) setDeleteOption(null);
+        }}
+      >
+        <Pressable style={styles.deleteDialog} testID="settings-payment-option-delete-dialog">
+          <Text style={styles.sectionTitle}>Delete this payment option?</Text>
+          <Text style={styles.intro}>
+            Drivers will no longer see this account on Make Payment.
+          </Text>
+          <Button
+            title="Delete"
+            variant="danger"
+            onPress={() => void confirmDeleteOption()}
+            loading={deleting}
+            testID="settings-payment-option-delete-confirm"
+          />
+          <Button
+            title="Keep it"
+            variant="outline"
+            onPress={() => setDeleteOption(null)}
+            disabled={deleting}
+            testID="settings-payment-option-delete-keep"
+          />
+        </Pressable>
+      </Pressable>
+    </Modal>
     </>
   );
 }
@@ -684,5 +832,28 @@ const styles = StyleSheet.create({
     ...theme.typography.bodySmall,
     color: theme.colors.danger,
     marginBottom: theme.spacing.sm,
+  },
+  payCard: {
+    flexDirection: 'row',
+    gap: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.borderRadius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+  },
+  payCopy: { flex: 1 },
+  deleteBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center',
+    padding: theme.spacing.lg,
+  },
+  deleteDialog: {
+    backgroundColor: theme.colors.background,
+    borderRadius: theme.borderRadius.md,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.sm,
   },
 });
