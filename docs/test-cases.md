@@ -511,12 +511,12 @@ Unit: `src/lib/activityLogging.test.ts`
 
 ## Ads
 
-**ADS-01.** On an Android build, open Find Parking, a Location Details page, Notifications, Sessions, Availability (switch between the Sessions and Reservations tabs), and the first-launch onboarding screens (the choice and both paths) as a driver, then as staff. **Expect:** a banner sits at the bottom of each screen, above the navigation bar. The banner is only as tall as the ad. There is no empty band under it. It covers no button: the results sheet, the ◎ button, Open Chat, and the + button stay above it. Lists scroll to their end above the banner.
+**ADS-01.** On an Android build, open Find Parking, a Location Details page, Notifications, Sessions, Availability (switch between the Sessions and Reservations tabs), the first-launch onboarding screens (the choice and both paths), Reserve a spot, Review details, Make Payment, Reservation Detail and Session as a driver and as staff, and Sessions and Reservations. **Expect:** a banner sits at the bottom of each screen, above the navigation bar. The banner is only as tall as the ad. There is no empty band under it. It covers no button: the results sheet, the ◎ button, Open Chat, the + button, Review details, Request reservation, Back, Submit, Pay, Cancel reservation, Apply payment, Add fee, Edit details, and End session stay above it. Lists, reservation pages, and session pages scroll to their end above the banner.
 
 **ADS-02.** Open the same screens signed in as an admin. **Expect:** no banner and no blank strip at the bottom.
 Unit: `src/lib/ads.test.ts`
 
-**ADS-03.** Open sign-in, a chat thread, Check In, Edit details, Apply payment, Add fee, Reserve a spot, List Your Space, and Profile. **Expect:** no ads.
+**ADS-03.** Open sign-in, a chat thread, Check In, Edit details, Apply payment, Add fee, List Your Space, and Profile. **Expect:** no ads.
 
 **ADS-04.** Open the screens from ADS-01 with no internet (or when no ad fills). **Expect:** the banner does not appear and leaves no gap; the screen looks as it did before ads.
 

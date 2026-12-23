@@ -10,9 +10,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { AdBanner } from '../../../src/components/AdBanner';
 import { Button } from '../../../src/components/Button';
 import { PaymentOptionQr } from '../../../src/components/PaymentOptionQr';
-import { useBottomInset } from '../../../src/hooks/useBottomInset';
+import { useBannerSlot } from '../../../src/hooks/useBannerSlot';
 import { firstParam } from '../../../src/lib/params';
 import { downloadPaymentOptionQr } from '../../../src/lib/paymentOptionDownload';
 import {
@@ -59,7 +60,7 @@ type SessionRow = {
 
 /** Driver pays the reservation fee and attaches proof of payment. */
 export default function MakePaymentScreen() {
-  const bottomInset = useBottomInset(theme.spacing.lg);
+  const { contentInset: bottomInset, onBannerShownChange } = useBannerSlot(theme.spacing.lg);
   const router = useRouter();
   const id = firstParam(useLocalSearchParams<{ id?: string }>().id);
   const user = useAuthStore((s) => s.user);
@@ -184,6 +185,7 @@ export default function MakePaymentScreen() {
   );
 
   return (
+    <View style={styles.screen}>
     <ScrollView
       style={styles.container}
       contentContainerStyle={bottomInset}
@@ -317,10 +319,13 @@ export default function MakePaymentScreen() {
         </>
       )}
     </ScrollView>
+    <AdBanner onShownChange={onBannerShownChange} testID="make-payment-ad" />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: theme.colors.background },
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,

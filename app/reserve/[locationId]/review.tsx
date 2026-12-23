@@ -9,9 +9,10 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { AdBanner } from '../../../src/components/AdBanner';
 import { Button } from '../../../src/components/Button';
 import { PlannedPrice } from '../../../src/components/PlannedPrice';
-import { useBottomInset } from '../../../src/hooks/useBottomInset';
+import { useBannerSlot } from '../../../src/hooks/useBannerSlot';
 import { firstParam } from '../../../src/lib/params';
 import {
   INPUT_VEHICLE,
@@ -36,7 +37,7 @@ import { formatLocalDateTime, formatPeso } from '../../../src/utils/formatters';
 
 /** Review a reservation request, then send it or save the waiting edit. */
 export default function ReserveReviewScreen() {
-  const bottomInset = useBottomInset(theme.spacing.lg);
+  const { contentInset: bottomInset, onBannerShownChange } = useBannerSlot(theme.spacing.lg);
   const router = useRouter();
   const params = useLocalSearchParams<{
     locationId?: string;
@@ -197,6 +198,7 @@ export default function ReserveReviewScreen() {
   const rateLine = reservationRateLine(quote);
 
   return (
+    <View style={styles.screen}>
     <ScrollView
       style={styles.container}
       contentContainerStyle={bottomInset}
@@ -264,10 +266,13 @@ export default function ReserveReviewScreen() {
         />
       </View>
     </ScrollView>
+    <AdBanner onShownChange={onBannerShownChange} testID="reserve-review-ad" />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: theme.colors.background },
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,

@@ -75,9 +75,14 @@ All pinned to the bottom of the screen:
    sits above the banner).
 6. First-launch onboarding, on the choice screen and every driver and owner screen
    (Next and the other buttons stay above the banner).
+7. Reserve a spot, Review details, and Make Payment. The last button stays above the
+   banner, and the page scrolls to its end above the ad.
+8. Reservation Detail and Session for the driver and for staff. The last button
+   stays above the banner.
+9. Sessions and Reservations. The list scrolls to its end above the banner.
 
-No ads on sign-in / sign-up, chat threads, forms (check-in, edit session, reservation,
-listing setup), payment and fee screens, settings or profile.
+No ads on sign-in / sign-up, chat threads, Check In, Edit details, Apply payment,
+Add fee, listing setup, settings or profile.
 
 The native ad is the exception to that screen list: it sits inside the "Did you get a
 spot?" question, below Yes, It was full, and I didn't go. It takes no space until an ad

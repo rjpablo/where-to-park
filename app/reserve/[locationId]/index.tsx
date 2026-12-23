@@ -9,11 +9,12 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { AdBanner } from '../../../src/components/AdBanner';
 import { Button } from '../../../src/components/Button';
 import { PlannedPrice } from '../../../src/components/PlannedPrice';
 import { DateTimeField } from '../../../src/components/DateTimeField';
 import { FilterDropdown } from '../../../src/components/FilterDropdown';
-import { useBottomInset } from '../../../src/hooks/useBottomInset';
+import { useBannerSlot } from '../../../src/hooks/useBannerSlot';
 import { manilaDateTime, sessionTimes } from '../../../src/lib/walkIn';
 import { firstParam } from '../../../src/lib/params';
 import {
@@ -55,7 +56,7 @@ type AreaRow = {
  * The area is assigned on the server and is not shown here.
  */
 export default function ReserveScreen() {
-  const bottomInset = useBottomInset(theme.spacing.lg);
+  const { contentInset: bottomInset, onBannerShownChange } = useBannerSlot(theme.spacing.lg);
   const router = useRouter();
   const navigation = useNavigation();
   const params = useLocalSearchParams<{ locationId?: string; session?: string }>();
@@ -319,6 +320,7 @@ export default function ReserveScreen() {
   ];
 
   return (
+    <View style={styles.screen}>
     <ScrollView
       style={styles.container}
       contentContainerStyle={bottomInset}
@@ -511,10 +513,13 @@ export default function ReserveScreen() {
         />
       )}
     </ScrollView>
+    <AdBanner onShownChange={onBannerShownChange} testID="reserve-ad" />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: theme.colors.background },
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,

@@ -21,8 +21,9 @@ import {
   ReservedBySection,
   StatusBlock,
 } from '../../../src/components/SessionDetailLayout';
+import { AdBanner } from '../../../src/components/AdBanner';
 import { SlideToConfirm } from '../../../src/components/SlideToConfirm';
-import { useBottomInset } from '../../../src/hooks/useBottomInset';
+import { useBannerSlot } from '../../../src/hooks/useBannerSlot';
 import { firstParam } from '../../../src/lib/params';
 import {
   canDriverCancelReservation,
@@ -85,7 +86,7 @@ const STATUS: Record<DriverSessionKind, string> = {
 
 /** Driver reservation and session details, including payment and cancel before convert. */
 export default function DriverSessionScreen() {
-  const bottomInset = useBottomInset(theme.spacing.lg);
+  const { contentInset: bottomInset, onBannerShownChange } = useBannerSlot(theme.spacing.lg);
   const router = useRouter();
   const navigation = useNavigation();
   const id = firstParam(useLocalSearchParams<{ id?: string }>().id);
@@ -255,6 +256,7 @@ export default function DriverSessionScreen() {
   const checkInClock = kind === 'ready' ? checkInClockParts(row.valid_until, now) : null;
 
   return (
+    <View style={styles.container}>
     <ScrollView
       style={styles.container}
       contentContainerStyle={bottomInset}
@@ -515,6 +517,8 @@ export default function DriverSessionScreen() {
         </View>
       </Modal>
     </ScrollView>
+    <AdBanner onShownChange={onBannerShownChange} testID="driver-session-ad" />
+    </View>
   );
 }
 

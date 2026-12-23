@@ -4,7 +4,8 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../src/lib/supabase';
 import { theme } from '../../src/lib/theme';
 import { firstParam } from '../../src/lib/params';
-import { useBottomInset } from '../../src/hooks/useBottomInset';
+import { AdBanner } from '../../src/components/AdBanner';
+import { useBannerSlot } from '../../src/hooks/useBannerSlot';
 import { SessionSummary, sessionCardStyles } from '../../src/components/SessionSummary';
 import { fetchListingSessions } from '../../src/lib/activeSessions';
 import { filterListingStays, listingHasRecordedReservations } from '../../src/lib/listingSessions';
@@ -13,7 +14,7 @@ import { AREA_SELECT, sortAreas, type Area } from '../../src/lib/areas';
 import { reservationsDisabledNote } from '../../src/lib/reservations';
 
 export default function ListingSessionsScreen() {
-  const bottomInset = useBottomInset(0);
+  const { contentInset: bottomInset, onBannerShownChange } = useBannerSlot(0);
   const router = useRouter();
   const locationId = firstParam(
     useLocalSearchParams<{ locationId?: string | string[] }>().locationId
@@ -145,6 +146,7 @@ export default function ListingSessionsScreen() {
     showingReservations && !!reservationsOffNote && !shownRows.length && !plateQuery;
 
   return (
+    <View style={styles.container}>
     <ScrollView
       style={styles.container}
       contentContainerStyle={bottomInset}
@@ -289,6 +291,8 @@ export default function ListingSessionsScreen() {
         )}
       </View>
     </ScrollView>
+    <AdBanner onShownChange={onBannerShownChange} testID="listing-sessions-ad" />
+    </View>
   );
 }
 

@@ -23,6 +23,7 @@ import {
   ReservedBySection,
   StatusBlock,
 } from '../../src/components/SessionDetailLayout';
+import { AdBanner } from '../../src/components/AdBanner';
 import { SlideToConfirm } from '../../src/components/SlideToConfirm';
 import { AREA_SELECT, areaAllowsVehicle, sortAreas, type Area } from '../../src/lib/areas';
 import {
@@ -36,7 +37,7 @@ import { supabase } from '../../src/lib/supabase';
 import { firstParam } from '../../src/lib/params';
 import { showToast } from '../../src/stores/toastStore';
 import { theme } from '../../src/lib/theme';
-import { useBottomInset } from '../../src/hooks/useBottomInset';
+import { useBannerSlot } from '../../src/hooks/useBannerSlot';
 import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
@@ -80,7 +81,7 @@ import { formatLocalDateTime, formatPeso } from '../../src/utils/formatters';
 // page reloads when you come back; apply fees; end it once the balance is settled
 // (server-enforced).
 export default function SessionScreen() {
-  const bottomInset = useBottomInset(theme.spacing.lg);
+  const { contentInset: bottomInset, onBannerShownChange } = useBannerSlot(theme.spacing.lg);
   const params = useLocalSearchParams<{
     id?: string | string[];
     from?: string | string[];
@@ -503,6 +504,7 @@ export default function SessionScreen() {
     cancelledAt: s.cancelled_at,
   });
   return (
+    <View style={styles.container}>
     <ScrollView
       style={styles.container}
       contentContainerStyle={bottomInset}
@@ -1169,6 +1171,8 @@ export default function SessionScreen() {
         </View>
       </Modal>
     </ScrollView>
+    <AdBanner onShownChange={onBannerShownChange} testID="staff-session-ad" />
+    </View>
   );
 }
 
