@@ -20,5 +20,5 @@ export const useToastStore = create<ToastState>((set) => ({
   hide: () => set({ message: null }),
 }));
 
-export const showToast = (message: string, kind?: ToastKind) =>
+export const showToast = (message: string, kind: ToastKind = 'info') =>
   useToastStore.getState().show(message, kind);

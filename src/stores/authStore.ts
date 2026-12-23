@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import Constants from 'expo-constants';
 import { supabase } from '../lib/supabase';
+import { logActivity } from '../lib/activityLog';
 import type { Profile } from '../lib/supabase';
 import { getSupabaseUrl } from '../lib/env';
 import type { SavedAccount } from '../lib/accounts';
@@ -12,8 +13,9 @@ import {
   saveAccountInfo,
   saveTokens,
 } from '../lib/accountVault';
-import { finishOAuthRedirect, startGoogleOAuth } from '../lib/googleAuth';
+import { finishOAuthRedirect, noteNativeOAuthFinished, startGoogleOAuth } from '../lib/googleAuth';
 import type { OAuthIntent } from '../lib/oauthCallback';
+import { exchangeRecoveryLink, passwordResetRedirect } from '../lib/passwordRecovery';
 import { useSidebarStore } from './sidebarStore';
 import { useShortcutsStore } from './shortcutsStore';
 import { registerPushToken, unregisterPushToken } from '../lib/push';
@@ -41,6 +43,12 @@ interface AuthState {
   signInWithGoogle: (
     intent?: OAuthIntent
   ) => Promise<{ status: 'redirected' | 'cancelled' | 'done'; isNew?: boolean }>;
+  /** Forgot password (PAD-8): email a reset link. Resolves the same whether or not the email exists. */
+  requestPasswordReset: (email: string) => Promise<void>;
+  /** Open a reset link (/reset-password): the recovery session becomes the current account. */
+  beginPasswordRecovery: (url: string) => Promise<{ email: string | null } | null>;
+  /** Save the new password for the signed-in (recovery) session. */
+  setNewPassword: (password: string) => Promise<void>;
   /** Finish a Google redirect (/oauth-callback): exchange, save the account, load the profile. */
   completeOAuth: (url: string) => Promise<{ isNew: boolean } | null>;
   /** Sign out of the CURRENT account: revokes its session and removes it from the device. */
@@ -281,7 +289,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
       if (!data.user || !data.session) throw new Error('No session');
-      return { isNew: await adoptSession(data.session) };
+      const isNew = await adoptSession(data.session);
+      logActivity('sign_in', { metadata: { method: 'email' } });
+      return { isNew };
     } finally {
       set({ loading: false });
     }
@@ -294,10 +304,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { data, error } = await supabase.auth.signUp({ email, password });
       if (error) throw error;
       // Email confirmation on (prod later): no session until the mail link is opened.
-      if (!data.session) return { isNew: true, needsConfirmation: true };
+      if (!data.session) {
+        logActivity('sign_up', { metadata: { method: 'email', needs_confirmation: true } });
+        return { isNew: true, needsConfirmation: true };
+      }
       // Supabase answers an existing, confirmed email with a fake user that has no
       // identities (no session either, so handled above); a session means a new account.
-      return { isNew: await adoptSession(data.session) };
+      const isNew = await adoptSession(data.session);
+      logActivity('sign_up', { metadata: { method: 'email' } });
+      return { isNew };
     } finally {
       set({ loading: false });
     }
@@ -306,11 +321,39 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signInWithGoogle: async (intent = 'signin') => {
     // Adding another account: keep the current one's session for switching back.
     if (intent === 'signin') await saveCurrentSession().catch(() => {});
-    const res = await startGoogleOAuth(intent);
-    if (res.kind === 'redirected') return { status: 'redirected' };
-    if (res.kind === 'cancelled') return { status: 'cancelled' };
-    const done = await get().completeOAuth(res.url);
-    return { status: 'done', isNew: done?.isNew };
+    try {
+      const res = await startGoogleOAuth(intent);
+      if (res.kind === 'redirected') return { status: 'redirected' };
+      if (res.kind === 'cancelled') return { status: 'cancelled' };
+      const done = await get().completeOAuth(res.url);
+      noteNativeOAuthFinished('done', undefined, { isNew: !!done?.isNew, intent });
+      return { status: 'done', isNew: done?.isNew };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Google sign-in failed';
+      noteNativeOAuthFinished('error', message);
+      throw error;
+    }
+  },
+
+  requestPasswordReset: async (email) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: passwordResetRedirect(),
+    });
+    if (error) throw error;
+  },
+
+  beginPasswordRecovery: async (url) => {
+    // Another account signed in on this device stays saved for switching back.
+    await saveCurrentSession().catch(() => {});
+    const session = await exchangeRecoveryLink(url);
+    if (!session?.user) return null;
+    await adoptSession(session);
+    return { email: session.user.email ?? null };
+  },
+
+  setNewPassword: async (password) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
   },
 
   completeOAuth: async (url) => {
@@ -323,13 +366,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const profile = await loadProfile(session.user.id);
       set({ user: profile });
       resetPerAccount(session.user.id);
-      return {
-        isNew: isNewOnboardingProfile(
-          profile,
-          '',
-          session.user.user_metadata as Record<string, unknown> | null
-        ),
-      };
+      const isNew = isNewOnboardingProfile(
+        profile,
+        '',
+        session.user.user_metadata as Record<string, unknown> | null
+      );
+      logActivity(isNew ? 'sign_up' : 'sign_in', { metadata: { method: 'google' } });
+      return { isNew };
     } finally {
       set({ loading: false });
     }
@@ -337,6 +380,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   signOut: async () => {
     const id = get().user?.id ?? currentAuthUserId;
+    logActivity('sign_out');
     await unregisterPushToken();
     await supabase.auth.signOut({ scope: 'local' });
     currentAuthUserId = null;

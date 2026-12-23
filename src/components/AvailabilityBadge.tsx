@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { theme } from '../lib/theme';
 import { formatRelativeTime, isStale } from '../utils/formatters';
@@ -11,6 +11,8 @@ interface AvailabilityBadgeProps {
   openStatus?: boolean | null;
   updatedAt: string;
   staleThresholdMin: number;
+  /** Sits after the last-updated time. The search sheet leaves this out. */
+  afterCount?: ReactNode;
 }
 
 export function AvailabilityBadge({
@@ -19,6 +21,7 @@ export function AvailabilityBadge({
   openStatus,
   updatedAt,
   staleThresholdMin,
+  afterCount,
 }: AvailabilityBadgeProps) {
   const stale = isStale(updatedAt, staleThresholdMin);
 
@@ -41,10 +44,23 @@ export function AvailabilityBadge({
   };
 
   const { text, color } = getStatusInfo();
+  const isAvailable = text === 'Available';
 
   return (
     <View style={styles.container}>
-      <View style={[styles.badge, { backgroundColor: stale ? theme.colors.warning : color }]}>
+      <View
+        style={[
+          styles.badge,
+          isAvailable && styles.availableBadge,
+          {
+            backgroundColor: isAvailable
+              ? theme.colors.success
+              : stale
+                ? theme.colors.warning
+                : color,
+          },
+        ]}
+      >
         <Text style={styles.badgeText} testID="availability-badge-text">
           {text}
         </Text>
@@ -55,6 +71,7 @@ export function AvailabilityBadge({
       >
         {formatRelativeTime(updatedAt)}
       </Text>
+      {afterCount}
     </View>
   );
 }
@@ -70,6 +87,7 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.xs,
     borderRadius: theme.borderRadius.sm,
   },
+  availableBadge: { borderRadius: theme.borderRadius.full },
   badgeText: {
     color: '#fff',
     fontSize: 12,

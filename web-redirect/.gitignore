@@ -1,0 +1,4 @@
+dist/
+public/
+.expo/
+lib/target.ts

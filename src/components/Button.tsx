@@ -7,17 +7,19 @@ import {
   ViewStyle,
   TextStyle,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../lib/theme';
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger' | 'outline';
+  variant?: 'primary' | 'secondary' | 'danger' | 'outline' | 'dangerOutline';
   size?: 'small' | 'medium' | 'large';
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
   testID?: string;
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
 }
 
 export function Button({
@@ -29,6 +31,7 @@ export function Button({
   disabled = false,
   style,
   testID,
+  icon,
 }: ButtonProps) {
   const buttonStyle = [
     styles.button,
@@ -53,9 +56,33 @@ export function Button({
       testID={testID}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'outline' ? theme.colors.primary : '#fff'} />
+        <ActivityIndicator
+          color={
+            variant === 'outline'
+              ? theme.colors.primary
+              : variant === 'dangerOutline'
+                ? theme.colors.danger
+                : '#fff'
+          }
+        />
       ) : (
-        <Text style={textStyle}>{title}</Text>
+        <>
+          {icon ? (
+            <Ionicons
+              name={icon}
+              size={size === 'small' ? 16 : size === 'large' ? 20 : 18}
+              color={
+                variant === 'outline'
+                  ? theme.colors.primary
+                  : variant === 'dangerOutline'
+                    ? theme.colors.danger
+                    : '#fff'
+              }
+              style={styles.icon}
+            />
+          ) : null}
+          <Text style={textStyle}>{title}</Text>
+        </>
       )}
     </TouchableOpacity>
   );
@@ -82,6 +109,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.primary,
   },
+  dangerOutline: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: theme.colors.danger,
+  },
   small: {
     paddingVertical: theme.spacing.xs,
     paddingHorizontal: theme.spacing.md,
@@ -100,6 +132,7 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.5,
   },
+  icon: { marginRight: 8 },
   text: {
     fontWeight: '600',
   },
@@ -117,6 +150,10 @@ const styles = StyleSheet.create({
   },
   outlineText: {
     color: theme.colors.primary,
+    fontSize: 16,
+  },
+  dangerOutlineText: {
+    color: theme.colors.danger,
     fontSize: 16,
   },
   smallText: {

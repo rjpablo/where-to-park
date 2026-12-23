@@ -24,6 +24,8 @@ function listingParent(params: RouteParams, key = 'locationId'): string {
 const PARENTS: Record<string, (p: RouteParams) => string> = {
   // Driver screens
   auth: () => SEARCH,
+  'reset-password': () => '/auth',
+  'verify-email': () => LISTINGS,
   profile: () => SEARCH,
   notifications: () => SEARCH,
   shortcuts: () => SEARCH,
@@ -32,6 +34,28 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   privacy: () => SEARCH,
   vehicles: () => SEARCH,
   'location/[id]': () => SEARCH,
+  'reserve/[locationId]': (p) => {
+    const id = one(p, 'locationId');
+    return id ? `/location/${encodeURIComponent(id)}` : SEARCH;
+  },
+  'reserve/[locationId]/index': (p) => {
+    const id = one(p, 'locationId');
+    return id ? `/location/${encodeURIComponent(id)}` : SEARCH;
+  },
+  'reserve/[locationId]/review': (p) => {
+    const id = one(p, 'locationId');
+    const session = one(p, 'session');
+    if (!id) return SEARCH;
+    const q = session ? `?session=${encodeURIComponent(session)}` : '';
+    return `/reserve/${encodeURIComponent(id)}${q}`;
+  },
+  'sessions/index': () => SEARCH,
+  'sessions/[id]': () => '/sessions',
+  'sessions/[id]/index': () => '/sessions',
+  'sessions/pay/[id]': (p) => {
+    const id = one(p, 'id');
+    return id ? `/sessions/${encodeURIComponent(id)}` : '/sessions';
+  },
   // A driver's chat goes back to the listing; an operator's (driverId set) to Messages.
   'chat/[locationId]': (p) => {
     if (one(p, 'driverId')) return '/operator/inbox';
@@ -40,6 +64,21 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   },
   // Operator workspace
   'operator/listings': () => SEARCH,
+  'operator/reports/index': () => SEARCH,
+  'operator/reports/collections': (p) => {
+    const id = one(p, 'operatorId');
+    return id ? `/operator/reports?operatorId=${encodeURIComponent(id)}` : '/operator/reports';
+  },
+  'operator/reports/reservation-fees': (p) => {
+    const id = one(p, 'operatorId');
+    return id ? `/operator/reports?operatorId=${encodeURIComponent(id)}` : '/operator/reports';
+  },
+  'operator/reports/reservation-fee/[id]': (p) => {
+    const id = one(p, 'operatorId');
+    return id
+      ? `/operator/reports/reservation-fees?operatorId=${encodeURIComponent(id)}`
+      : '/operator/reports/reservation-fees';
+  },
   'operator/onboarding': () => LISTINGS,
   'operator/hub/[id]': () => LISTINGS,
   'operator/edit/[id]': (p) => listingParent(p, 'id'),
@@ -48,6 +87,14 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   'operator/area-edit': (p) => {
     const id = one(p, 'locationId');
     return id ? `/operator/areas?locationId=${encodeURIComponent(id)}` : LISTINGS;
+  },
+  'operator/area-rates': (p) => {
+    const id = one(p, 'locationId');
+    const area = one(p, 'areaId');
+    if (!id) return LISTINGS;
+    return `/operator/area-edit?locationId=${encodeURIComponent(id)}${
+      area ? `&areaId=${encodeURIComponent(area)}` : ''
+    }`;
   },
   'operator/rates': (p) => listingParent(p),
   // New / Edit rate: back to that listing's Rates list.
@@ -58,6 +105,7 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   'operator/fees': (p) => listingParent(p),
   'operator/staff': (p) => listingParent(p),
   'operator/availability': (p) => listingParent(p),
+  'operator/sessions': (p) => listingParent(p),
   // Available slots editor: back to that listing's Availability screen.
   // (rj t139u: per area; back to the same area.)
   'operator/slots-editor': (p) => {
@@ -73,7 +121,11 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   // One session: back to that listing's Availability screen (🟧 Session board dropped).
   'staff/session': (p) => {
     const id = one(p, 'locationId');
-    return id ? `/operator/availability?locationId=${encodeURIComponent(id)}` : LISTINGS;
+    if (!id) return LISTINGS;
+    if (one(p, 'from') === 'listing-sessions') {
+      return `/operator/sessions?locationId=${encodeURIComponent(id)}`;
+    }
+    return `/operator/availability?locationId=${encodeURIComponent(id)}`;
   },
   // Edit details / Apply payment (rj t131u): back to that session's page.
   'staff/session-edit': (p) => sessionParent(p),
@@ -90,6 +142,9 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   'admin/contact': () => SEARCH,
   'admin/contact-item': () => '/admin/contact',
   'admin/push': () => SEARCH,
+  'admin/activity/index': () => SEARCH,
+  'admin/activity/[locationId]': () => '/admin/activity',
+  'admin/settings': () => SEARCH,
 };
 
 function sessionParent(p: RouteParams | undefined): string {

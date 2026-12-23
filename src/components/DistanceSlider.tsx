@@ -1,8 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
   MIN_DISTANCE_KM,
+  DISTANCE_SLIDER_SETTLE_MS,
+  distanceFilterStep,
   formatDistanceKm,
   kmToPosition,
   positionToKm,
@@ -14,7 +16,7 @@ type Props = {
   valueKm: number;
   /** Upper end of the slider (follows the searched area). */
   maxKm: number;
-  /** Called once the user lets go (not on every move) so searches are not spammed. */
+  /** Called once the distance stays put, and immediately when the thumb is released. */
   onChangeKm: (km: number) => void;
   testID?: string;
 };
@@ -26,41 +28,97 @@ export function DistanceSlider({ valueKm, maxKm, onChangeKm, testID }: Props) {
   const [width, setWidth] = useState(0);
   const [draftKm, setDraftKm] = useState(valueKm);
   const dragging = useRef(false);
-  // Declared before the gestures that read it (gesture-handler 2.28 reads the
-  // callbacks while building them, so a later const hit the temporal dead zone).
+  // The gesture is built once. Refs keep the live value, width, and callback so a
+  // parent render (the list filtering) does not rebuild the gesture mid-drag.
   const draftKmRef = useRef(draftKm);
+  const valueKmRef = useRef(valueKm);
+  const maxKmRef = useRef(maxKm);
+  const usableRef = useRef(1);
+  const onChangeRef = useRef(onChangeKm);
   draftKmRef.current = draftKm;
+  maxKmRef.current = maxKm;
+  onChangeRef.current = onChangeKm;
 
   useEffect(() => {
-    if (!dragging.current) setDraftKm(valueKm);
+    if (dragging.current) return;
+    valueKmRef.current = valueKm;
+    setDraftKm(valueKm);
   }, [valueKm]);
 
   const usable = Math.max(1, width - THUMB);
-  const kmAt = (x: number) => positionToKm((x - THUMB / 2) / usable, maxKm);
+  usableRef.current = usable;
 
-  const commit = (km: number) => {
-    dragging.current = false;
+  const kmAtRef = useRef<(x: number) => number>(() => valueKm);
+  kmAtRef.current = (x: number) =>
+    positionToKm((x - THUMB / 2) / usableRef.current, maxKmRef.current);
+
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingKmRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (settleTimer.current) clearTimeout(settleTimer.current);
+    },
+    []
+  );
+
+  const publishRef = useRef<(km: number, released?: boolean) => void>(() => {});
+  publishRef.current = (km: number, released = false) => {
     setDraftKm(km);
-    if (km !== valueKm) onChangeKm(km);
+    const step = distanceFilterStep(km, valueKmRef.current, pendingKmRef.current, released);
+    if (step.action === 'keep') return;
+    if (settleTimer.current) {
+      clearTimeout(settleTimer.current);
+      settleTimer.current = null;
+      pendingKmRef.current = null;
+    }
+    if (step.action === 'skip') return;
+    const send = () => {
+      settleTimer.current = null;
+      pendingKmRef.current = null;
+      valueKmRef.current = km;
+      onChangeRef.current(km);
+    };
+    if (step.action === 'apply') {
+      send();
+      return;
+    }
+    pendingKmRef.current = km;
+    settleTimer.current = setTimeout(send, DISTANCE_SLIDER_SETTLE_MS);
   };
 
-  const pan = Gesture.Pan()
-    .runOnJS(true)
-    .activeOffsetX([-4, 4])
-    .failOffsetY([-14, 14])
-    .onBegin((e) => {
-      dragging.current = true;
-      setDraftKm(kmAt(e.x));
-    })
-    .onUpdate((e) => setDraftKm(kmAt(e.x)))
-    .onEnd((e) => commit(kmAt(e.x)))
-    .onFinalize((_e, success) => {
-      if (!success && dragging.current) commit(draftKmRef.current);
-    });
+  const commitRef = useRef<(km: number) => void>(() => {});
+  commitRef.current = (km: number) => {
+    dragging.current = false;
+    publishRef.current(km, true);
+  };
 
-  const tap = Gesture.Tap()
-    .runOnJS(true)
-    .onEnd((e) => commit(kmAt(e.x)));
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .runOnJS(true)
+        .activeOffsetX([-4, 4])
+        .failOffsetY([-14, 14])
+        .onBegin((e) => {
+          dragging.current = true;
+          publishRef.current(kmAtRef.current(e.x));
+        })
+        .onUpdate((e) => publishRef.current(kmAtRef.current(e.x)))
+        .onEnd((e) => commitRef.current(kmAtRef.current(e.x)))
+        .onFinalize((_e, success) => {
+          if (!success && dragging.current) commitRef.current(draftKmRef.current);
+        }),
+    []
+  );
+
+  const tap = useMemo(
+    () =>
+      Gesture.Tap()
+        .runOnJS(true)
+        .onEnd((e) => commitRef.current(kmAtRef.current(e.x))),
+    []
+  );
+
+  const gesture = useMemo(() => Gesture.Exclusive(pan, tap), [pan, tap]);
 
   const left = kmToPosition(draftKm, maxKm) * usable;
 
@@ -72,7 +130,7 @@ export function DistanceSlider({ valueKm, maxKm, onChangeKm, testID }: Props) {
           {formatDistanceKm(draftKm)}
         </Text>
       </View>
-      <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
+      <GestureDetector gesture={gesture}>
         <View
           style={styles.hit}
           onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
@@ -82,7 +140,7 @@ export function DistanceSlider({ valueKm, maxKm, onChangeKm, testID }: Props) {
           accessibilityValue={{ text: formatDistanceKm(draftKm) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) =>
-            commit(
+            commitRef.current(
               stepDistanceKm(draftKm, e.nativeEvent.actionName === 'increment' ? 1 : -1, maxKm)
             )
           }

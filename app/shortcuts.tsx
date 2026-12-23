@@ -159,7 +159,7 @@ export default function ShortcutsScreen() {
               <TouchableOpacity
                 style={styles.nameWrap}
                 onPress={() =>
-                  !drag && router.push(`/location/${encodeURIComponent(s.locationId)}`)
+                  !drag && router.push(`/location/${encodeURIComponent(s.locationId)}?from=shortcut`)
                 }
                 accessibilityRole="button"
                 testID={`shortcut-open-${i}`}

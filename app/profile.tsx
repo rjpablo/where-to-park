@@ -5,6 +5,7 @@ import { Button } from '../src/components/Button';
 import { useAuthStore } from '../src/stores/authStore';
 import { supabase } from '../src/lib/supabase';
 import { theme } from '../src/lib/theme';
+import { showToast } from '../src/stores/toastStore';
 import { FilterDropdown } from '../src/components/FilterDropdown';
 import { NAV_APP_OPTIONS } from '../src/lib/navigation';
 import { refreshSidebarCounts, useSidebarStore } from '../src/stores/sidebarStore';
@@ -28,9 +29,11 @@ export default function ProfileScreen() {
     null
   );
   const [linkBusy, setLinkBusy] = React.useState(false);
-  const [linkNotice, setLinkNotice] = React.useState<string | null>(
-    params.googleLinked ? 'Google linked: you can now sign in with Google' : null
-  );
+  React.useEffect(() => {
+    if (params.googleLinked) {
+      showToast('Google linked: you can now sign in with Google', 'success');
+    }
+  }, [params.googleLinked]);
   const [linkError, setLinkError] = React.useState<string | null>(null);
   const loadMethods = React.useCallback(async () => {
     const { data } = await supabase.auth.getUserIdentities();
@@ -48,12 +51,11 @@ export default function ProfileScreen() {
   const emailMethod = methods?.find((m) => m.provider === 'email') ?? null;
   const linkGoogle = async () => {
     setLinkError(null);
-    setLinkNotice(null);
     setLinkBusy(true);
     try {
       const res = await signInWithGoogle('link');
       if (res.status === 'done') {
-        setLinkNotice('Google linked: you can now sign in with Google');
+        showToast('Google linked: you can now sign in with Google', 'success');
         await loadMethods();
       }
     } catch (e: any) {
@@ -100,7 +102,11 @@ export default function ProfileScreen() {
       .update({ display_name: trimmed.slice(0, 60) })
       .eq('id', user.id);
     setNameBusy(false);
-    setNameNotice(error ? error.message : 'Name saved');
+    if (error) setNameNotice(error.message);
+    else {
+      setNameNotice(null);
+      showToast('Name saved', 'success');
+    }
     await initialize();
     refreshSidebarCounts();
   };
@@ -125,7 +131,8 @@ export default function ProfileScreen() {
       if (res.error) setPhotoNotice(res.error);
       else {
         useAuthStore.setState({ user: { ...user, avatar_url: res.avatarUrl } });
-        setPhotoNotice('Photo saved');
+        setPhotoNotice(null);
+        showToast('Photo saved', 'success');
       }
     } catch (e: any) {
       setPhotoNotice(e?.message || 'Could not change the photo');
@@ -143,7 +150,8 @@ export default function ProfileScreen() {
     if (res.error) setPhotoNotice(res.error);
     else {
       useAuthStore.setState({ user: { ...user, avatar_url: null } });
-      setPhotoNotice('Photo removed');
+      setPhotoNotice(null);
+      showToast('Photo removed', 'success');
     }
   };
 
@@ -154,7 +162,11 @@ export default function ProfileScreen() {
       .from('profiles')
       .update({ preferred_nav_app: app })
       .eq('id', user.id);
-    setNavNotice(error ? error.message : 'Preferred maps app saved');
+    if (error) setNavNotice(error.message);
+    else {
+      setNavNotice(null);
+      showToast('Preferred maps app saved', 'success');
+    }
     await initialize();
   };
 
@@ -285,11 +297,6 @@ export default function ProfileScreen() {
           Link your Google account to sign in to this same account with Google.
         </Text>
       ) : null}
-      {linkNotice ? (
-        <Text style={styles.notice} testID="profile-link-notice">
-          {linkNotice}
-        </Text>
-      ) : null}
       {linkError ? (
         <Text style={styles.warn} testID="profile-link-error">
           {linkError}
@@ -334,7 +341,7 @@ const styles = StyleSheet.create({
   meta: { ...theme.typography.body, color: theme.colors.text.secondary },
   section: { ...theme.typography.bodySmall, fontWeight: '600', marginTop: theme.spacing.sm },
   row: { flexDirection: 'row', gap: theme.spacing.sm, flexWrap: 'wrap' },
-  notice: { ...theme.typography.bodySmall, color: theme.colors.success },
+  notice: { ...theme.typography.bodySmall, color: theme.colors.danger },
   warn: { ...theme.typography.bodySmall, color: theme.colors.danger },
   hint: { ...theme.typography.caption, color: theme.colors.text.tertiary },
   input: {

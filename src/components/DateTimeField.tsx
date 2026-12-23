@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { theme } from '../lib/theme';
+import { formatListingClock } from '../lib/listingHours';
 import {
   dateTimeLabel,
   defaultPlaceholder,
@@ -17,6 +18,8 @@ export type DateTimeFieldProps = {
   placeholder?: string;
   /** Optional fields can be cleared. The system picker itself always returns a value. */
   allowEmpty?: boolean;
+  /** Business hours show a 12-hour label. The stored value stays HH:MM. */
+  hour12?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 };
@@ -31,38 +34,62 @@ export function DateTimeField({
   onChange,
   placeholder,
   allowEmpty,
+  hour12,
   testID,
   style,
 }: DateTimeFieldProps) {
   const hint = placeholder ?? defaultPlaceholder(mode);
-  const shown = dateTimeLabel(value, mode);
+  const shown = hour12 ? formatListingClock(value) : dateTimeLabel(value, mode);
   return (
     <View style={[styles.field, style]}>
-      <input
-        type={mode === 'date' ? 'date' : 'time'}
-        value={normalizePickerValue(value, mode)}
-        step={mode === 'time' ? 60 : undefined}
-        inputMode="none"
-        aria-label={hint}
-        data-testid={testID}
-        onChange={(e) => onChange(normalizePickerValue(e.target.value, mode))}
-        onKeyDown={(e) => {
-          if (e.key === 'Tab' || e.key === 'Escape') return;
-          e.preventDefault();
-        }}
-        onPaste={(e) => e.preventDefault()}
-        style={{
-          flex: 1,
-          width: '100%',
-          border: 'none',
-          background: 'transparent',
-          color: shown ? theme.colors.text.primary : theme.colors.text.tertiary,
-          fontSize: 16,
-          padding: theme.spacing.md,
-          fontFamily: 'inherit',
-          minWidth: 0,
-        }}
-      />
+      {hour12 ? (
+        <View style={[styles.main, { position: 'relative' }]}>
+          <Text style={shown ? styles.value : styles.placeholder}>{shown || hint}</Text>
+          <input
+            type="time"
+            value={normalizePickerValue(value, 'time')}
+            step={60}
+            aria-label={hint}
+            data-testid={testID}
+            onChange={(e) => onChange(normalizePickerValue(e.target.value, 'time'))}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              opacity: 0,
+              cursor: 'pointer',
+            }}
+          />
+        </View>
+      ) : null}
+      {hour12 ? null : (
+        <input
+          type={mode === 'date' ? 'date' : 'time'}
+          value={normalizePickerValue(value, mode)}
+          step={mode === 'time' ? 60 : undefined}
+          inputMode="none"
+          aria-label={hint}
+          data-testid={testID}
+          onChange={(e) => onChange(normalizePickerValue(e.target.value, mode))}
+          onKeyDown={(e) => {
+            if (e.key === 'Tab' || e.key === 'Escape') return;
+            e.preventDefault();
+          }}
+          onPaste={(e) => e.preventDefault()}
+          style={{
+            flex: 1,
+            width: '100%',
+            border: 'none',
+            background: 'transparent',
+            color: shown ? theme.colors.text.primary : theme.colors.text.tertiary,
+            fontSize: 16,
+            padding: theme.spacing.md,
+            fontFamily: 'inherit',
+            minWidth: 0,
+          }}
+        />
+      )}
       {allowEmpty && value ? (
         <Pressable
           onPress={() => onChange('')}

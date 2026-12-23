@@ -2,8 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cardRateText,
+  resultRateParts,
   defaultRateParams,
   rateSummary,
+  invalidDefaultRateField,
+  LISTING_RATE_TYPES,
+  RATE_TYPES,
   validateDefaultRate,
   type DefaultRateInput,
 } from './rates.ts';
@@ -19,9 +23,16 @@ const base: DefaultRateInput = {
   succeeding: '',
 };
 
+test('List Your Space starts with flat then hourly', () => {
+  assert.equal(LISTING_RATE_TYPES[0], 'flat_then_hourly');
+  assert.deepEqual([...LISTING_RATE_TYPES].sort(), [...RATE_TYPES].sort());
+});
+
 test('hourly rate needs an hourly amount', () => {
   assert.equal(validateDefaultRate(base), null);
+  assert.equal(invalidDefaultRateField(base), null);
   assert.match(String(validateDefaultRate({ ...base, hourly: '' })), /Hourly/);
+  assert.equal(invalidDefaultRateField({ ...base, hourly: '' }), 'hourly');
 });
 
 test('daily and monthly need their own amounts', () => {
@@ -36,6 +47,18 @@ test('flat then hourly needs hours, flat amount and succeeding amount', () => {
   assert.equal(validateDefaultRate({ ...flat, firstAmount: '100', succeeding: '30' }), null);
   assert.ok(
     validateDefaultRate({ ...flat, firstHours: '0', firstAmount: '100', succeeding: '30' })
+  );
+  assert.equal(
+    invalidDefaultRateField({ ...flat, firstHours: '0', firstAmount: '100', succeeding: '30' }),
+    'firstHours'
+  );
+  assert.equal(
+    invalidDefaultRateField({ ...flat, firstHours: '3', firstAmount: '', succeeding: '30' }),
+    'firstAmount'
+  );
+  assert.equal(
+    invalidDefaultRateField({ ...flat, firstHours: '3', firstAmount: '100', succeeding: '' }),
+    'succeeding'
   );
 });
 
@@ -92,6 +115,7 @@ test('rate status errors: in-use count, default, archive (0048)', async () => {
     /can't be deactivated/
   );
   assert.match(rateErrorMessage('archive_needs_inactive'), /Deactivate the rate/);
+  assert.match(rateErrorMessage('rate_assigned'), /assigned to an area/);
 });
 
 test('rateSummary: Rates screen wording for every type; null only when amounts are missing', () => {
@@ -103,12 +127,13 @@ test('rateSummary: Rates screen wording for every type; null only when amounts a
       first_amount: '100.00',
       succeeding_hourly_amount: '40.00',
     }),
-    '₱100.00 first 3h then ₱40.00/h'
+    '₱100 first 3h then ₱40/h'
   );
-  assert.equal(s({ rate_type: 'hourly', hourly_amount: 50 }), '₱50.00/h');
-  assert.equal(s({ rate_type: 'hourly', hourly_amount: 0 }), '₱0.00/h');
-  assert.equal(s({ rate_type: 'daily', daily_amount: '300' }), '₱300.00/day');
-  assert.equal(s({ rate_type: 'monthly', monthly_amount: 3000 }), '₱3,000.00/mo');
+  assert.equal(s({ rate_type: 'hourly', hourly_amount: 50 }), '₱50/h');
+  assert.equal(s({ rate_type: 'hourly', hourly_amount: 0 }), '₱0/h');
+  assert.equal(s({ rate_type: 'hourly', hourly_amount: 50.5 }), '₱50.50/h');
+  assert.equal(s({ rate_type: 'daily', daily_amount: '300' }), '₱300/day');
+  assert.equal(s({ rate_type: 'monthly', monthly_amount: 3000 }), '₱3,000/mo');
   assert.equal(s({ rate_type: 'flat_then_hourly', first_hours: 3, first_amount: 100 }), null);
   assert.equal(
     s({
@@ -124,11 +149,37 @@ test('rateSummary: Rates screen wording for every type; null only when amounts a
   assert.equal(s({ rate_type: 'weird' }), null);
 });
 
+test('resultRateParts: base price in the box, follow-on rate after it', () => {
+  const parts = (i: any) => resultRateParts(i, formatPeso);
+  assert.deepEqual(parts({ is_free: true, starting_rate: '0' }), { base: 'Free', extra: null });
+  assert.deepEqual(
+    parts({ starting_rate: null, starting_rate_info: { rate_type: 'daily', daily_amount: 50 } }),
+    { base: '₱50/day', extra: null }
+  );
+  assert.deepEqual(
+    parts({
+      starting_rate: null,
+      starting_rate_info: {
+        rate_type: 'flat_then_hourly',
+        first_hours: 2,
+        first_amount: 50,
+        succeeding_hourly_amount: 10,
+      },
+    }),
+    { base: '₱50 for 2h', extra: 'then ₱10 per succ. hour' }
+  );
+  assert.deepEqual(
+    parts({ starting_rate: '20.00', starting_rate_info: { rate_type: 'daily', daily_amount: 1 } }),
+    { base: '₱20/h', extra: null }
+  );
+});
+
 test('cardRateText: hourly first, then the other rate, else See rates', () => {
   const c = (i: any) => cardRateText(i, formatPeso);
+  assert.equal(c({ is_free: true, starting_rate: '0' }), 'Free');
   assert.equal(
     c({ starting_rate: '20.00', starting_rate_info: { rate_type: 'daily', daily_amount: 1 } }),
-    '₱20.00/h'
+    '₱20/h'
   );
   assert.equal(
     c({
@@ -140,11 +191,51 @@ test('cardRateText: hourly first, then the other rate, else See rates', () => {
         succeeding_hourly_amount: 40,
       },
     }),
-    '₱100.00 first 3h then ₱40.00/h'
+    '₱100 for 3h then ₱40 per succ. hour'
   );
   assert.equal(
     c({ starting_rate: null, starting_rate_info: { rate_type: 'monthly', monthly_amount: null } }),
     'See rates'
   );
   assert.equal(c({}), 'See rates');
+});
+
+test('resultRateParts shows active overnight fee unless the listing is free', () => {
+  const peso = (n: number | string) => `₱${Number(n).toLocaleString('en-US')}`;
+  assert.deepEqual(
+    resultRateParts(
+      {
+        is_free: false,
+        starting_rate: 50,
+        overnight_active: true,
+        overnight_amount: 150,
+      },
+      peso
+    ),
+    { base: '₱150 overnight', extra: null }
+  );
+  assert.deepEqual(
+    resultRateParts(
+      {
+        is_free: false,
+        starting_rate: 50,
+        overnight_active: false,
+        overnight_amount: 150,
+      },
+      peso
+    ),
+    { base: '₱50/h', extra: null }
+  );
+  assert.deepEqual(
+    resultRateParts(
+      {
+        is_free: true,
+        starting_rate: null,
+        overnight_active: true,
+        overnight_amount: 150,
+      },
+      peso
+    ),
+    { base: 'Free', extra: null }
+  );
 });

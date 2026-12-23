@@ -6,9 +6,11 @@ import {
   normalizePlate,
   canApplyPayment,
   paymentsDisplay,
+  paymentsToggleLabel,
   presetsForLocation,
   removableFees,
   canEditSession,
+  canEditSessionDetails,
   paymentPrefill,
   plateActiveMessage,
   plateConflict,
@@ -73,11 +75,11 @@ test('rate dropdown labels and keeping a choice', () => {
       hourly_amount: 50,
       is_default: true,
     }),
-    'Standard Rate · ₱50.00/h (default)'
+    'Standard Rate · ₱50/h (default)'
   );
   assert.equal(
     rateOptionLabel({ id: 'm', name: 'Monthly', rate_type: 'monthly', monthly_amount: 4000 }),
-    'Monthly · ₱4000.00/month'
+    'Monthly · ₱4000/month'
   );
   assert.equal(
     autoOptionLabel({ mode: 'rate', rate_name: 'Standard Rate' }),
@@ -98,7 +100,7 @@ test('payments and settling', () => {
   assert.equal(paymentAmountError('', 100), 'Enter an amount more than ₱0');
   assert.equal(paymentAmountError('0', 100), 'Enter an amount more than ₱0');
   assert.equal(paymentAmountError('abc', 100), 'Enter an amount more than ₱0');
-  assert.equal(paymentAmountError('100.01', 100), 'The amount is more than the ₱100.00 balance');
+  assert.equal(paymentAmountError('100.01', 100), 'The amount is more than the ₱100 balance');
   assert.equal(paymentAmountError('100', 100), null);
   assert.equal(paymentAmountError('40.5', 100), null);
   assert.equal(balanceToSettle('40'), 40);
@@ -107,7 +109,7 @@ test('payments and settling', () => {
   assert.equal(balanceToSettle(null), 0);
   assert.equal(
     walkInErrorMessage('balance_due', 40),
-    'Settle the ₱40.00 balance before ending the session.'
+    'Settle the ₱40 balance before ending the session.'
   );
   assert.equal(walkInErrorMessage('start_in_future'), "The start can't be in the future");
   assert.equal(walkInErrorMessage('weird_code'), 'weird_code');
@@ -135,6 +137,8 @@ test('waived amount from charges', async () => {
 test('reservations: future start, labels (0049)', async () => {
   const { isReservation, startsIn, walkInErrorMessage } = await import('./walkIn.ts');
   const now = Date.parse('2026-11-01T00:00:00Z');
+  assert.equal(isReservation({ is_reservation: true, status: 'active' }, now), true);
+  assert.equal(isReservation({ is_reservation: false, started_at: '2026-11-01T02:00:00Z', status: 'active' }, now), false);
   assert.equal(isReservation({ started_at: '2026-11-01T02:00:00Z', status: 'active' }, now), true);
   assert.equal(isReservation({ started_at: '2026-10-31T23:00:00Z', status: 'active' }, now), false);
   assert.equal(isReservation({ started_at: '2026-11-01T02:00:00Z', status: 'ended' }, now), false);
@@ -149,7 +153,7 @@ test('refund amounts (0052)', async () => {
   const { refundAmountError, walkInErrorMessage } = await import('./walkIn.ts');
   assert.equal(refundAmountError('20', 30), null);
   assert.equal(refundAmountError('30', 30), null);
-  assert.match(refundAmountError('30.01', 30) || '', /up to ₱30.00/);
+  assert.match(refundAmountError('30.01', 30) || '', /up to ₱30/);
   assert.match(refundAmountError('0', 30) || '', /more than ₱0/);
   assert.match(walkInErrorMessage('refund_needs_ended'), /after the session ends/);
 });
@@ -176,18 +180,45 @@ test('session set rate label and split breakdown lines (0057)', () => {
     ],
   };
   assert.deepEqual(priceBreakdownLines(split, 'Standard Rate'), [
-    'Standard Rate: 2h · ₱100.00',
-    'Weekend: 2h · ₱160.00',
+    'Standard Rate: 2h · ₱100',
+    'Weekend: 2h · ₱160',
   ]);
   const one = { breakdown: [{ rate_name: 'Standard Rate', hours: 3, amount: 150 }] };
   assert.deepEqual(priceBreakdownLines(one, 'Standard Rate'), []);
   // all hours fell back to another rate (e.g. the set rate doesn't apply): show it
-  assert.deepEqual(priceBreakdownLines(one, 'Weekend'), ['Standard Rate: 3h · ₱150.00']);
+  assert.deepEqual(priceBreakdownLines(one, 'Weekend'), ['Standard Rate: 3h · ₱150']);
   assert.deepEqual(
     priceBreakdownLines({ breakdown: [{ rate_name: 'M', months: 2, amount: 8000 }] }, 'X'),
-    ['M: 2 mo · ₱8,000.00']
+    ['M: 2 mo · ₱8,000']
+  );
+  assert.deepEqual(
+    priceBreakdownLines(
+      { breakdown: [{ rate_name: 'Overnight', rate_type: 'overnight', nights: 1, amount: 200 }] },
+      null
+    ),
+    ['Overnight: 1 night · ₱200']
   );
   assert.deepEqual(priceBreakdownLines(null), []);
+  assert.deepEqual(
+    priceBreakdownLines(
+      {
+        breakdown: [
+          {
+            rate_name: 'Valet',
+            rate_type: 'flat_then_hourly',
+            hours: 5,
+            amount: 180,
+            first_hours: 3,
+            first_amount: 100,
+            succeeding_hours: 2,
+            succeeding_amount: 80,
+          },
+        ],
+      },
+      'Valet'
+    ),
+    ['Flat for first 3h · ₱100', '2 succeeding hours · ₱80']
+  );
 });
 
 test('filterByPlate: case- and space-insensitive substring; empty query keeps all', () => {
@@ -215,6 +246,13 @@ test('sessionReturnRoute: back to Availability when opened from its Sessions tab
   assert.equal(sessionReturnRoute('other', {}).pathname, '/operator/availability');
 });
 
+test('sessionReturnRoute: back to Sessions and Reservations when opened from that list', () => {
+  assert.deepEqual(sessionReturnRoute('listing-sessions', { locationId: 'L', ended: 'ABC' }), {
+    pathname: '/operator/sessions',
+    params: { locationId: 'L' },
+  });
+});
+
 test('plate_active: friendly message naming the plate, and the session to open', () => {
   assert.equal(
     plateActiveMessage('QZ 7001'),
@@ -235,10 +273,27 @@ test('session page actions: edit while open; pay only with a balance; prefill', 
   assert.equal(canEditSession({ status: 'overdue' }), true);
   assert.equal(canEditSession({ status: 'ended' }), false);
   assert.equal(canEditSession(null), false);
+  const at = Date.parse('2026-11-09T00:00:00Z');
+  assert.equal(
+    canEditSessionDetails({ status: 'active', started_at: '2026-11-08T00:00:00Z' }, at),
+    true
+  );
+  assert.equal(
+    canEditSessionDetails({ status: 'active', started_at: '2026-11-10T00:00:00Z' }, at),
+    false
+  );
   assert.equal(canApplyPayment({ status: 'active' }, '50.00'), true);
   assert.equal(canApplyPayment({ status: 'active' }, 0), false);
   assert.equal(canApplyPayment({ status: 'active' }, -20), false);
   assert.equal(canApplyPayment({ status: 'ended' }, 50), false);
+  const future = { status: 'active', started_at: '2026-11-10T00:00:00Z' };
+  assert.equal(canApplyPayment({ ...future, approval_status: 'pending' }, 50, at), false);
+  assert.equal(canApplyPayment({ ...future, approval_status: 'approved' }, 50, at), false);
+  assert.equal(canApplyPayment({ ...future, approval_status: null }, 50, at), false);
+  assert.equal(
+    canApplyPayment({ status: 'active', started_at: '2026-10-31T23:00:00Z', is_reservation: false }, 50, at),
+    true
+  );
   assert.equal(paymentPrefill(undefined, '120.5'), '120.50');
   assert.equal(paymentPrefill('40', 120), '40.00');
   assert.equal(paymentPrefill('500', 120), '120.00');
@@ -259,8 +314,11 @@ test('fees and payments in the balance box (t132u)', () => {
   assert.deepEqual(removableFees(null), []);
   assert.equal(paymentsDisplay([]), 'none');
   assert.equal(paymentsDisplay(undefined), 'none');
-  assert.equal(paymentsDisplay([{}]), 'single');
+  assert.equal(paymentsDisplay([{}]), 'collapsible');
   assert.equal(paymentsDisplay([{}, {}]), 'collapsible');
+  assert.equal(paymentsToggleLabel(1, false), '▸ 1 payment');
+  assert.equal(paymentsToggleLabel(2, false), '▸ 2 payments');
+  assert.equal(paymentsToggleLabel(1, true), '▾ Hide');
   const presets = [
     { id: 1, location_id: 'L', active: true },
     { id: 2, location_id: 'X', active: true },

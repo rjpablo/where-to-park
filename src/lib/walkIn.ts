@@ -57,9 +57,13 @@ export type RateOption = {
   succeeding_hourly_amount?: number | null;
 };
 
-const peso = (n: unknown) => `₱${Number(n ?? 0).toFixed(2)}`;
+const peso = (n: unknown) => {
+  const num = Number(n ?? 0);
+  const fixed = (Number.isFinite(num) ? num : 0).toFixed(2);
+  return `₱${fixed.endsWith('.00') ? fixed.slice(0, -3) : fixed}`;
+};
 
-/** e.g. "Standard Rate · ₱50.00/h (default)". */
+/** e.g. "Standard Rate · ₱50/h (default)". */
 export function rateOptionLabel(r: RateOption): string {
   let price = '';
   switch (r.rate_type) {
@@ -152,7 +156,9 @@ const ERRORS: Record<string, string> = {
   'Permission denied': "You don't have access to this listing's sessions.",
   session_not_active: 'This session has already ended.',
   folio_not_open: 'This session has already ended.',
+  name_required: 'Enter a name for this fee.',
   amount_required: 'Enter an amount more than ₱0',
+  not_approved: 'Approve the reservation before adding a fee.',
   payment_exceeds_balance: 'The payment is more than the balance.',
   waiver_not_allowed: 'Staff cannot waive at this operator. Settle the balance with payments.',
   'No rate found': 'No rate covers this stay.',
@@ -191,14 +197,29 @@ export function sessionWaived(session: any): number {
   return folios.reduce((s: number, f: any) => s + waivedAmount(f?.folio_charges), 0);
 }
 
-/** A session whose start is still in the future is a reservation (0049). */
+/** A reservation stays a reservation until staff convert it. */
 export function isReservation(
-  s: { started_at?: string | null; status?: string | null } | null | undefined,
-  now: number = Date.now()
+  s:
+    | {
+        started_at?: string | null;
+        status?: string | null;
+        is_reservation?: boolean | null;
+        auto_cancelled_at?: string | null;
+      }
+    | null
+    | undefined,
+  _now: number = Date.now()
 ): boolean {
-  if (!s?.started_at || (s.status && !['active', 'overdue'].includes(s.status))) return false;
+  if (!s) return false;
+  if (s.is_reservation === true) {
+    if (s.auto_cancelled_at) return true;
+    return !s.status || ['active', 'overdue'].includes(s.status);
+  }
+  if (s.is_reservation === false) return false;
+  // Older rows before the flag: a future start is still a reservation.
+  if (!s.started_at || (s.status && !['active', 'overdue'].includes(s.status))) return false;
   const t = new Date(s.started_at).getTime();
-  return Number.isFinite(t) && t > now;
+  return Number.isFinite(t) && t > _now;
 }
 
 /** 'in 45min', 'in 3h', 'in 2d' for a future time ('now' when it's not in the future). */
@@ -210,7 +231,7 @@ export function startsIn(iso: string, now: number = Date.now()): string {
   return `in ${Math.floor(min / 1440)}d`;
 }
 
-/** A negative balance (credit) is shown in red (rj); the amount keeps its '₱-5.00' format. */
+/** A negative balance (credit) is shown in red (rj); the amount keeps its '₱-5' format. */
 export function isNegativeBalance(balance: unknown): boolean {
   const n = Number(balance);
   return Number.isFinite(n) && n < -0.005;
@@ -227,21 +248,61 @@ export function setRateLabel(s: {
 
 /**
  * Per-rate lines of a session's split price (0057, session_price 'breakdown'), e.g.
- * 'Standard Rate: 2h · ₱100.00'. Empty when one part is all at the set rate (nothing to break down).
+ * 'Standard Rate: 2h · ₱100'. Empty when one part is all at the set rate (nothing to break down).
  */
+function withCommas(amount: number): string {
+  const [whole, frac] = amount.toFixed(2).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return frac === '00' ? `₱${grouped}` : `₱${grouped}.${frac}`;
+}
+
 export function priceBreakdownLines(
   price: { breakdown?: unknown } | null | undefined,
   setRateName?: string | null
 ): string[] {
   const parts: any[] = Array.isArray(price?.breakdown) ? (price!.breakdown as any[]) : [];
   if (parts.length === 0) return [];
-  if (parts.length === 1 && (!setRateName || parts[0].rate_name === setRateName)) return [];
-  return parts.map((p) => {
+  const flat = parts.some(
+    (p) =>
+      p?.rate_type === 'flat_then_hourly' &&
+      Number(p.first_hours) > 0 &&
+      Number.isFinite(Number(p.first_amount))
+  );
+  const overnight = parts.some((p) => p?.rate_type === 'overnight');
+  const free = parts.some((p) => p?.rate_type === 'free');
+  if (
+    !flat &&
+    !overnight &&
+    !free &&
+    parts.length === 1 &&
+    (!setRateName || parts[0].rate_name === setRateName)
+  )
+    return [];
+  const named = parts.length > 1;
+  return parts.flatMap((p) => {
+    const amount = Number(p.amount || 0);
+    if (p.rate_type === 'free') return ['Free'];
+    const nights = Number(p.nights);
+    if (p.rate_type === 'overnight') {
+      const n = nights > 0 ? nights : 1;
+      return [`Overnight: ${n} ${n === 1 ? 'night' : 'nights'} · ${withCommas(amount)}`];
+    }
+    const firstHours = Number(p.first_hours);
+    const firstAmount = Number(p.first_amount);
+    if (p.rate_type === 'flat_then_hourly' && firstHours > 0 && Number.isFinite(firstAmount)) {
+      const prefix = named ? `${p.rate_name} · ` : '';
+      const lines = [`${prefix}Flat for first ${firstHours}h · ${withCommas(firstAmount)}`];
+      const succeedingHours = Number(p.succeeding_hours);
+      const succeedingAmount = Number(p.succeeding_amount);
+      if (succeedingHours > 0 && Number.isFinite(succeedingAmount)) {
+        lines.push(
+          `${prefix}${succeedingHours} succeeding ${succeedingHours === 1 ? 'hour' : 'hours'} · ${withCommas(succeedingAmount)}`
+        );
+      }
+      return lines;
+    }
     const qty = p.months ? `${p.months} mo` : `${p.hours}h`;
-    const amt = Number(p.amount || 0)
-      .toFixed(2)
-      .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    return `${p.rate_name}: ${qty} · ₱${amt}`;
+    return [`${p.rate_name}: ${qty} · ${withCommas(amount)}`];
   });
 }
 
@@ -260,9 +321,18 @@ export function filterByPlate<T extends { plate?: string | null }>(items: T[], q
  * Session board was dropped; Availability lists the active sessions).
  */
 export function sessionReturnRoute(
-  _from: string | null | undefined,
+  from: string | null | undefined,
   params: Record<string, string>
-): { pathname: '/operator/availability'; params: Record<string, string> } {
+): {
+  pathname: '/operator/availability' | '/operator/sessions';
+  params: Record<string, string>;
+} {
+  if (from === 'listing-sessions') {
+    return {
+      pathname: '/operator/sessions',
+      params: params.locationId ? { locationId: params.locationId } : params,
+    };
+  }
   return { pathname: '/operator/availability', params };
 }
 
@@ -287,12 +357,40 @@ export function canEditSession(s: { status?: string | null } | null | undefined)
   return !!s && (s.status === 'active' || s.status === 'overdue');
 }
 
-/** 'Apply payment' only while the session is open and there is a balance to pay. */
-export function canApplyPayment(
-  s: { status?: string | null } | null | undefined,
-  balance: unknown
+/** A reservation's details stay fixed. Staff change its area on the session screen. */
+export function canEditSessionDetails(
+  s:
+    | {
+        status?: string | null;
+        started_at?: string | null;
+        is_reservation?: boolean | null;
+        auto_cancelled_at?: string | null;
+      }
+    | null
+    | undefined,
+  now: number = Date.now()
 ): boolean {
-  return canEditSession(s) && balanceToSettle(balance) > 0;
+  return canEditSession(s) && !isReservation(s, now);
+}
+
+/** 'Apply payment' while the session is open and a balance is owed. A reservation has to be
+ * approved first (a staff walk-in, with no approval state, already is). */
+export function canApplyPayment(
+  s:
+    | {
+        status?: string | null;
+        started_at?: string | null;
+        approval_status?: string | null;
+        is_reservation?: boolean | null;
+        auto_cancelled_at?: string | null;
+      }
+    | null
+    | undefined,
+  balance: unknown,
+  now: number = Date.now()
+): boolean {
+  if (!canEditSession(s) || balanceToSettle(balance) <= 0) return false;
+  return !isReservation(s, now);
 }
 
 /** Payment screen amount: the requested amount (e.g. from 'Apply payment of ₱X') when valid,
@@ -313,13 +411,18 @@ export function removableFees<T extends { type?: string | null }>(
   return (charges || []).filter((c) => c.type === 'additional_fee');
 }
 
-/** Balance box payments line (rj t132u): more than one payment/refund row → a toggle that
- *  is collapsed (total only) by default; one row → shown without a toggle; none → total only. */
+/** Balance box payments line: any payment/refund row → a toggle that is collapsed
+ *  (total only) by default; none → total only. */
 export function paymentsDisplay(
   rows: unknown[] | null | undefined
-): 'none' | 'single' | 'collapsible' {
-  const n = (rows || []).length;
-  return n === 0 ? 'none' : n === 1 ? 'single' : 'collapsible';
+): 'none' | 'collapsible' {
+  return (rows || []).length === 0 ? 'none' : 'collapsible';
+}
+
+/** Collapsed Paid names the payment count. Expanded Paid says Hide. */
+export function paymentsToggleLabel(count: number, open: boolean): string {
+  if (open) return '▾ Hide';
+  return count === 1 ? '▸ 1 payment' : `▸ ${count} payments`;
 }
 
 /** 'Add fee' screen: the listing's own active presets plus operator-wide ones. */

@@ -11,6 +11,7 @@ test('listing subpages fall back to that listing', () => {
     'operator/fees',
     'operator/staff',
     'operator/availability',
+    'operator/sessions',
     'staff/checkin',
   ]) {
     assert.equal(backFallback(r, { locationId: L }), `/operator/hub/${L}`, r);
@@ -28,10 +29,46 @@ test('New / Edit rate falls back to the Rates list', () => {
   assert.equal(backFallback('operator/rate-edit', {}), '/operator/listings');
 });
 
+test('Reports falls back to Find Parking, and Collections to Reports', () => {
+  assert.equal(backFallback('operator/reports/index'), '/search');
+  assert.equal(
+    backFallback('operator/reports/collections', { operatorId: 'op-1' }),
+    '/operator/reports?operatorId=op-1'
+  );
+  assert.equal(backFallback('operator/reports/collections', {}), '/operator/reports');
+});
+
+test('Reservation earnings falls back to Reports, and payment details to Reservation earnings', () => {
+  assert.equal(
+    backFallback('operator/reports/reservation-fees', { operatorId: 'op-1' }),
+    '/operator/reports?operatorId=op-1'
+  );
+  assert.equal(backFallback('operator/reports/reservation-fees', {}), '/operator/reports');
+  assert.equal(
+    backFallback('operator/reports/reservation-fee/[id]', { operatorId: 'op-1' }),
+    '/operator/reports/reservation-fees?operatorId=op-1'
+  );
+  assert.equal(
+    backFallback('operator/reports/reservation-fee/[id]', {}),
+    '/operator/reports/reservation-fees'
+  );
+});
+
 test('listing page and List Your Space fall back to My listings, My listings to search', () => {
+  assert.equal(backFallback('verify-email'), '/operator/listings');
   assert.equal(backFallback('operator/onboarding'), '/operator/listings');
   assert.equal(backFallback('operator/hub/[id]', { id: L }), '/operator/listings');
   assert.equal(backFallback('operator/listings'), '/search');
+});
+
+test('Reserve a spot falls back to the listing', () => {
+  assert.equal(backFallback('reserve/[locationId]', { locationId: L }), `/location/${L}`);
+  assert.equal(backFallback('reserve/[locationId]/index', { locationId: L }), `/location/${L}`);
+  assert.equal(backFallback('reserve/[locationId]/review', { locationId: L }), `/reserve/${L}`);
+  assert.equal(
+    backFallback('reserve/[locationId]/review', { locationId: L, session: 's1' }),
+    `/reserve/${L}?session=s1`
+  );
 });
 
 test('messages and chat', () => {
@@ -42,6 +79,14 @@ test('messages and chat', () => {
     backFallback('chat/[locationId]', { locationId: L, driverId: 'd' }),
     '/operator/inbox'
   );
+});
+
+test('driver reservation screens fall back one level', () => {
+  assert.equal(backFallback('sessions/index'), '/search');
+  assert.equal(backFallback('sessions/[id]'), '/sessions');
+  assert.equal(backFallback('sessions/[id]/index'), '/sessions');
+  assert.equal(backFallback('sessions/pay/[id]', { id: 's1' }), '/sessions/s1');
+  assert.equal(backFallback('reserve/[locationId]', { locationId: L }), `/location/${L}`);
 });
 
 test('driver and admin screens fall back to search', () => {
@@ -90,6 +135,10 @@ test('session edit / pay go back to their session page; session from Availabilit
     backFallback('staff/session', { id: 's', locationId: 'L', from: 'availability' }),
     '/operator/availability?locationId=L'
   );
+  assert.equal(
+    backFallback('staff/session', { id: 's', locationId: 'L', from: 'listing-sessions' }),
+    '/operator/sessions?locationId=L'
+  );
 });
 
 test('Add fee goes back to its session page', () => {
@@ -116,4 +165,13 @@ test('area screens go back to Areas / the same area (rj t139u)', () => {
     '/operator/areas?locationId=L'
   );
   assert.equal(backFallback('operator/area-edit', {}), '/operator/listings');
+  assert.equal(
+    backFallback('operator/area-rates', { locationId: 'L', areaId: 'A' }),
+    '/operator/area-edit?locationId=L&areaId=A'
+  );
+});
+
+test('admin activity routes fall back cleanly', () => {
+  assert.equal(backFallback('admin/activity/index'), '/search');
+  assert.equal(backFallback('admin/activity/[locationId]'), '/admin/activity');
 });

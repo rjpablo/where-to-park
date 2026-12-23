@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Parkaboo (old address redirect)",
+    "slug": "where-to-park",
+    "owner": "the-bad-company",
+    "web": {
+      "output": "server"
+    },
+    "plugins": [
+      [
+        "expo-router",
+        {}
+      ]
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "811e8d6d-6c98-4307-9cca-f82f0c767a1a"
+      }
+    }
+  }
+}

@@ -75,7 +75,7 @@ export type Location = {
   id: string;
   operator_id: string;
   name: string;
-  listing_type: 'commercial' | 'residential';
+  listing_type: 'commercial' | 'residential' | 'public';
   geog: any; // PostGIS geography
   address: string;
   rules: string | null;
@@ -94,7 +94,7 @@ export type Location = {
 export type SearchResult = {
   id: string;
   name: string;
-  listing_type: 'commercial' | 'residential';
+  listing_type: 'commercial' | 'residential' | 'public';
   address: string;
   latitude: number;
   longitude: number;
@@ -113,6 +113,17 @@ export type SearchResult = {
   avg_rating: number | null;
   review_count: number;
   has_monthly: boolean;
+  is_free?: boolean;
+  /** 0101 (PAD-9): the listing has EV chargers. */
+  has_ev_chargers?: boolean;
+  /** 0126: business hours & current open/closed status (Asia/Manila). */
+  open_all_day?: boolean;
+  opens_at?: string | null;
+  closes_at?: string | null;
+  is_closed?: boolean;
+  /** 0126: overnight flat fee active at current Asia/Manila time. */
+  overnight_active?: boolean;
+  overnight_amount?: number | null;
 };
 
 export type Vehicle = {

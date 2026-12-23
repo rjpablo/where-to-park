@@ -9,8 +9,10 @@ export interface LocationPin {
   id: string;
   coordinate: Coordinate;
   availableCount: number;
-  /** Free slots summed into cluster pins (defaults to availableCount; 0 for Open/Full). */
+  /** Free slots this pin adds to a cluster (0 when spots are not tracked). */
   availableSlots?: number;
+  /** True when this listing does not report a free-spot number. */
+  untracked?: boolean;
   pinLabel?: string;
   isStale: boolean;
   isFull?: boolean;
@@ -87,5 +89,14 @@ export interface MapPinPickerProps {
   /** True while a finger is on the map, false when the touch ends: the screen's ScrollView
    *  turns scrolling off meanwhile so drags and pinches pan / zoom the map, not the page. */
   onMapGestureChange?: (active: boolean) => void;
+  /** False hides the address field. The pin is still the saved point. */
+  showAddress?: boolean;
+  /** Optional street address, edited under the map. Blank means "use the pin". */
+  address?: string;
+  onAddressChange?: (address: string) => void;
+  /** True when `address` was filled from the pin, so moving the pin may replace it. */
+  addressDerived?: boolean;
+  onAddressDerivedChange?: (derived: boolean) => void;
+  addressTestID?: string;
   style?: ViewStyle;
 }

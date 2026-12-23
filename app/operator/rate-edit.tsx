@@ -1,5 +1,13 @@
 import React from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity } from 'react-native';
+import {
+  Alert,
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  ScrollView,
+  TouchableOpacity,
+} from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Button } from '../../src/components/Button';
 import { DateTimeField } from '../../src/components/DateTimeField';
@@ -8,7 +16,7 @@ import { firstParam } from '../../src/lib/params';
 import { theme } from '../../src/lib/theme';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 import { rateErrorMessage } from '../../src/lib/rates';
-import { VEHICLE_TYPES, VEHICLE_TYPE_LABELS } from '../../src/lib/searchFilters';
+import { type Area } from '../../src/lib/areas';
 import {
   NEW_RATE,
   formFromRate,
@@ -29,15 +37,17 @@ export default function RateEditScreen() {
   const params = useLocalSearchParams<{
     locationId?: string | string[];
     rateId?: string | string[];
+    areaId?: string | string[];
   }>();
   const locationId = firstParam(params.locationId);
   const rateId = firstParam(params.rateId);
+  // PAD-6: a new rate is for the area it was added to; an existing one keeps its own.
+  const areaParam = firstParam(params.areaId);
+  const [area, setArea] = React.useState<Pick<Area, 'id' | 'name' | 'is_main'> | null>(null);
   const [v, setV] = React.useState<RateFormValues>(NEW_RATE);
   const [existing, setExisting] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(!!rateId);
   const [saving, setSaving] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [locationName, setLocationName] = React.useState('');
 
   const set = <K extends keyof RateFormValues>(k: K, x: RateFormValues[K]) =>
     setV((cur) => ({ ...cur, [k]: x }));
@@ -48,38 +58,47 @@ export default function RateEditScreen() {
 
   React.useEffect(() => {
     if (!locationId) {
-      setError('Pick a listing from My listings');
+      Alert.alert('Error', 'Pick a listing from My listings');
       setLoading(false);
       return;
     }
     let cancelled = false;
     (async () => {
-      const [loc, rate] = await Promise.all([
-        supabase.from('locations').select('name').eq('id', locationId).single(),
-        rateId
-          ? supabase
-              .from('rates')
-              .select('*')
-              .eq('id', rateId)
-              .eq('location_id', locationId)
-              .single()
-          : Promise.resolve({ data: null, error: null }),
-      ]);
+      const rate = rateId
+        ? await supabase
+            .from('rates')
+            .select('*')
+            .eq('id', rateId)
+            .eq('location_id', locationId)
+            .single()
+        : { data: null, error: null };
       if (cancelled) return;
-      if (loc.data?.name) setLocationName(loc.data.name);
+      let message: string | null = null;
       if (rateId) {
-        if (rate.error || !rate.data) setError('Rate not found');
+        if (rate.error || !rate.data) message = 'Rate not found';
         else {
           setExisting(rate.data);
           setV(formFromRate(rate.data));
         }
       }
+      const areaId = rate.data ? rate.data.area_id : areaParam;
+      const { data: areaRows } = await supabase
+        .from('areas')
+        .select('id, name, is_main')
+        .eq('location_id', locationId);
+      if (cancelled) return;
+      const found = (areaRows || []).find((a: any) => a.id === areaId) ?? null;
+      setArea(found);
+      if (!message && !rate.data?.is_default && !found) {
+        message = 'Pick an area on the Rates page first.';
+      }
+      if (message) Alert.alert('Error', message);
       setLoading(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, [locationId, rateId]);
+  }, [locationId, rateId, areaParam]);
 
   const backToRates = () => {
     if (router.canGoBack()) router.back();
@@ -88,17 +107,19 @@ export default function RateEditScreen() {
 
   const save = async () => {
     if (!locationId) return;
-    setError(null);
     const dateErr = rateDatesError(v);
-    if (dateErr) return setError(dateErr);
+    if (dateErr) {
+      Alert.alert('Error', dateErr);
+      return;
+    }
     setSaving(true);
     const { data, error: rpcError } = await supabase.rpc(
       'upsert_rate',
-      rateUpsertPayload(locationId, v, existing ?? undefined)
+      rateUpsertPayload(locationId, v, existing ?? undefined, area?.id)
     );
     setSaving(false);
     if (rpcError || data?.error) {
-      setError(rpcError?.message || rateErrorMessage(data?.error));
+      Alert.alert('Error', rpcError?.message || rateErrorMessage(data?.error));
       return;
     }
     backToRates();
@@ -118,7 +139,6 @@ export default function RateEditScreen() {
       contentContainerStyle={bottomInset}
       testID="rate-edit-ready"
     >
-      {locationName ? <Text style={styles.subtitle}>{locationName}</Text> : null}
       {existing?.is_default ? (
         <Text style={styles.meta}>This is the listing's default rate.</Text>
       ) : null}
@@ -205,35 +225,11 @@ export default function RateEditScreen() {
         </>
       )}
 
-      {existing?.is_default ? null : (
-        <>
-          <Text style={styles.label}>Vehicle (optional)</Text>
-          <View style={styles.types}>
-            {[null, ...VEHICLE_TYPES].map((t) => {
-              const on = v.vehicleType === t;
-              return (
-                <TouchableOpacity
-                  key={t ?? 'all'}
-                  onPress={() => set('vehicleType', t)}
-                  style={[styles.typeChip, on && styles.typeChipOn]}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                  testID={`rate-vehicle-${t ?? 'all'}`}
-                >
-                  <Text style={[styles.typeChipText, on && styles.typeChipTextOn]}>
-                    {t ? VEHICLE_TYPE_LABELS[t] : 'All vehicles'}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </>
-      )}
-
       {existing?.is_default ? (
         <Text style={styles.meta} testID="rate-default-note">
           The default rate applies to every vehicle, every day, with no dates, so it can always
-          price a session. To limit vehicles, days or dates, use another rate.
+          price a session. To limit days or dates, add a rate to an area. An area's rates take the
+          vehicles that area takes.
         </Text>
       ) : (
         <>
@@ -285,12 +281,6 @@ export default function RateEditScreen() {
         disabled={saving}
         testID="rate-save"
       />
-
-      {error ? (
-        <Text style={styles.error} testID="rate-edit-error">
-          {error}
-        </Text>
-      ) : null}
     </ScrollView>
   );
 }
@@ -303,11 +293,6 @@ const styles = StyleSheet.create({
     paddingTop: theme.spacing.lg,
   },
   centered: { justifyContent: 'center', alignItems: 'center' },
-  subtitle: {
-    ...theme.typography.body,
-    color: theme.colors.text.secondary,
-    marginBottom: theme.spacing.lg,
-  },
   label: { ...theme.typography.bodySmall, fontWeight: '600', marginTop: theme.spacing.sm },
   input: {
     borderWidth: 1,
@@ -339,5 +324,4 @@ const styles = StyleSheet.create({
   typeChipOn: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
   typeChipText: { ...theme.typography.caption, color: theme.colors.text.primary },
   typeChipTextOn: { color: '#fff' },
-  error: { ...theme.typography.body, color: theme.colors.danger, marginTop: theme.spacing.md },
 });

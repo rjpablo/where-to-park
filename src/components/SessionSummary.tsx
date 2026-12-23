@@ -5,8 +5,8 @@ import { formatLocalDateTime, formatPeso, formatRelativeTime } from '../utils/fo
 import { isNegativeBalance, isReservation, sessionWaived, startsIn } from '../lib/walkIn';
 
 /**
- * The body of an active-session card: plate, vehicle, Reservation / OVERDUE / Waived badges,
- * start (or 'Starts … (in …)'), scheduled end, listing, parking so far, extra fees, balance
+ * The body of an active-session card: plate, vehicle, For Approval / Approved / OVERDUE / Waived badges,
+ * start (or 'Starts … (in …)'), scheduled end, parking so far, extra fees, balance
  * and the overdue note. Used by the Availability Sessions tab.
  */
 export function SessionSummary({ item, preview }: { item: any; preview: any | null }) {
@@ -14,7 +14,9 @@ export function SessionSummary({ item, preview }: { item: any; preview: any | nu
   const parkingSoFar = Number(preview?.parking_so_far ?? 0);
   const extraFees = Number(preview?.extra_fees ?? 0);
   const isOverdue = item.status === 'overdue';
-  const reservation = isReservation(item);
+  const reservation = item.is_reservation === true || isReservation(item);
+  const cancelled = !!(item.cancelled_at || item.approval_status === 'rejected');
+  const ended = item.status === 'ended';
   const overdueMin = Number(
     item.overdue_minutes ||
       (item.scheduled_end_at
@@ -29,13 +31,31 @@ export function SessionSummary({ item, preview }: { item: any; preview: any | nu
           <Text style={styles.sessionPlate}>{item.plate || 'Unknown'}</Text>
           <Text style={styles.sessionType}>{item.vehicle_type || 'car'}</Text>
         </View>
-        {reservation && item.approval_status === 'pending' ? (
+        {cancelled ? (
+          <View style={styles.cancelledBadge} testID={`cancelled-badge-${item.plate}`}>
+            <Text style={styles.cancelledBadgeText}>
+              {item.approval_status === 'rejected' ? 'Rejected' : 'Cancelled'}
+            </Text>
+          </View>
+        ) : ended ? (
+          <View style={styles.endedBadge} testID={`ended-badge-${item.plate}`}>
+            <Text style={styles.endedBadgeText}>Ended</Text>
+          </View>
+        ) : reservation && item.approval_status === 'pending' ? (
           <View style={styles.approvalBadge} testID={`approval-badge-${item.plate}`}>
             <Text style={styles.approvalBadgeText}>For Approval</Text>
           </View>
+        ) : reservation && item.payment_confirmed_at ? (
+          <View style={styles.approvedBadge} testID={`approved-badge-${item.plate}`}>
+            <Text style={styles.approvedBadgeText}>Ready to check in</Text>
+          </View>
+        ) : reservation && item.payment_submitted_at ? (
+          <View style={styles.approvedBadge} testID={`approved-badge-${item.plate}`}>
+            <Text style={styles.approvedBadgeText}>Payment submitted</Text>
+          </View>
         ) : reservation ? (
-          <View style={styles.reservationBadge} testID={`reservation-badge-${item.plate}`}>
-            <Text style={styles.reservationBadgeText}>Reservation</Text>
+          <View style={styles.approvedBadge} testID={`approved-badge-${item.plate}`}>
+            <Text style={styles.approvedBadgeText}>Approved for payment</Text>
           </View>
         ) : null}
         {isOverdue && (
@@ -52,7 +72,7 @@ export function SessionSummary({ item, preview }: { item: any; preview: any | nu
 
       <View style={styles.sessionDetails}>
         <Text style={styles.sessionTime} testID={`session-start-${item.plate}`}>
-          {reservation
+          {reservation && !ended
             ? `Starts: ${formatLocalDateTime(item.started_at)} (${startsIn(item.started_at)})`
             : `Started: ${formatLocalDateTime(item.started_at)} (${formatRelativeTime(item.started_at)})`}
         </Text>
@@ -61,9 +81,9 @@ export function SessionSummary({ item, preview }: { item: any; preview: any | nu
             Scheduled end: {formatLocalDateTime(item.scheduled_end_at)}
           </Text>
         ) : null}
-        <Text style={styles.sessionLocation}>{item.locations?.name}</Text>
         <Text style={styles.sessionTime} testID={`parking-so-far-${item.plate}`}>
-          {reservation ? 'Planned stay' : 'Parking so far'}: {formatPeso(parkingSoFar)}
+          {reservation ? 'Planned stay' : ended ? 'Parking' : 'Parking so far'}:{' '}
+          {formatPeso(parkingSoFar)}
         </Text>
         {extraFees ? (
           <Text style={styles.sessionTime} testID={`extra-fees-${item.plate}`}>
@@ -115,12 +135,13 @@ const styles = StyleSheet.create({
     color: theme.colors.text.secondary,
     textTransform: 'uppercase',
   },
-  reservationBadge: {
-    backgroundColor: '#dbeafe',
+  approvedBadge: {
+    backgroundColor: '#dcfce7',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 4,
   },
+  approvedBadgeText: { color: '#166534', fontWeight: '700', fontSize: 12 },
   approvalBadge: {
     backgroundColor: '#fef3c7',
     paddingHorizontal: 8,
@@ -128,7 +149,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   approvalBadgeText: { ...theme.typography.caption, color: '#92400e', fontWeight: '700' },
-  reservationBadgeText: { color: '#1e3a8a', fontWeight: '700', fontSize: 12 },
   waivedBadge: {
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: theme.spacing.xs,
@@ -142,14 +162,27 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.danger,
     borderRadius: theme.borderRadius.sm,
   },
+  cancelledBadge: {
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
+    backgroundColor: '#fee2e2',
+    borderRadius: theme.borderRadius.sm,
+  },
+  cancelledBadgeText: { ...theme.typography.caption, color: '#991b1b', fontWeight: '700' },
+  endedBadge: {
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
+    backgroundColor: theme.colors.surfaceDark,
+    borderRadius: theme.borderRadius.sm,
+  },
+  endedBadgeText: {
+    ...theme.typography.caption,
+    color: theme.colors.text.secondary,
+    fontWeight: '700',
+  },
   overdueBadgeText: { ...theme.typography.caption, color: '#fff', fontWeight: '700' },
   sessionDetails: { marginBottom: theme.spacing.md },
   sessionTime: { ...theme.typography.body, marginBottom: theme.spacing.xs },
-  sessionLocation: {
-    ...theme.typography.bodySmall,
-    color: theme.colors.text.secondary,
-    marginBottom: theme.spacing.xs,
-  },
   negative: { color: theme.colors.danger },
   sessionBalance: { ...theme.typography.h3, color: theme.colors.primary },
   overdueTime: {

@@ -1,0 +1,5 @@
+{
+  "name": "where-to-park-web-redirect",
+  "private": true,
+  "main": "expo-router/entry"
+}

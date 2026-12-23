@@ -21,6 +21,7 @@ import {
   valueFromPickerDate,
   type DateTimeMode,
 } from '../lib/dateTimeField';
+import { formatListingClock } from '../lib/listingHours';
 import { dateTimeFieldStyles as styles } from './dateTimeFieldStyles';
 
 export type DateTimeFieldProps = {
@@ -31,6 +32,8 @@ export type DateTimeFieldProps = {
   placeholder?: string;
   /** Optional fields can be cleared. The system picker itself always returns a value. */
   allowEmpty?: boolean;
+  /** Business hours show a 12-hour label and open the 12-hour clock. */
+  hour12?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 };
@@ -50,11 +53,12 @@ export function DateTimeField({
   onChange,
   placeholder,
   allowEmpty,
+  hour12,
   testID,
   style,
 }: DateTimeFieldProps) {
   const hint = placeholder ?? defaultPlaceholder(mode);
-  const shown = dateTimeLabel(value, mode);
+  const shown = hour12 && mode === 'time' ? formatListingClock(value) : dateTimeLabel(value, mode);
   // iOS keeps the wheel/calendar open until Done. Android's dialog closes itself.
   const [draft, setDraft] = React.useState<Date | null>(null);
 
@@ -64,7 +68,7 @@ export function DateTimeField({
       DateTimePickerAndroid.open({
         value: current,
         mode,
-        is24Hour: true,
+        is24Hour: !hour12,
         display: mode === 'date' ? 'calendar' : 'clock',
         onChange: (event, date) => {
           const next = applyPick(mode, event, date);
@@ -128,6 +132,7 @@ export function DateTimeField({
                   value={draft}
                   mode="time"
                   display="spinner"
+                  locale={hour12 ? 'en-US' : undefined}
                   themeVariant="light"
                   onChange={(_event, date) => {
                     if (date) setDraft(date);

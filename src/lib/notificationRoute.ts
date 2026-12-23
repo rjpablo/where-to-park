@@ -67,6 +67,11 @@ export function notificationRoute(data: PushData | null | undefined): string {
       if (refType === 'session' && refId) return `/staff/session?id=${refId}`;
       return listing;
     case 'fee_paid':
+      if (refType === 'session' && refId) return `/staff/session?id=${refId}`;
+      {
+        const loc = locationId || (refType === 'location' ? refId : null);
+        return loc ? `/location/${loc}` : NOTIFICATIONS_ROUTE;
+      }
     case 'listing_reviewed': {
       const loc = locationId || (refType === 'location' ? refId : null);
       return loc ? `/location/${loc}` : NOTIFICATIONS_ROUTE;

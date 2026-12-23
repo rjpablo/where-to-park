@@ -1,6 +1,6 @@
 {
-  "name": "Where To Park",
-  "short_name": "Where To Park",
+  "name": "Parkaboo",
+  "short_name": "Parkaboo",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0047A0",

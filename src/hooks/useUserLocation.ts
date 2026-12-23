@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppState } from 'react-native';
 import * as Location from 'expo-location';
 import type { Coordinate } from '../components/map/types';
 import { permissionFrom, type LocationPermission } from '../lib/userLocation';
@@ -55,6 +56,21 @@ export function useUserLocation() {
       if (mounted.current) setPermission('unavailable');
       return 'unavailable';
     }
+  }, [startWatching]);
+
+  React.useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      Location.getForegroundPermissionsAsync()
+        .then((res) => {
+          const next = permissionFrom(res);
+          if (!mounted.current) return;
+          setPermission(next);
+          if (next === 'granted') startWatching();
+        })
+        .catch(() => {});
+    });
+    return () => sub.remove();
   }, [startWatching]);
 
   React.useEffect(() => {

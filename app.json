@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "Where To Park",
+    "name": "Parkaboo",
     "slug": "where-to-park",
     "owner": "the-bad-company",
-    "version": "1.0.15",
+    "version": "1.2.8",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -14,10 +14,22 @@
       "expo-location",
       "expo-secure-store",
       "@react-native-community/datetimepicker",
+      "./plugins/withOptionalPortraitFeature.js",
       [
         "expo-image-picker",
         {
-          "photosPermission": "Where To Park uses photos for listing covers and chat messages."
+          "photosPermission": "Parkaboo uses photos for listing covers and chat messages.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "Parkaboo saves payment QR codes to your photos.",
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": []
         }
       ],
       [
@@ -30,9 +42,16 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 160,
+          "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#0047A0"
+          "backgroundColor": "#CCE7FE"
+        }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3932328959688671~9879304413",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
       ]
     ],
@@ -42,7 +61,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0047A0",
+        "backgroundColor": "#CCE7FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -54,9 +73,17 @@
         "ACCESS_COARSE_LOCATION",
         "POST_NOTIFICATIONS",
         "RECEIVE_BOOT_COMPLETED",
-        "VIBRATE"
+        "VIBRATE",
+        "com.google.android.gms.permission.AD_ID"
       ],
-      "versionCode": 16
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.READ_EXTERNAL_STORAGE"
+      ],
+      "versionCode": 35
     },
     "web": {
       "favicon": "./assets/favicon.png"

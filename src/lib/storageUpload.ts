@@ -1,5 +1,6 @@
 import { bytesForStorageUpload } from './base64';
 import { getSupabaseUrl, isLocalSupabaseUrl } from './env';
+import { listingCoverId, listingPhotoUploads, type ListingPhotoDraft } from './listingPhotos';
 import { supabase } from './supabase';
 
 export const PHOTO_UPLOAD_ERROR =
@@ -20,8 +21,23 @@ export function locationPhotoPublicUrl(storagePath: string | null | undefined): 
   return `${base}/storage/v1/object/public/location-photos/${path}`;
 }
 
+export function paymentOptionQrUrl(storagePath: string | null | undefined): string | null {
+  if (!storagePath) return null;
+  if (/^https?:\/\//i.test(storagePath)) return storagePath;
+  const path = storagePath.replace(/^payment-option-qr\//, '').replace(/^\//, '');
+  const base = getSupabaseUrl();
+  if (!base || !path) return null;
+  return `${base}/storage/v1/object/public/payment-option-qr/${path}`;
+}
+
 async function uploadToBucket(
-  bucket: 'chat-images' | 'location-photos' | 'review-photos' | 'contact-images',
+  bucket:
+    | 'chat-images'
+    | 'location-photos'
+    | 'review-photos'
+    | 'contact-images'
+    | 'payment-receipts'
+    | 'payment-option-qr',
   path: string,
   base64: string,
   contentType: string,
@@ -78,6 +94,57 @@ export async function uploadChatImage(args: {
   return {};
 }
 
+export async function uploadPaymentOptionQr(args: {
+  optionId: string;
+  base64: string;
+  contentType: string;
+}): Promise<{ error?: string; path?: string }> {
+  const path = `${args.optionId}/qr.jpg`;
+  const uploaded = await uploadToBucket('payment-option-qr', path, args.base64, args.contentType);
+  if (uploaded.error) {
+    return { error: uploaded.error.message || 'Could not upload the QR code. Try another image.' };
+  }
+  return { path };
+}
+
+export async function uploadPaymentReceipt(args: {
+  sessionId: string;
+  filename: string;
+  base64: string;
+  contentType: string;
+}): Promise<{ error?: string; path?: string }> {
+  const filename = sanitizeStorageFilename(args.filename, 'receipt.jpg');
+  const path = `${args.sessionId}/${filename}`;
+  const uploaded = await uploadToBucket('payment-receipts', path, args.base64, args.contentType);
+  if (!uploaded.error) {
+    const { data, error } = await supabase.rpc('submit_reservation_payment', {
+      p_session_id: args.sessionId,
+      p_filename: filename,
+      p_content_type: args.contentType,
+    });
+    if (error || data?.error) return { error: error?.message || String(data?.error) };
+    return { path: data?.path || path };
+  }
+
+  const { data, error } = await supabase.rpc('put_payment_receipt', {
+    p_session_id: args.sessionId,
+    p_filename: filename,
+    p_bytes_base64: args.base64,
+    p_content_type: args.contentType,
+  });
+  if (error || data?.error) {
+    return {
+      error:
+        error?.message ||
+        String(data?.error) ||
+        (isLocalSupabaseUrl()
+          ? 'Local Storage is not available on the proxy'
+          : 'Could not upload the receipt. Try another image.'),
+    };
+  }
+  return { path: data?.path || path };
+}
+
 export async function uploadLocationPhoto(args: {
   locationId: string;
   filename: string;
@@ -85,7 +152,7 @@ export async function uploadLocationPhoto(args: {
   contentType?: string;
   isCover?: boolean;
   caption?: string | null;
-}): Promise<{ error?: string; storagePath?: string }> {
+}): Promise<{ error?: string; storagePath?: string; photoId?: string }> {
   const filename = sanitizeStorageFilename(args.filename, 'facility.jpg');
   const path = `${args.locationId}/${filename}`;
 
@@ -110,7 +177,7 @@ export async function uploadLocationPhoto(args: {
     p_caption: args.caption ?? null,
   });
   if (error || data?.error) return { error: PHOTO_UPLOAD_ERROR };
-  return { storagePath: data?.storage_path || path };
+  return { storagePath: data?.storage_path || path, photoId: data?.photo_id as string | undefined };
 }
 
 /** Public URL of a review photo (bucket review-photos is public). */
@@ -188,4 +255,54 @@ export async function uploadContactImage(args: {
     false
   );
   return res.error ? { error: res.error.message } : {};
+}
+
+/**
+ * Upload new listing photos (the first in the list is the cover), keep an existing
+ * first photo as the cover, and delete saved photos the form removed.
+ */
+export async function applyListingPhotos(
+  locationId: string,
+  photos: ListingPhotoDraft[],
+  removed: { id: string; path: string }[]
+): Promise<{ error?: string; photos: ListingPhotoDraft[] }> {
+  const next = photos.map((photo) => ({ ...photo }));
+  for (const upload of listingPhotoUploads(next)) {
+    const index = next.findIndex((photo) => photo.filename === upload.filename && photo.base64);
+    const uploaded = await uploadLocationPhoto({
+      locationId,
+      filename: upload.filename,
+      base64: upload.base64,
+      contentType: upload.contentType,
+      isCover: upload.isCover,
+    });
+    if (uploaded.error) return { error: uploaded.error, photos: next };
+    if (index >= 0) {
+      next[index] = {
+        ...next[index],
+        base64: '',
+        savedId: uploaded.photoId || next[index].savedId,
+        savedPath: uploaded.storagePath || next[index].savedPath,
+      };
+    }
+  }
+
+  const coverId = listingCoverId(next);
+  if (coverId) {
+    const { error } = await supabase
+      .from('location_photos')
+      .update({ is_cover: true })
+      .eq('id', coverId);
+    if (error) return { error: PHOTO_UPLOAD_ERROR, photos: next };
+  }
+
+  for (const photo of removed) {
+    const { error } = await supabase.from('location_photos').delete().eq('id', photo.id);
+    if (error) return { error: PHOTO_UPLOAD_ERROR, photos: next };
+    if (photo.path) {
+      await supabase.storage.from('location-photos').remove([photo.path]);
+    }
+  }
+
+  return { photos: next };
 }

@@ -10,8 +10,9 @@ export const PIN_STROKE = 2.5;
 export const PIN_CENTER_Y = 16;
 
 export const PIN_COLORS = {
-  'pin-open': '#10b981',
-  // Grey (rj t140u): Full listings, shown only with 'Show Full'.
+  // Every listing that is not full, verified or not. White label text sits on this fill.
+  'pin-open': '#2563eb',
+  // Grey: Full listings, shown only with 'Show Full'.
   'pin-full': '#6b7280',
   'pin-stale': '#f59e0b',
   'pin-place': '#2563eb',
@@ -29,11 +30,9 @@ export const PIN_LABEL_OFFSET: [number, number] = [
 /** MapLibre expression choosing the pin image from the feature's status flags. */
 export const PIN_IMAGE_EXPRESSION = [
   'case',
-  // Full first (rj t140u: a Full listing is always the grey pin, even when stale).
+  // Full keeps the grey pin. Every other listing uses the blue pin.
   ['==', ['to-boolean', ['get', 'isFull']], true],
   'pin-full',
-  ['==', ['to-boolean', ['get', 'isStale']], true],
-  'pin-stale',
   'pin-open',
 ];
 
@@ -56,15 +55,39 @@ export function teardropPoints(
 }
 
 /**
- * Cluster aggregation: clusters carry the SUM of their listings' free slots
- * (feature property `availableSlots`) and show it instead of the listing count.
- * Works with both MapLibre RN (GeoJSONSource clusterProperties) and maplibre-gl.
+ * Cluster aggregation. `trackedSlots` is the sum of free spots on listings that
+ * report a number. `untracked` is how many listings do not. The label is that
+ * sum plus one less than the untracked count, with a "+" when any listing does
+ * not track spots. Same rule as combinedSpotLabel in availability.ts.
  */
+const CLUSTER_SPOT_COUNT = [
+  '+',
+  ['to-number', ['get', 'trackedSlots']],
+  ['max', 0, ['-', ['to-number', ['get', 'untracked']], 1]],
+];
+
 export const CLUSTER_PROPERTIES = {
-  availableSlots: ['+', ['get', 'availableSlots']],
+  trackedSlots: ['+', ['get', 'trackedSlots']],
+  untracked: ['+', ['get', 'untracked']],
 };
 
-export const CLUSTER_LABEL_EXPRESSION = ['to-string', ['get', 'availableSlots']];
+export const CLUSTER_LABEL_EXPRESSION = [
+  'case',
+  ['>', ['to-number', ['get', 'untracked']], 0],
+  ['concat', ['to-string', CLUSTER_SPOT_COUNT], '+'],
+  ['to-string', CLUSTER_SPOT_COUNT],
+];
 
 /** Current-location puck colours (shared by native and web maps). */
 export const USER_PUCK = { dot: '#2563eb', ring: '#ffffff', halo: '#2563eb' };
+
+/** The pin image for one listing (same rule as PIN_IMAGE_EXPRESSION, for marker-based maps). */
+export function pinImageName(pin: { isFull?: boolean; isStale?: boolean }): PinImageName {
+  if (pin.isFull) return 'pin-full';
+  return 'pin-open';
+}
+
+/** The number inside a listing pin ('' = a plain pin). */
+export function pinLabelText(pin: { pinLabel?: string; availableCount: number }): string {
+  return pin.pinLabel ?? String(pin.availableCount);
+}

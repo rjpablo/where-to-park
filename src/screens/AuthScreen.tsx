@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TextInput, Image, Pressable } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '../components/Button';
+import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { useAuthStore } from '../stores/authStore';
 import { isLocalSupabaseUrl } from '../lib/env';
 import { PHONE_SIGN_IN_ENABLED } from '../lib/authConfig';
@@ -14,8 +15,17 @@ import {
   type EmailAuthMode,
 } from '../lib/emailAuth';
 import { authDestination, rememberAuthNext, safeNext } from '../lib/authReturn';
+import {
+  passwordResetErrorMessage,
+  resetCooldownMessage,
+  resetRequestSentMessage,
+  validateResetEmail,
+} from '../lib/passwordReset';
+import { beginResetCooldown, cancelResetCooldown } from '../lib/passwordResetCooldown';
 import { firstParam } from '../lib/params';
+import { listSpaceSignInPrompt } from '../lib/sidebar';
 import { theme } from '../lib/theme';
+import { showToast } from '../stores/toastStore';
 import { useBottomInset } from '../hooks/useBottomInset';
 
 export function AuthScreen() {
@@ -30,6 +40,7 @@ export function AuthScreen() {
     signIn,
     signUp,
     signOut,
+    requestPasswordReset,
     loading,
   } = useAuthStore();
   const user = useAuthStore((s) => s.user);
@@ -41,6 +52,8 @@ export function AuthScreen() {
     add?: string;
     complete?: string;
     next?: string;
+    /** forgot=1: open on Forgot password (an expired reset link's "Request a new link"). */
+    forgot?: string;
   }>();
   const next = firstParam(params.next);
   // Keep the return path across the Google redirect. A plain sign-in clears a stale one;
@@ -53,8 +66,9 @@ export function AuthScreen() {
     router.replace(authDestination(next) as never);
   };
   // 'start': email + password and Google (phone OTP too when PHONE_SIGN_IN_ENABLED).
-  const [step, setStep] = React.useState<'start' | 'code' | 'profile'>(
-    params.complete ? 'profile' : 'start'
+  // 'forgot' (PAD-8): email a password reset link.
+  const [step, setStep] = React.useState<'start' | 'code' | 'profile' | 'forgot'>(
+    params.complete ? 'profile' : params.forgot ? 'forgot' : 'start'
   );
   const [email, setEmail] = React.useState(typeof params.email === 'string' ? params.email : '');
   const [password, setPassword] = React.useState('');
@@ -62,7 +76,6 @@ export function AuthScreen() {
   const toggle = passwordToggle(showPassword);
   const [mode, setMode] = React.useState<EmailAuthMode>('signin');
   const [emailBusy, setEmailBusy] = React.useState(false);
-  const [notice, setNotice] = React.useState<string | null>(null);
   const [googleBusy, setGoogleBusy] = React.useState(false);
   const presetPhone = typeof params.phone === 'string' ? params.phone : '';
   const [phone, setPhone] = React.useState(presetPhone || '+639183333333');
@@ -108,7 +121,6 @@ export function AuthScreen() {
   // Email + password (rj): sign in, or create an account (then the same onboarding).
   const submitEmail = async () => {
     setError(null);
-    setNotice(null);
     const invalid = validateEmailPassword(email, password, mode);
     if (invalid) {
       setError(invalid);
@@ -119,7 +131,7 @@ export function AuthScreen() {
       const addr = normalizeEmail(email);
       const res = mode === 'signup' ? await signUp(addr, password) : await signIn(addr, password);
       if ('needsConfirmation' in res && res.needsConfirmation) {
-        setNotice('Check your email and open the link to confirm, then sign in.');
+        showToast('Check your email and open the link to confirm, then sign in.', 'success');
         setMode('signin');
         return;
       }
@@ -134,6 +146,41 @@ export function AuthScreen() {
     } finally {
       setEmailBusy(false);
     }
+  };
+
+  // Forgot password (PAD-8): the same answer whether or not the email has an account.
+  const [resetBusy, setResetBusy] = React.useState(false);
+  const sendReset = async () => {
+    setError(null);
+    const invalid = validateResetEmail(email);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+    const wait = await beginResetCooldown();
+    if (wait > 0) {
+      setError(resetCooldownMessage(wait));
+      return;
+    }
+    setResetBusy(true);
+    try {
+      const addr = normalizeEmail(email);
+      await requestPasswordReset(addr);
+      showToast(resetRequestSentMessage(addr), 'success');
+    } catch (err: any) {
+      const message = passwordResetErrorMessage(err);
+      const serverWait =
+        message.includes('before requesting another link') || err?.status === 429;
+      if (!serverWait) await cancelResetCooldown();
+      setError(message);
+    } finally {
+      setResetBusy(false);
+    }
+  };
+  const openForgot = (open: boolean) => {
+    setError(null);
+    setPassword('');
+    setStep(open ? 'forgot' : 'start');
   };
 
   const google = async () => {
@@ -174,26 +221,25 @@ export function AuthScreen() {
 
   return (
     <View style={[styles.container, bottomInset]} testID="auth-ready">
-      {/* App logo (Art's icon, rj): the rounded app icon above the name. */}
+      {/* 🟧 Parkaboo wordmark (rj's chosen wordmark, Dec 15): replaces the icon + app name.
+          assets/wordmark-light.png is a drop-in file: replace it to change the logo. */}
       <Image
-        source={require('../../assets/logo.png')}
+        source={require('../../assets/wordmark-light.png')}
         style={styles.logo}
-        accessibilityLabel="Where To Park logo"
+        resizeMode="contain"
+        accessibilityRole="image"
+        accessibilityLabel="Parkaboo"
         testID="auth-logo"
       />
-      <Text style={styles.title}>Where To Park</Text>
       <Text style={styles.subtitle}>
         {params.complete
           ? 'Almost done: confirm your name'
           : params.add
             ? 'Add an account: sign in with its email or Google'
-            : 'Sign in with your email or Google'}
+            : step === 'forgot'
+              ? 'Reset your password'
+              : listSpaceSignInPrompt(next) || 'Sign in with your email or Google'}
       </Text>
-      {params.add ? (
-        <Text style={styles.subtitle} testID="auth-add-note">
-          Your other accounts stay signed in on this device.
-        </Text>
-      ) : null}
 
       {step === 'start' && (
         <View>
@@ -263,21 +309,59 @@ export function AuthScreen() {
             style={styles.switchLink}
             onPress={() => {
               setError(null);
-              setNotice(null);
               setMode(mode === 'signup' ? 'signin' : 'signup');
             }}
             testID="auth-email-mode"
           >
             {mode === 'signup' ? 'Have an account? Sign in' : 'New here? Create an account'}
           </Text>
+          {mode === 'signin' ? (
+            <Text
+              style={styles.switchLink}
+              onPress={() => openForgot(true)}
+              accessibilityRole="link"
+              testID="auth-forgot"
+            >
+              Forgot password?
+            </Text>
+          ) : null}
           <Text style={styles.or}>or</Text>
-          <Button
-            title="Continue with Google"
-            variant="outline"
-            onPress={google}
-            loading={googleBusy}
-            testID="auth-google"
+          <GoogleAuthButton onPress={google} loading={googleBusy} />
+        </View>
+      )}
+
+      {step === 'forgot' && (
+        <View testID="auth-forgot-form">
+          <Text style={styles.hint}>
+            Enter the email you sign in with. We'll send a link to choose a new password.
+          </Text>
+          <Text style={styles.label}>Email</Text>
+          <TextInput
+            style={styles.input}
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="emailAddress"
+            placeholder="you@example.com"
+            onSubmitEditing={sendReset}
+            testID="auth-forgot-email"
           />
+          <Button
+            title="Send reset link"
+            onPress={sendReset}
+            loading={resetBusy}
+            testID="auth-forgot-submit"
+          />
+          <Text
+            style={styles.switchLink}
+            onPress={() => openForgot(false)}
+            testID="auth-forgot-back"
+          >
+            Back to sign in
+          </Text>
         </View>
       )}
 
@@ -319,11 +403,6 @@ export function AuthScreen() {
         </View>
       )}
 
-      {notice ? (
-        <Text style={styles.notice} testID="auth-notice">
-          {notice}
-        </Text>
-      ) : null}
       {error ? (
         <Text style={styles.error} testID="auth-error">
           {error}
@@ -359,9 +438,9 @@ export function AuthScreen() {
 
 const styles = StyleSheet.create({
   logo: {
-    width: 88,
-    height: 88,
-    borderRadius: 20,
+    // wordmark-light.png is 2048x595
+    width: 240,
+    height: 70,
     alignSelf: 'center',
     marginBottom: theme.spacing.md,
   },
@@ -386,11 +465,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: theme.colors.primary,
     marginTop: theme.spacing.sm,
-  },
-  notice: {
-    ...theme.typography.body,
-    color: theme.colors.text.secondary,
-    marginTop: theme.spacing.md,
   },
   or: {
     textAlign: 'center',

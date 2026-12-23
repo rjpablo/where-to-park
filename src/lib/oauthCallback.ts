@@ -41,14 +41,31 @@ export function parseOAuthCallback(url: string): OAuthCallback {
   };
 }
 
+export type NativeOAuthState = 'idle' | 'pending' | 'done' | 'cancelled' | 'error';
+
+/**
+ * While Android's browser session is still finishing Google sign-in, the
+ * signing-in screen waits. A failure is shown there. Cancelling returns to
+ * sign-in. Success leaves that screen so sign-in can continue.
+ */
+export function nativeCallbackAction(
+  state: NativeOAuthState,
+  message?: string | null
+): 'wait' | 'leave' | 'continue' | { error: string } {
+  if (state === 'error') return { error: message || 'Google sign-in failed' };
+  if (state === 'cancelled') return 'leave';
+  if (state === 'done') return 'continue';
+  return 'wait';
+}
+
 /** What the user sees for a failed Google sign-in or link. */
 export function oauthErrorMessage(error: string | null, description: string | null): string {
   const d = `${error || ''} ${description || ''}`.toLowerCase();
   if (/access_denied|cancel/.test(d)) return 'Google sign-in was cancelled';
   if (/already.*linked|identity_already_exists|already exists/.test(d))
-    return 'That Google account is already linked to another Where To Park account';
+    return 'That Google account is already linked to another Parkaboo account';
   if (/database error|oauth_email|unexpected_failure|server_error/.test(d))
-    return "This Google account can't be used here: Google hasn't verified its email, or the email belongs to another Where To Park account";
+    return "This Google account can't be used here: Google hasn't verified its email, or the email belongs to another Parkaboo account";
   if (/code verifier|flow state|invalid_grant|expired/.test(d))
     return 'That Google sign-in expired or was started in another browser. Please try again';
   if (/manual linking|linking.*disabled/.test(d)) return 'Linking Google is not available yet';

@@ -21,6 +21,20 @@ export function normalHeight(screenHeight: number, fraction: number, minimized: 
   return Math.max(Math.round(screenHeight * fraction), Math.ceil(minimized) + 1);
 }
 
+/** Map height when the minimized sheet covers only `underSheet` px of the map's bottom. */
+export function mapHeightAboveSheet(
+  screenHeight: number,
+  minimized: number,
+  underSheet: number
+): number {
+  return Math.max(0, screenHeight - minimized + underSheet);
+}
+
+/** How much of that shortened map the sheet covers at its current height. */
+export function sheetCoverOnMap(sheetPx: number, minimized: number, underSheet: number): number {
+  return Math.max(0, sheetPx - minimized + underSheet);
+}
+
 /** Maximized sheet height: up to `gapBelowHeader` px below the header, i.e. the search
  *  screen's height (it starts right under the header) minus the gap; kept above Normal. */
 export function maximizedHeight(
@@ -35,15 +49,40 @@ export function maximizedHeight(
 export type SheetMode = 'minimized' | 'normal' | 'maximized';
 export const SHEET_MODES: readonly SheetMode[] = ['minimized', 'normal', 'maximized'];
 
-/** Snap index for a mode and back (snap points are [minimized, normal, maximized]). */
-export function sheetModeIndex(mode: SheetMode): number {
-  return Math.max(0, SHEET_MODES.indexOf(mode));
-}
-export function sheetModeAt(index: number): SheetMode {
-  return SHEET_MODES[Math.min(SHEET_MODES.length - 1, Math.max(0, Math.round(index)))];
+/** Maximized is off until this is set back to true. */
+export const RESULT_SHEET_MAXIMIZE = false;
+
+/** Snap modes in order. Maximized is left out while `RESULT_SHEET_MAXIMIZE` is false. */
+export function sheetModes(maximize = RESULT_SHEET_MAXIMIZE): readonly SheetMode[] {
+  return maximize ? SHEET_MODES : ['minimized', 'normal'];
 }
 
-/** Handle tap: Minimized → Normal → Maximized → Minimized (dragging picks any mode). */
-export function nextSheetMode(mode: SheetMode): SheetMode {
-  return SHEET_MODES[(sheetModeIndex(mode) + 1) % SHEET_MODES.length];
+/** Snap index for a mode. A maximized sheet uses Normal while Maximized is off. */
+export function sheetModeIndex(mode: SheetMode, maximize = RESULT_SHEET_MAXIMIZE): number {
+  const modes = sheetModes(maximize);
+  const resolved: SheetMode = !maximize && mode === 'maximized' ? 'normal' : mode;
+  return Math.max(0, modes.indexOf(resolved));
+}
+export function sheetModeAt(index: number, maximize = RESULT_SHEET_MAXIMIZE): SheetMode {
+  const modes = sheetModes(maximize);
+  return modes[Math.min(modes.length - 1, Math.max(0, Math.round(index)))];
+}
+
+/** Handle tap. With Maximized off: Minimized → Normal → Minimized. */
+export function nextSheetMode(mode: SheetMode, maximize = RESULT_SHEET_MAXIMIZE): SheetMode {
+  const modes = sheetModes(maximize);
+  return modes[(sheetModeIndex(mode, maximize) + 1) % modes.length];
+}
+
+/** Minimized replaces the drag bar with an up arrow and this label. */
+export const MORE_DETAILS_LABEL = 'more details';
+
+export function sheetShowsMoreDetails(mode: SheetMode): boolean {
+  return mode === 'minimized';
+}
+
+/** The results list scrolls while the sheet sits on its highest snap. A lower snap
+ *  keeps the list still so a drag moves the sheet. */
+export function resultsListScrolls(mode: SheetMode, maximize = RESULT_SHEET_MAXIMIZE): boolean {
+  return sheetModeIndex(mode, maximize) === sheetModes(maximize).length - 1;
 }

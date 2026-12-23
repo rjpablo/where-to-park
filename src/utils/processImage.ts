@@ -2,6 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { processChatImageFile } from './chatImage';
+import { ensurePickerLibraryAccess } from './photoLibraryAccess';
 
 export const MAX_IMAGE_EDGE = 1280;
 
@@ -50,20 +51,40 @@ export async function processImageUri(
   };
 }
 
-export async function pickProcessedImage(): Promise<ProcessedImage | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
-    throw new Error('Photo library permission is required');
-  }
+export async function pickProcessedImage(
+  options: { crop?: boolean } = {}
+): Promise<ProcessedImage | null> {
+  await ensurePickerLibraryAccess();
   const picked = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ImagePicker.MediaTypeOptions.Images,
+    mediaTypes: ['images'],
     quality: 1,
     exif: false,
-    allowsEditing: true,
+    allowsEditing: options.crop !== false,
   });
   if (picked.canceled || !picked.assets?.[0]?.uri) return null;
   const asset = picked.assets[0];
   return processImageUri(asset.uri, { width: asset.width, height: asset.height });
+}
+
+/** Several photos at once. Cropping is off because the picker cannot crop a multi-select. */
+export async function pickProcessedImages(limit: number): Promise<ProcessedImage[]> {
+  if (limit < 1) return [];
+  await ensurePickerLibraryAccess();
+  const picked = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    quality: 1,
+    exif: false,
+    allowsMultipleSelection: limit > 1,
+    selectionLimit: limit,
+    allowsEditing: false,
+  });
+  if (picked.canceled || !picked.assets?.length) return [];
+  const images: ProcessedImage[] = [];
+  for (const asset of picked.assets.slice(0, limit)) {
+    if (!asset.uri) continue;
+    images.push(await processImageUri(asset.uri, { width: asset.width, height: asset.height }));
+  }
+  return images;
 }
 
 export async function processWebFile(file: File): Promise<ProcessedImage> {
