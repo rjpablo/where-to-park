@@ -3,7 +3,7 @@
     "name": "Parkaboo",
     "slug": "where-to-park",
     "owner": "the-bad-company",
-    "version": "1.2.6",
+    "version": "1.2.7",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -73,7 +73,7 @@
         "VIBRATE",
         "com.google.android.gms.permission.AD_ID"
       ],
-      "versionCode": 33
+      "versionCode": 34
     },
     "web": {
       "favicon": "./assets/favicon.png"
