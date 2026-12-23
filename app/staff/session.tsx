@@ -26,6 +26,7 @@ import {
 import { SlideToConfirm } from '../../src/components/SlideToConfirm';
 import { AREA_SELECT, areaAllowsVehicle, sortAreas, type Area } from '../../src/lib/areas';
 import {
+  canStaffCancelReservation,
   reservationErrorMessage,
   plannedPriceDetail,
   reservationRateLine,
@@ -44,6 +45,7 @@ import {
   canEditSession,
   canEditSessionDetails,
   paymentsDisplay,
+  paymentsToggleLabel,
   refundAmountError,
   sessionReturnRoute,
   walkInErrorMessage,
@@ -57,6 +59,7 @@ import {
   reservationFeeListedInCharges,
   runningAmountLabel,
   sessionAmountDue,
+  sessionAppliedRateLabel,
   sessionDetailInfoTitle,
   sessionOtherFeesLabel,
   sessionParkingFeeLabel,
@@ -113,6 +116,8 @@ export default function SessionScreen() {
   const [ending, setEnding] = React.useState(false);
   const [confirmingPay, setConfirmingPay] = React.useState(false);
   const [converting, setConverting] = React.useState(false);
+  const [checkInOpen, setCheckInOpen] = React.useState(false);
+  const [checkInError, setCheckInError] = React.useState<string | null>(null);
   const [driverAvatar, setDriverAvatar] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
 
@@ -333,15 +338,16 @@ export default function SessionScreen() {
 
   const convertReservation = async () => {
     setConverting(true);
-    setError(null);
+    setCheckInError(null);
     try {
       const { data, error: e } = await supabase.rpc('convert_reservation', { p_session_id: id });
       if (e || data?.error) {
-        setError(reservationErrorMessage(data?.error || e?.message));
+        setCheckInError(reservationErrorMessage(data?.error || e?.message));
         await load();
         return;
       }
-      showToast('Converted to a session', 'success');
+      setCheckInOpen(false);
+      showToast('Checked in', 'success');
       await load();
     } finally {
       setConverting(false);
@@ -516,7 +522,8 @@ export default function SessionScreen() {
               price: d.price,
             })
           );
-          const canToggle = canCalc || !!applied;
+          const rateText = applied || reservationRateLine(d.price);
+          const canToggle = canCalc || !!rateText;
           const untilText =
             reservation || !d.price?.until
               ? null
@@ -525,9 +532,9 @@ export default function SessionScreen() {
                 : `To ${formatLocalDateTime(d.price.until)}`;
           const nested = (
             <>
-              {applied ? (
+              {rateText ? (
                 <Text style={styles.meta} testID="session-set-rate">
-                  Applied rate: {applied}
+                  {sessionAppliedRateLabel()}: {rateText}
                 </Text>
               ) : null}
               {canCalc && calc ? (
@@ -549,31 +556,16 @@ export default function SessionScreen() {
           );
           return (
             <>
-              {reservation && !s.end_at ? (
-                <>
-                  <Text style={styles.row} testID="session-rate">
-                    Rate: {reservationRateLine(d.price) || 'Rate'}
-                  </Text>
-                  {applied ? (
-                    <Text style={styles.meta} testID="session-set-rate">
-                      Applied rate: {applied}
-                    </Text>
-                  ) : null}
-                </>
-              ) : (
-                <>
-                  <ParkingStayLine
-                    label={reservation ? 'Planned stay' : sessionParkingFeeLabel()}
-                    amountText={runningAmountLabel(formatPeso(d.parking), running && !reservation)}
-                    canToggle={canToggle}
-                    open={priceOpen}
-                    onToggle={() => setPriceOpen((v) => !v)}
-                    testID="session-parking"
-                    toggleTestID="session-price-toggle"
-                  />
-                  {canToggle && priceOpen ? nested : null}
-                </>
-              )}
+              <ParkingStayLine
+                label={sessionParkingFeeLabel()}
+                amountText={runningAmountLabel(formatPeso(d.parking ?? 0), running && !reservation)}
+                canToggle={canToggle}
+                open={priceOpen}
+                onToggle={() => setPriceOpen((v) => !v)}
+                testID="session-parking"
+                toggleTestID="session-price-toggle"
+              />
+              {canToggle && priceOpen ? nested : null}
             </>
           );
         })()}
@@ -664,7 +656,7 @@ export default function SessionScreen() {
             <Text style={styles.row} testID="session-paid">
               {Number(d.refunded) > 0 ? 'Paid (net)' : 'Paid'}: {formatPeso(d.paid)}{' '}
               <Text style={styles.toggle}>
-                {showPayments ? '▾ Hide' : `▸ ${d.payments.length} payments`}
+                {paymentsToggleLabel(d.payments.length, showPayments)}
               </Text>
             </Text>
           </TouchableOpacity>
@@ -673,8 +665,7 @@ export default function SessionScreen() {
             {Number(d.refunded) > 0 ? 'Paid (net)' : 'Paid'}: {formatPeso(d.paid)}
           </Text>
         )}
-        {paymentsDisplay(d.payments) === 'single' ||
-        (paymentsDisplay(d.payments) === 'collapsible' && showPayments) ? (
+        {paymentsDisplay(d.payments) === 'collapsible' && showPayments ? (
           <View testID="session-payment-list">
             {d.payments.map((p: any, i: number) => (
               <View key={p.id} style={styles.paymentLine} testID={`payment-row-${i}`}>
@@ -855,21 +846,12 @@ export default function SessionScreen() {
       {canConvert ? (
         <View testID="reservation-convert-box" style={styles.actionGap}>
           <Button
-            title="Convert to session"
-            onPress={convertReservation}
-            loading={converting}
+            title="Check in"
+            onPress={() => {
+              setCheckInError(null);
+              setCheckInOpen(true);
+            }}
             testID="reservation-convert"
-          />
-        </View>
-      ) : null}
-
-      {openReservation && !pendingApproval ? (
-        <View testID="reservation-cancel-box" style={styles.actionGap}>
-          <Button
-            title="Cancel reservation"
-            variant="danger"
-            onPress={() => setCancelOpen(true)}
-            testID="reservation-cancel"
           />
         </View>
       ) : null}
@@ -948,6 +930,16 @@ export default function SessionScreen() {
           style={styles.actionGap}
         />
       ) : null}
+      {canStaffCancelReservation(s) ? (
+        <View testID="reservation-cancel-box" style={styles.actionGap}>
+          <Button
+            title="Cancel reservation"
+            variant="dangerOutline"
+            onPress={() => setCancelOpen(true)}
+            testID="reservation-cancel"
+          />
+        </View>
+      ) : null}
       </View>
       <Modal
         visible={rejectOpen}
@@ -973,6 +965,39 @@ export default function SessionScreen() {
               onPress={() => setRejectOpen(false)}
               disabled={rejecting}
               testID="reservation-reject-keep"
+            />
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={checkInOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!converting) setCheckInOpen(false);
+        }}
+      >
+        <View style={styles.backdrop}>
+          <View style={styles.dialog} testID="reservation-checkin-dialog">
+            <Text style={styles.dialogTitle}>Check in this reservation?</Text>
+            <Text style={styles.meta}>This starts the parking session.</Text>
+            {checkInError ? (
+              <Text style={styles.error} testID="reservation-checkin-error">
+                {checkInError}
+              </Text>
+            ) : null}
+            <Button
+              title="Check in"
+              onPress={convertReservation}
+              loading={converting}
+              testID="reservation-checkin-confirm"
+            />
+            <Button
+              title="Keep it"
+              variant="outline"
+              onPress={() => setCheckInOpen(false)}
+              disabled={converting}
+              testID="reservation-checkin-keep"
             />
           </View>
         </View>

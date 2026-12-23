@@ -84,7 +84,7 @@ export default function MakePaymentScreen() {
   const attach = async () => {
     setError(null);
     try {
-      const picked = await pickProcessedImage();
+      const picked = await pickProcessedImage({ crop: false });
       if (picked) setPhoto(picked);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not attach the photo.');

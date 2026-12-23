@@ -411,13 +411,18 @@ export function removableFees<T extends { type?: string | null }>(
   return (charges || []).filter((c) => c.type === 'additional_fee');
 }
 
-/** Balance box payments line (rj t132u): more than one payment/refund row → a toggle that
- *  is collapsed (total only) by default; one row → shown without a toggle; none → total only. */
+/** Balance box payments line: any payment/refund row → a toggle that is collapsed
+ *  (total only) by default; none → total only. */
 export function paymentsDisplay(
   rows: unknown[] | null | undefined
-): 'none' | 'single' | 'collapsible' {
-  const n = (rows || []).length;
-  return n === 0 ? 'none' : n === 1 ? 'single' : 'collapsible';
+): 'none' | 'collapsible' {
+  return (rows || []).length === 0 ? 'none' : 'collapsible';
+}
+
+/** Collapsed Paid names the payment count. Expanded Paid says Hide. */
+export function paymentsToggleLabel(count: number, open: boolean): string {
+  if (open) return '▾ Hide';
+  return count === 1 ? '▸ 1 payment' : `▸ ${count} payments`;
 }
 
 /** 'Add fee' screen: the listing's own active presets plus operator-wide ones. */

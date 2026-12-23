@@ -50,7 +50,9 @@ export async function processImageUri(
   };
 }
 
-export async function pickProcessedImage(): Promise<ProcessedImage | null> {
+export async function pickProcessedImage(
+  options: { crop?: boolean } = {}
+): Promise<ProcessedImage | null> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
     throw new Error('Photo library permission is required');
@@ -59,7 +61,7 @@ export async function pickProcessedImage(): Promise<ProcessedImage | null> {
     mediaTypes: ['images'],
     quality: 1,
     exif: false,
-    allowsEditing: true,
+    allowsEditing: options.crop !== false,
   });
   if (picked.canceled || !picked.assets?.[0]?.uri) return null;
   const asset = picked.assets[0];

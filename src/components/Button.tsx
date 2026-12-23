@@ -13,7 +13,7 @@ import { theme } from '../lib/theme';
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger' | 'outline';
+  variant?: 'primary' | 'secondary' | 'danger' | 'outline' | 'dangerOutline';
   size?: 'small' | 'medium' | 'large';
   loading?: boolean;
   disabled?: boolean;
@@ -56,14 +56,28 @@ export function Button({
       testID={testID}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'outline' ? theme.colors.primary : '#fff'} />
+        <ActivityIndicator
+          color={
+            variant === 'outline'
+              ? theme.colors.primary
+              : variant === 'dangerOutline'
+                ? theme.colors.danger
+                : '#fff'
+          }
+        />
       ) : (
         <>
           {icon ? (
             <Ionicons
               name={icon}
               size={size === 'small' ? 16 : size === 'large' ? 20 : 18}
-              color={variant === 'outline' ? theme.colors.primary : '#fff'}
+              color={
+                variant === 'outline'
+                  ? theme.colors.primary
+                  : variant === 'dangerOutline'
+                    ? theme.colors.danger
+                    : '#fff'
+              }
               style={styles.icon}
             />
           ) : null}
@@ -94,6 +108,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     borderWidth: 1,
     borderColor: theme.colors.primary,
+  },
+  dangerOutline: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: theme.colors.danger,
   },
   small: {
     paddingVertical: theme.spacing.xs,
@@ -131,6 +150,10 @@ const styles = StyleSheet.create({
   },
   outlineText: {
     color: theme.colors.primary,
+    fontSize: 16,
+  },
+  dangerOutlineText: {
+    color: theme.colors.danger,
     fontSize: 16,
   },
   smallText: {

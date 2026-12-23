@@ -56,7 +56,7 @@ export function ParkingStayLine({
   toggleTestID,
 }: {
   label: string;
-  amountText: string;
+  amountText?: string;
   canToggle?: boolean;
   open?: boolean;
   onToggle?: () => void;
@@ -65,7 +65,7 @@ export function ParkingStayLine({
 }) {
   const line = (
     <Text style={styles.row} testID={testID}>
-      {label}: {amountText}
+      {amountText ? `${label}: ${amountText}` : label}
       {canToggle ? (open ? ' ▾' : ' ▸') : ''}
     </Text>
   );

@@ -6,6 +6,7 @@ import {
   normalizePlate,
   canApplyPayment,
   paymentsDisplay,
+  paymentsToggleLabel,
   presetsForLocation,
   removableFees,
   canEditSession,
@@ -313,8 +314,11 @@ test('fees and payments in the balance box (t132u)', () => {
   assert.deepEqual(removableFees(null), []);
   assert.equal(paymentsDisplay([]), 'none');
   assert.equal(paymentsDisplay(undefined), 'none');
-  assert.equal(paymentsDisplay([{}]), 'single');
+  assert.equal(paymentsDisplay([{}]), 'collapsible');
   assert.equal(paymentsDisplay([{}, {}]), 'collapsible');
+  assert.equal(paymentsToggleLabel(1, false), '▸ 1 payment');
+  assert.equal(paymentsToggleLabel(2, false), '▸ 2 payments');
+  assert.equal(paymentsToggleLabel(1, true), '▾ Hide');
   const presets = [
     { id: 1, location_id: 'L', active: true },
     { id: 2, location_id: 'X', active: true },

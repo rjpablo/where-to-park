@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   areaForVehicle,
   canDriverCancelReservation,
+  canStaffCancelReservation,
   canDriverPayReservation,
   driverSessionKind,
   reservationAfterSubmitNav,
@@ -142,6 +143,43 @@ test('driver sessions group by approval, payment, then convert', () => {
       now
     ),
     'cancelled'
+  );
+});
+
+test('staff can cancel a reservation only before the fee is paid', () => {
+  assert.equal(
+    canStaffCancelReservation({
+      approval_status: 'approved',
+      is_reservation: true,
+      status: 'active',
+    }),
+    true
+  );
+  assert.equal(
+    canStaffCancelReservation({
+      approval_status: 'pending',
+      is_reservation: true,
+      status: 'active',
+    }),
+    false
+  );
+  assert.equal(
+    canStaffCancelReservation({
+      approval_status: 'approved',
+      is_reservation: true,
+      status: 'active',
+      payment_submitted_at: past,
+    }),
+    false
+  );
+  assert.equal(
+    canStaffCancelReservation({
+      approval_status: 'approved',
+      is_reservation: true,
+      status: 'active',
+      payment_confirmed_at: past,
+    }),
+    false
   );
 });
 

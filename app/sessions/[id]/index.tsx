@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
@@ -41,6 +42,7 @@ import {
   runningAmountLabel,
   driverStayInstruction,
   sessionAmountDue,
+  sessionAppliedRateLabel,
   sessionDetailInfoTitle,
   sessionOtherFeesLabel,
   sessionParkingFeeLabel,
@@ -53,7 +55,7 @@ import {
 import { VEHICLE_TYPE_LABELS, type VehicleType } from '../../../src/lib/searchFilters';
 import { supabase } from '../../../src/lib/supabase';
 import { theme } from '../../../src/lib/theme';
-import { paymentsDisplay } from '../../../src/lib/walkIn';
+import { paymentsDisplay, paymentsToggleLabel } from '../../../src/lib/walkIn';
 import { showToast } from '../../../src/stores/toastStore';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { formatLocalDateTime, formatPeso } from '../../../src/utils/formatters';
@@ -224,11 +226,13 @@ export default function DriverSessionScreen() {
     validUntilText: row.valid_until ? formatLocalDateTime(row.valid_until) : null,
   });
   const stayInstructionTestID =
-    kind === 'approved'
-      ? 'driver-session-pay-copy'
-      : kind === 'payment_submitted'
-        ? 'driver-session-wait-copy'
-        : 'driver-session-valid-copy';
+    kind === 'waiting'
+      ? 'driver-session-approval-copy'
+      : kind === 'approved'
+        ? 'driver-session-pay-copy'
+        : kind === 'payment_submitted'
+          ? 'driver-session-wait-copy'
+          : 'driver-session-valid-copy';
 
   return (
     <ScrollView
@@ -272,27 +276,15 @@ export default function DriverSessionScreen() {
               price: d.price,
             })
           );
-          const canToggle = canCalc || !!applied;
+          const rateText = applied || rateLine;
+          const canToggle = canCalc || !!rateText;
           return (
             <>
-              {reservation && !row.end_at ? (
-                <>
-                  {rateLine ? (
-                    <Text style={styles.line} testID="driver-session-rate">
-                      Rate: {rateLine}
-                    </Text>
-                  ) : null}
-                  {applied ? (
-                    <Text style={styles.meta} testID="driver-session-set-rate">
-                      Applied rate: {applied}
-                    </Text>
-                  ) : null}
-                </>
-              ) : d.parking != null ? (
+              {d.parking != null || reservation ? (
                 <>
                   <ParkingStayLine
-                    label={reservation ? 'Planned stay' : sessionParkingFeeLabel()}
-                    amountText={runningAmountLabel(formatPeso(d.parking), running)}
+                    label={sessionParkingFeeLabel()}
+                    amountText={runningAmountLabel(formatPeso(d.parking ?? 0), running)}
                     canToggle={canToggle}
                     open={priceOpen}
                     onToggle={() => setPriceOpen((v) => !v)}
@@ -301,9 +293,9 @@ export default function DriverSessionScreen() {
                   />
                   {canToggle && priceOpen ? (
                     <>
-                      {applied ? (
+                      {rateText ? (
                         <Text style={styles.meta} testID="driver-session-set-rate">
-                          Applied rate: {applied}
+                          {sessionAppliedRateLabel()}: {rateText}
                         </Text>
                       ) : null}
                       {canCalc && calc ? (
@@ -346,20 +338,22 @@ export default function DriverSessionScreen() {
           </Text>
         ) : null}
         {paymentsDisplay(payments) === 'collapsible' ? (
-          <Text
-            style={styles.line}
+          <TouchableOpacity
             onPress={() => setShowPayments((v) => !v)}
-            testID="driver-session-paid"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showPayments }}
+            testID="driver-session-paid-toggle"
           >
-            Paid: {formatPeso(d.paid)} {showPayments ? '▾ Hide' : `▸ ${payments.length} payments`}
-          </Text>
+            <Text style={styles.line} testID="driver-session-paid">
+              Paid: {formatPeso(d.paid)} {paymentsToggleLabel(payments.length, showPayments)}
+            </Text>
+          </TouchableOpacity>
         ) : (
           <Text style={styles.line} testID="driver-session-paid">
             Paid: {formatPeso(d.paid)}
           </Text>
         )}
-        {paymentsDisplay(payments) === 'single' ||
-        (paymentsDisplay(payments) === 'collapsible' && showPayments)
+        {paymentsDisplay(payments) === 'collapsible' && showPayments
           ? payments.map((p: any, i: number) => (
               <View key={p.id} style={styles.paymentLine} testID={`driver-payment-row-${i}`}>
                 <Text style={styles.meta}>
@@ -434,7 +428,7 @@ export default function DriverSessionScreen() {
         {canCancel ? (
           <Button
             title="Cancel reservation"
-            variant="danger"
+            variant="dangerOutline"
             onPress={() => setCancelOpen(true)}
             style={styles.action}
             testID="driver-session-cancel"

@@ -8,6 +8,7 @@ import {
   sessionAmountDue,
   sessionDetailInfoTitle,
   appliedRateCard,
+  sessionAppliedRateLabel,
   sessionOtherFeesLabel,
   sessionParkingFeeLabel,
   sessionReservedByTitle,
@@ -32,6 +33,7 @@ test('customer info is the section under stay info', () => {
 
 test('computation labels the parking amount and other fees', () => {
   assert.equal(sessionParkingFeeLabel(), 'Parking fee');
+  assert.equal(sessionAppliedRateLabel(), 'Applied rate');
   assert.equal(sessionOtherFeesLabel(), 'Other fees');
   assert.equal(showOtherFees([{ type: 'additional_fee' }]), true);
   assert.equal(showOtherFees([]), false);
@@ -120,7 +122,10 @@ test('stay instructions sit with the status for payment and check-in', () => {
     }),
     'Check in before 23 Dec 2026, 8:30 AM, or this reservation will be cancelled.'
   );
-  assert.equal(driverStayInstruction({ kind: 'waiting' }), null);
+  assert.equal(
+    driverStayInstruction({ kind: 'waiting' }),
+    'You can pay the reservation fee once the operator has approved the reservation.'
+  );
   assert.deepEqual(staffStayInstructions({ paymentDueText: '23 Dec 2026, 8:00 AM' }), [
     'Pay by 23 Dec 2026, 8:00 AM',
   ]);
@@ -132,14 +137,14 @@ test('stay instructions sit with the status for payment and check-in', () => {
     []
   );
   assert.deepEqual(staffStayInstructions({ autoCancelled: true }), [
-    'This reservation was cancelled automatically. The fee was not confirmed, so it cannot be converted.',
+    'This reservation was cancelled automatically. The fee was not confirmed, so it cannot be checked in.',
   ]);
   assert.deepEqual(
     staffStayInstructions({
       autoCancelled: true,
       paymentConfirmedAt: '2026-12-23T00:00:00Z',
     }),
-    ['This reservation was cancelled automatically. Convert it to start the session.']
+    ['This reservation was cancelled automatically. Check in to start the session.']
   );
 });
 

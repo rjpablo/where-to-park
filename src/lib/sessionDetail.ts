@@ -12,6 +12,10 @@ export function sessionParkingFeeLabel(): string {
   return 'Parking fee';
 }
 
+export function sessionAppliedRateLabel(): string {
+  return 'Applied rate';
+}
+
 export function sessionOtherFeesLabel(): string {
   return 'Other fees';
 }
@@ -67,6 +71,9 @@ export function driverStayInstruction(input: {
   paymentDueText?: string | null;
   validUntilText?: string | null;
 }): string | null {
+  if (input.kind === 'waiting') {
+    return 'You can pay the reservation fee once the operator has approved the reservation.';
+  }
   if (input.kind === 'approved' && input.paymentDueText) {
     return (
       `Pay the reservation fee by ${input.paymentDueText}. ` +
@@ -96,9 +103,9 @@ export function staffStayInstructions(input: {
   if (input.autoCancelled) {
     lines.push(
       input.paymentConfirmedAt
-        ? 'This reservation was cancelled automatically. Convert it to start the session.'
+        ? 'This reservation was cancelled automatically. Check in to start the session.'
         : 'This reservation was cancelled automatically. ' +
-            'The fee was not confirmed, so it cannot be converted.'
+            'The fee was not confirmed, so it cannot be checked in.'
     );
   }
   return lines;

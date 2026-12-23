@@ -144,6 +144,17 @@ export function reservationAfterSubmitNav(locationId: string, sessionId: string)
   };
 }
 
+/** Staff may cancel an approved reservation only before the driver pays the fee. */
+export function canStaffCancelReservation(s: KindInput): boolean {
+  if (s.cancelled_at || s.approval_status === 'rejected' || s.approval_status === 'pending') {
+    return false;
+  }
+  if (s.status && !['active', 'overdue'].includes(s.status)) return false;
+  if (s.is_reservation !== true) return false;
+  if (s.payment_submitted_at || s.payment_confirmed_at) return false;
+  return true;
+}
+
 /** Driver may cancel any reservation that has not been converted. */
 export function canDriverCancelReservation(s: KindInput): boolean {
   if (s.cancelled_at || s.approval_status === 'rejected') return false;
@@ -199,6 +210,8 @@ const ERRORS: Record<string, string> = {
   reservations_block_free: 'Turn reservation requests off before turning free parking on.',
   payment_window_closed: 'The payment window for this reservation has ended.',
   payment_confirmed: 'This payment has already been confirmed.',
+  fee_already_paid:
+    'The reservation fee has already been paid, so this reservation cannot be cancelled.',
   payment_required: 'Confirm the reservation payment first.',
   not_approved: 'Approve the reservation first.',
   session_not_active: 'This reservation is already closed.',
