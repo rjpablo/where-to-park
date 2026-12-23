@@ -19,6 +19,7 @@ import {
   sessionUserLabel,
   staffSessionStatusLabel,
   driverStayInstruction,
+  staffPaymentReviewNote,
   staffStayInstructions,
 } from './sessionDetail.ts';
 
@@ -113,7 +114,7 @@ test('stay instructions sit with the status for payment and check-in', () => {
   );
   assert.equal(
     driverStayInstruction({ kind: 'payment_submitted' }),
-    'Proof of payment was sent. Wait for the listing to confirm it.'
+    'Proof of payment was sent. The listing can confirm or reject it. If they do neither, it is confirmed automatically within 5 minutes.'
   );
   assert.equal(
     driverStayInstruction({
@@ -126,6 +127,13 @@ test('stay instructions sit with the status for payment and check-in', () => {
     driverStayInstruction({ kind: 'waiting' }),
     'You can pay the reservation fee once the operator has approved the reservation.'
   );
+  assert.equal(
+    staffPaymentReviewNote(),
+    'The driver will have 5 minutes to submit a payment. Once they do, you will have 5 minutes ' +
+      'to confirm or reject it, or it will be automatically confirmed and the driver will be ' +
+      'allowed to check in.'
+  );
+  assert.deepEqual(staffStayInstructions({ pendingApproval: true }), [staffPaymentReviewNote()]);
   assert.deepEqual(staffStayInstructions({ paymentDueText: '23 Dec 2026, 8:00 AM' }), [
     'Pay by 23 Dec 2026, 8:00 AM',
   ]);
@@ -134,7 +142,7 @@ test('stay instructions sit with the status for payment and check-in', () => {
       paymentDueText: '23 Dec 2026, 8:00 AM',
       paymentSubmittedAt: '2026-12-23T00:00:00Z',
     }),
-    []
+    ['Confirm or reject this payment within 5 minutes, or it is confirmed automatically.']
   );
   assert.deepEqual(staffStayInstructions({ autoCancelled: true }), [
     'This reservation was cancelled automatically. The fee was not confirmed, so it cannot be checked in.',

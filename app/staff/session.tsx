@@ -68,6 +68,7 @@ import {
   sessionStatusTone,
   sessionUserLabel,
   showReservationValidUntil,
+  staffPaymentReviewNote,
   staffSessionStatusLabel,
   staffStayInstructions,
 } from '../../src/lib/sessionDetail';
@@ -102,6 +103,11 @@ export default function SessionScreen() {
   const [areas, setAreas] = React.useState<Area[]>([]);
   const [areaError, setAreaError] = React.useState<string | null>(null);
   const [approving, setApproving] = React.useState(false);
+  const [approveOpen, setApproveOpen] = React.useState(false);
+  const [approveError, setApproveError] = React.useState<string | null>(null);
+  const [rejectingPay, setRejectingPay] = React.useState(false);
+  const [rejectPayOpen, setRejectPayOpen] = React.useState(false);
+  const [rejectPayError, setRejectPayError] = React.useState<string | null>(null);
   const [rejecting, setRejecting] = React.useState(false);
   const [rejectAttempt, setRejectAttempt] = React.useState(0);
   const [rejectOpen, setRejectOpen] = React.useState(false);
@@ -284,14 +290,15 @@ export default function SessionScreen() {
 
   const approve = async () => {
     setApproving(true);
-    setError(null);
+    setApproveError(null);
     try {
       const { data, error: e } = await supabase.rpc('approve_reservation', { p_session_id: id });
       if (e || data?.error) {
-        setError(reservationErrorMessage(data?.error || e?.message));
+        setApproveError(reservationErrorMessage(data?.error || e?.message));
         await load();
         return;
       }
+      setApproveOpen(false);
       showToast('Reservation approved for payment', 'success');
       await load();
     } finally {
@@ -314,6 +321,26 @@ export default function SessionScreen() {
       await load();
     } finally {
       setRejecting(false);
+    }
+  };
+
+  const rejectPayment = async () => {
+    setRejectingPay(true);
+    setRejectPayError(null);
+    try {
+      const { data, error: e } = await supabase.rpc('reject_reservation_payment', {
+        p_session_id: id,
+      });
+      if (e || data?.error) {
+        setRejectPayError(reservationErrorMessage(data?.error || e?.message));
+        await load();
+        return;
+      }
+      setRejectPayOpen(false);
+      showToast('Payment proof rejected', 'success');
+      await load();
+    } finally {
+      setRejectingPay(false);
     }
   };
 
@@ -500,13 +527,20 @@ export default function SessionScreen() {
           status: s.status,
         })}
         instructions={staffStayInstructions({
+          pendingApproval,
           paymentDueText: s.payment_due_at ? formatLocalDateTime(s.payment_due_at) : null,
           paymentSubmittedAt: s.payment_submitted_at,
           autoCancelled,
           paymentConfirmedAt: s.payment_confirmed_at,
         }).map((text) => ({
           text,
-          testID: text.startsWith('Pay by ') ? 'session-pay-by' : 'reservation-auto-cancelled',
+          testID: text.startsWith('Pay by ')
+            ? 'session-pay-by'
+            : text.startsWith('The driver will have 5 minutes')
+              ? 'reservation-payment-review'
+              : text.startsWith('Confirm or reject this payment')
+                ? 'reservation-payment-clock'
+                : 'reservation-auto-cancelled',
         }))}
         testID="session-status"
       />
@@ -816,8 +850,10 @@ export default function SessionScreen() {
           ) : (
             <Button
               title="Approve for payment"
-              onPress={approve}
-              loading={approving}
+              onPress={() => {
+                setApproveError(null);
+                setApproveOpen(true);
+              }}
               testID="reservation-approve"
             />
           )}
@@ -839,6 +875,16 @@ export default function SessionScreen() {
             onPress={confirmPayment}
             loading={confirmingPay}
             testID="reservation-confirm-payment"
+          />
+          <Button
+            title="Reject payment"
+            variant="dangerOutline"
+            onPress={() => {
+              setRejectPayError(null);
+              setRejectPayOpen(true);
+            }}
+            testID="reservation-reject-payment"
+            style={styles.actionGap}
           />
         </View>
       ) : null}
@@ -941,6 +987,77 @@ export default function SessionScreen() {
         </View>
       ) : null}
       </View>
+      <Modal
+        visible={approveOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!approving) setApproveOpen(false);
+        }}
+      >
+        <View style={styles.backdrop}>
+          <View style={styles.dialog} testID="reservation-approve-dialog">
+            <Text style={styles.dialogTitle}>Approve this reservation for payment?</Text>
+            <Text style={styles.meta} testID="reservation-approve-note">
+              {staffPaymentReviewNote()}
+            </Text>
+            {approveError ? (
+              <Text style={styles.error} testID="reservation-approve-error">
+                {approveError}
+              </Text>
+            ) : null}
+            <Button
+              title="Approve for payment"
+              onPress={approve}
+              loading={approving}
+              testID="reservation-approve-confirm"
+            />
+            <Button
+              title="Keep it"
+              variant="outline"
+              onPress={() => setApproveOpen(false)}
+              disabled={approving}
+              testID="reservation-approve-keep"
+            />
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={rejectPayOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!rejectingPay) setRejectPayOpen(false);
+        }}
+      >
+        <View style={styles.backdrop}>
+          <View style={styles.dialog} testID="reservation-reject-payment-dialog">
+            <Text style={styles.dialogTitle}>Reject this payment proof?</Text>
+            <Text style={styles.meta}>
+              The driver can submit proof again. If the payment window has ended, it starts again.
+            </Text>
+            {rejectPayError ? (
+              <Text style={styles.error} testID="reservation-reject-payment-error">
+                {rejectPayError}
+              </Text>
+            ) : null}
+            <Button
+              title="Reject payment"
+              variant="danger"
+              onPress={rejectPayment}
+              loading={rejectingPay}
+              testID="reservation-reject-payment-confirm"
+            />
+            <Button
+              title="Keep it"
+              variant="outline"
+              onPress={() => setRejectPayOpen(false)}
+              disabled={rejectingPay}
+              testID="reservation-reject-payment-keep"
+            />
+          </View>
+        </View>
+      </Modal>
       <Modal
         visible={rejectOpen}
         transparent

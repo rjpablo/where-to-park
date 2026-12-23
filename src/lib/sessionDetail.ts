@@ -65,6 +65,15 @@ export function staffSessionStatusLabel(input: {
 export type SessionStatusTone =
   'waiting' | 'approved' | 'submitted' | 'ready' | 'active' | 'overdue' | 'ended' | 'cancelled';
 
+/** Shown while a reservation is waiting, and again when staff approve it for payment. */
+export function staffPaymentReviewNote(): string {
+  return (
+    'The driver will have 5 minutes to submit a payment. Once they do, you will have 5 minutes ' +
+    'to confirm or reject it, or it will be automatically confirmed and the driver will be ' +
+    'allowed to check in.'
+  );
+}
+
 /** Driver instruction under the status on Reservation Detail and Session. */
 export function driverStayInstruction(input: {
   kind?: string | null;
@@ -81,7 +90,10 @@ export function driverStayInstruction(input: {
     );
   }
   if (input.kind === 'payment_submitted') {
-    return 'Proof of payment was sent. Wait for the listing to confirm it.';
+    return (
+      'Proof of payment was sent. The listing can confirm or reject it. ' +
+      'If they do neither, it is confirmed automatically within 5 minutes.'
+    );
   }
   if (input.kind === 'ready' && input.validUntilText) {
     return `Check in before ${input.validUntilText}, or this reservation will be cancelled.`;
@@ -91,14 +103,21 @@ export function driverStayInstruction(input: {
 
 /** Staff instructions under the status on Reservation Detail and Session. */
 export function staffStayInstructions(input: {
+  pendingApproval?: boolean | null;
   paymentDueText?: string | null;
   paymentSubmittedAt?: string | null;
   autoCancelled?: boolean | null;
   paymentConfirmedAt?: string | null;
 }): string[] {
   const lines: string[] = [];
-  if (input.paymentDueText && !input.paymentSubmittedAt) {
+  if (input.pendingApproval) lines.push(staffPaymentReviewNote());
+  if (input.paymentDueText && !input.paymentSubmittedAt && !input.pendingApproval) {
     lines.push(`Pay by ${input.paymentDueText}`);
+  }
+  if (input.paymentSubmittedAt && !input.paymentConfirmedAt && !input.autoCancelled) {
+    lines.push(
+      'Confirm or reject this payment within 5 minutes, or it is confirmed automatically.'
+    );
   }
   if (input.autoCancelled) {
     lines.push(
