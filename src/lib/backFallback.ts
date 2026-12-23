@@ -69,6 +69,16 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
     const id = one(p, 'operatorId');
     return id ? `/operator/reports?operatorId=${encodeURIComponent(id)}` : '/operator/reports';
   },
+  'operator/reports/reservation-fees': (p) => {
+    const id = one(p, 'operatorId');
+    return id ? `/operator/reports?operatorId=${encodeURIComponent(id)}` : '/operator/reports';
+  },
+  'operator/reports/reservation-fee/[id]': (p) => {
+    const id = one(p, 'operatorId');
+    return id
+      ? `/operator/reports/reservation-fees?operatorId=${encodeURIComponent(id)}`
+      : '/operator/reports/reservation-fees';
+  },
   'operator/onboarding': () => LISTINGS,
   'operator/hub/[id]': () => LISTINGS,
   'operator/edit/[id]': (p) => listingParent(p, 'id'),

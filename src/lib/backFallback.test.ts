@@ -38,6 +38,22 @@ test('Reports falls back to Find Parking, and Collections to Reports', () => {
   assert.equal(backFallback('operator/reports/collections', {}), '/operator/reports');
 });
 
+test('Reservation earnings falls back to Reports, and payment details to Reservation earnings', () => {
+  assert.equal(
+    backFallback('operator/reports/reservation-fees', { operatorId: 'op-1' }),
+    '/operator/reports?operatorId=op-1'
+  );
+  assert.equal(backFallback('operator/reports/reservation-fees', {}), '/operator/reports');
+  assert.equal(
+    backFallback('operator/reports/reservation-fee/[id]', { operatorId: 'op-1' }),
+    '/operator/reports/reservation-fees?operatorId=op-1'
+  );
+  assert.equal(
+    backFallback('operator/reports/reservation-fee/[id]', {}),
+    '/operator/reports/reservation-fees'
+  );
+});
+
 test('listing page and List Your Space fall back to My listings, My listings to search', () => {
   assert.equal(backFallback('verify-email'), '/operator/listings');
   assert.equal(backFallback('operator/onboarding'), '/operator/listings');

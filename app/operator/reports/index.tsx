@@ -128,6 +128,16 @@ export default function ReportsScreen() {
         <Text style={styles.cardTitle}>Collections</Text>
         <Text style={styles.body}>Payments, fees, waivers, and refunds</Text>
       </Pressable>
+      <Pressable
+        style={styles.card}
+        testID="reports-reservation-fees"
+        onPress={() =>
+          router.push(`/operator/reports/reservation-fees?operatorId=${selected.id}` as never)
+        }
+      >
+        <Text style={styles.cardTitle}>Reservation earnings</Text>
+        <Text style={styles.body}>Your earnings from accepting reservations</Text>
+      </Pressable>
     </ScrollView>
   );
 }

@@ -15,7 +15,7 @@ A feature that depends on a database function only works after that migration ha
 - **Pricing:** hourly, daily, flat then hourly, monthly, default rate, days and dates, overnight, free parking, price breakdown
 - **Sessions:** walk-in check-in, payments, fees, custom fees, refunds, waive balance, end session
 - **Availability:** areas, spot count, Full switch, reserved and unavailable, sessions tab, reservations tab
-- **Listing management:** create, edit, delete, verification, areas, rates, fee presets, staff invites, free parking, Sessions and Reservations, Collections report
+- **Listing management:** create, edit, delete, verification, areas, rates, fee presets, staff invites, free parking, Sessions and Reservations, Collections report, Reservation earnings report
 - **Messages:** inbox, chat, photos in chat, notifications, push
 - **Account:** email sign-in, Google sign-in, accounts on this device, profile, saved vehicles, shortcuts, privacy policy, contact us
 - **Links:** an https link to the public site opens that page in the installed Android app. The host list is `web-host.json`
@@ -71,6 +71,8 @@ The sidebar (☰ on Find Parking) changes with the account. Guests see Sign in, 
 | Staff                  | `/operator/staff`               | Staff                  |
 | Reports                | `/operator/reports`             | Reports                |
 | Collections            | `/operator/reports/collections` | Collections            |
+| Reservation earnings   | `/operator/reports/reservation-fees` | Reservation earnings |
+| Payment details        | `/operator/reports/reservation-fee/[id]` | Payment details |
 | Messages (inbox)       | `/operator/inbox`               | Messages               |
 | Availability           | `/operator/availability`        | Availability           |
 | Sessions and Reservations | `/operator/sessions`         | Sessions and Reservations |
@@ -208,9 +210,11 @@ Every listing has a **Main** area. It cannot be renamed or deleted. An area can 
 
 **Staff** (`/operator/staff`) does not show the listing name. It lists members. **+ Invite staff** opens the email or phone form in a sheet. The screen never says whether that account already exists. An existing account is not added immediately. They get a notification with Accept and Decline, and appear in Members only after Accept. Resend waits three minutes. An invite can assign the person to specific listings.
 
-**Reports** (`/operator/reports`) is for an owner or a manager. Staff do not see it. When the account runs more than one operator, the screen asks which one. The only report is Collections.
+**Reports** (`/operator/reports`) is for an owner or a manager. Staff do not see it. When the account runs more than one operator, the screen asks which one. The reports are Collections and Reservation earnings.
 
 **Collections** (`/operator/reports/collections`) shows what that operator collected. A listing dropdown starts on All listings. Under it, a date-range dropdown starts on Today, in Philippine time, and can be Yesterday, Last 7 days, This month, or Custom. Custom opens the system date picker for the start and the end. Payments is one total for the range, not split by method. Collected is payments minus refunds. Extra fees are not shown. Waivers and refunds in the range are listed separately. Still to collect is the unpaid balance of sessions that are still open, as of now, and it does not follow the dates. Each payment and refund in the range is listed underneath, newest first, up to 200 lines, and a payment line names its method.
+
+**Reservation earnings** (`/operator/reports/reservation-fees`) lists reservation fees collected on that operator's listings. The Reports card subtitle is Your earnings from accepting reservations. A collected fee starts as Pending Validation. Tabs are Pending Validation, Approved, Paid, and Invalid, and each tab shows its count. Each tab shows the total potential payout with two decimal places. The platform fee is per listing and defaults to 20%. Fees are grouped by Manila date, newest first. A card shows the listing, then the plate on the next line with the vehicle type icon to its left, in the same font size as **Reservation fee:**, then **Reservation fee:** next to the amount, all in normal weight and the normal font color, with tight line spacing, and the payout on the right in a larger green amount with two decimal places and no bold. Tapping a card opens **Payment details** (`/operator/reports/reservation-fee/[id]`), with the reservation listing, plate, vehicle, and start, a link to Reservation Detail or Session, the payment type, the attached proof of payment, and the total amount paid.
 
 ## Chat and notifications
 
