@@ -21,6 +21,8 @@ export type SearchLinkQuery = SearchLinkInput & {
   free?: Param;
   /** PAD-9: EV chargers only ('1'/'0'). */
   ev?: Param;
+  /** Only listings that allow reservation requests ('1'/'0'). */
+  res?: Param;
   full?: Param;
   closed?: Param;
   sort?: Param;
@@ -91,7 +93,17 @@ const LINK_MIN_KM = 0.5;
 const LINK_MAX_KM = 50;
 
 /** Filter params, in the order they are written. `all` means no vehicle or rate filter. */
-export const FILTER_PARAM_KEYS = ['r', 'v', 'rate', 'free', 'ev', 'full', 'closed', 'sort'] as const;
+export const FILTER_PARAM_KEYS = [
+  'r',
+  'v',
+  'rate',
+  'res',
+  'free',
+  'ev',
+  'full',
+  'closed',
+  'sort',
+] as const;
 
 /** The search a link asks for. A field is missing when the link does not set it (or sets it badly). */
 export type SearchLinkFilters = {
@@ -100,6 +112,7 @@ export type SearchLinkFilters = {
   rateType?: string | null;
   freeOnly?: boolean;
   evOnly?: boolean;
+  reservationsOnly?: boolean;
   showFull?: boolean;
   includeClosed?: boolean;
   sortBy?: LinkSort;
@@ -132,6 +145,8 @@ export function parseSearchLinkFilters(input: SearchLinkQuery): SearchLinkFilter
   if (free !== undefined) out.freeOnly = free;
   const ev = flag(firstParam(input.ev));
   if (ev !== undefined) out.evOnly = ev;
+  const res = flag(firstParam(input.res));
+  if (res !== undefined) out.reservationsOnly = res;
   const full = flag(firstParam(input.full));
   if (full !== undefined) out.showFull = full;
   const closed = flag(firstParam(input.closed));
@@ -151,6 +166,7 @@ export function searchLinkFiltersKey(filters: SearchLinkFilters): string {
     filters.showFull ?? '',
     filters.includeClosed ?? '',
     filters.evOnly ?? '',
+    filters.reservationsOnly ?? '',
     filters.sortBy ?? '',
   ]);
 }
@@ -163,6 +179,8 @@ export type ShareableSearch = SearchCenter & {
   freeOnly: boolean;
   /** PAD-9; missing (old callers) = off. */
   evOnly?: boolean;
+  /** Missing (old callers) = off. */
+  reservationsOnly?: boolean;
   showFull: boolean;
   includeClosed?: boolean;
   sortBy: string;
@@ -174,6 +192,7 @@ export function shareSearchParams(search: ShareableSearch): Record<string, strin
   params.r = String(Math.round(search.distanceKm * 100) / 100);
   params.v = oneOf(LINK_VEHICLE_TYPES, search.vehicleType ?? undefined) ?? 'all';
   params.rate = oneOf(LINK_RATE_TYPES, search.rateType ?? undefined) ?? 'all';
+  params.res = search.reservationsOnly ? '1' : '0';
   params.free = search.freeOnly ? '1' : '0';
   params.ev = search.evOnly ? '1' : '0';
   params.full = search.showFull ? '1' : '0';

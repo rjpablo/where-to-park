@@ -66,6 +66,7 @@ export const useSearchStore = create<SearchState>((set, get) => ({
     includeClosed: false,
     freeOnly: false,
     evOnly: false,
+    reservationsOnly: false,
     distanceKm: DEFAULT_DISTANCE_KM,
   },
   sortBy: 'distance',

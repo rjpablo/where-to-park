@@ -41,6 +41,9 @@ Search for parking locations within radius.
   p_rate_type?: RateType;     // Only listings with this rate type
   p_free_only?: boolean;      // Only free listings (0088, default false)
   p_ev_only?: boolean;        // 🟧 Only listings with EV chargers (0101, default false)
+  p_include_closed?: boolean; // Include listings outside business hours (0126, default false)
+  p_at?: string;              // Rate and hours time (0126, default now)
+  p_reservations_only?: boolean; // Only listings that allow reservation requests (0153, default false)
 }
 ```
 

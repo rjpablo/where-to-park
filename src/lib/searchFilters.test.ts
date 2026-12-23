@@ -16,6 +16,7 @@ const base: SearchFilters = {
   includeClosed: false,
   freeOnly: false,
   evOnly: false,
+  reservationsOnly: false,
   distanceKm: 3,
 };
 
@@ -34,15 +35,22 @@ test('the filter summary fades in as the full block scrolls past it', () => {
 test('the vehicle filter stays first and selected filters move in front', () => {
   assert.deepEqual(
     sheetFilterOrder({ rate: false, free: false, ev: false, full: false, closed: false }),
-    ['vehicle', 'rate', 'ev', 'free', 'full', 'closed']
+    ['vehicle', 'rate', 'reservations', 'ev', 'free', 'full', 'closed']
   );
   assert.deepEqual(
     sheetFilterOrder({ rate: false, free: true, ev: true, full: false, closed: false }),
-    ['vehicle', 'ev', 'free', 'rate', 'full', 'closed']
+    ['vehicle', 'ev', 'free', 'rate', 'reservations', 'full', 'closed']
   );
   assert.deepEqual(
-    sheetFilterOrder({ rate: false, free: false, ev: true, full: true, closed: true }),
-    ['vehicle', 'ev', 'full', 'closed', 'rate', 'free']
+    sheetFilterOrder({
+      rate: false,
+      reservations: true,
+      free: false,
+      ev: true,
+      full: true,
+      closed: true,
+    }),
+    ['vehicle', 'reservations', 'ev', 'full', 'closed', 'rate', 'free']
   );
 });
 
@@ -58,6 +66,7 @@ test('the collapsed filters are one read-only line of the current values', () =>
       rate: 'All rate types',
       freeOnly: false,
       evOnly: false,
+      reservationsOnly: false,
       showFull: false,
       distance: '3 km',
       sort: 'distance',
@@ -70,11 +79,12 @@ test('the collapsed filters are one read-only line of the current values', () =>
       rate: 'Hourly',
       freeOnly: true,
       evOnly: true,
+      reservationsOnly: true,
       showFull: true,
       distance: '1.5 km',
       sort: 'price',
     }),
-    'Car · Hourly · Free parking · EV chargers · Show Full · 1.5 km · Sort by: price'
+    'Car · Hourly · Reservations allowed · Free parking · EV chargers · Show Full · 1.5 km · Sort by: price'
   );
   assert.equal(
     readonlyFilterSummary({
@@ -122,6 +132,24 @@ test('free parking filter is off until it is turned on', () => {
 test('EV chargers filter (PAD-9) is off until it is turned on', () => {
   assert.equal(searchFilterParams(base).p_ev_only, false);
   assert.equal(searchFilterParams({ ...base, evOnly: true }).p_ev_only, true);
+});
+
+test('Reservations allowed is off until it is turned on', () => {
+  assert.equal(searchFilterParams(base).p_reservations_only, false);
+  assert.equal(searchFilterParams({ ...base, reservationsOnly: true }).p_reservations_only, true);
+  assert.equal(
+    readonlyFilterSummary({
+      vehicle: 'Car',
+      rate: 'All rate types',
+      freeOnly: false,
+      evOnly: false,
+      reservationsOnly: true,
+      showFull: false,
+      distance: '3 km',
+      sort: 'distance',
+    }),
+    'Car · All rate types · Reservations allowed · 3 km · Sort by: distance'
+  );
 });
 
 test('vehicle type labels still include All vehicles and each type', async () => {

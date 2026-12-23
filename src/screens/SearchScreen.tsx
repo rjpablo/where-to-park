@@ -615,6 +615,7 @@ export function SearchScreen() {
   const rateParam = firstParam(routeParams.rate);
   const freeParam = firstParam(routeParams.free);
   const evParam = firstParam(routeParams.ev);
+  const resParam = firstParam(routeParams.res);
   const fullParam = firstParam(routeParams.full);
   const closedParam = firstParam(routeParams.closed);
   const sortParam = firstParam(routeParams.sort);
@@ -669,6 +670,7 @@ export function SearchScreen() {
       rate: rateParam,
       free: freeParam,
       ev: evParam,
+      res: resParam,
       full: fullParam,
       closed: closedParam,
       sort: sortParam,
@@ -693,6 +695,12 @@ export function SearchScreen() {
     if (linked.evOnly !== undefined && linked.evOnly !== store.filters.evOnly) {
       next.evOnly = linked.evOnly;
     }
+    if (
+      linked.reservationsOnly !== undefined &&
+      linked.reservationsOnly !== store.filters.reservationsOnly
+    ) {
+      next.reservationsOnly = linked.reservationsOnly;
+    }
     if (linked.showFull !== undefined && linked.showFull !== store.filters.showFull) {
       next.showFull = linked.showFull;
     }
@@ -711,6 +719,7 @@ export function SearchScreen() {
     rateParam,
     freeParam,
     evParam,
+    resParam,
     fullParam,
     closedParam,
     sortParam,
@@ -729,6 +738,7 @@ export function SearchScreen() {
       r: params.r,
       v: params.v,
       rate: params.rate,
+      res: params.res,
       free: params.free,
       full: params.full,
       closed: params.closed,
@@ -1149,6 +1159,7 @@ export function SearchScreen() {
       filters.rateType,
       filters.freeOnly,
       filters.evOnly,
+      filters.reservationsOnly,
       filters.showFull,
       filters.includeClosed,
       fetchM,
@@ -1174,6 +1185,7 @@ export function SearchScreen() {
       rate_type: filters.rateType,
       free_only: filters.freeOnly,
       ev_only: filters.evOnly,
+      reservations_only: filters.reservationsOnly,
       show_full: filters.showFull,
       include_closed: filters.includeClosed,
       radius_km: filters.distanceKm,
@@ -1277,6 +1289,7 @@ export function SearchScreen() {
     rate: optionLabel(RATE_FILTER_OPTIONS, isRateType(filters.rateType) ? filters.rateType : null),
     freeOnly: filters.freeOnly,
     evOnly: filters.evOnly,
+    reservationsOnly: filters.reservationsOnly,
     showFull: filters.showFull,
     includeClosed: filters.includeClosed,
     distance: formatDistanceKm(filters.distanceKm),
@@ -1546,6 +1559,7 @@ export function SearchScreen() {
       rateType: filters.rateType,
       freeOnly: filters.freeOnly,
       evOnly: filters.evOnly,
+      reservationsOnly: filters.reservationsOnly,
       showFull: filters.showFull,
       includeClosed: filters.includeClosed,
       sortBy,
@@ -1776,6 +1790,7 @@ export function SearchScreen() {
                 >
                   {sheetFilterOrder({
                     rate: isRateType(filters.rateType),
+                    reservations: filters.reservationsOnly,
                     free: filters.freeOnly,
                     ev: filters.evOnly,
                     full: filters.showFull,
@@ -1832,6 +1847,37 @@ export function SearchScreen() {
                           }}
                           testID="filter-rate-type"
                         />
+                      );
+                    }
+                    if (key === 'reservations') {
+                      return (
+                        <TouchableOpacity
+                          key="reservations"
+                          style={[
+                            styles.filterChip,
+                            filters.reservationsOnly && styles.filterChipActive,
+                          ]}
+                          onPress={() => {
+                            const next = !filters.reservationsOnly;
+                            setFilters({ reservationsOnly: next });
+                            logActivity('search_filter_change', {
+                              source: 'search',
+                              metadata: { filter: 'reservations_only', value: next },
+                            });
+                          }}
+                          accessibilityState={{ selected: filters.reservationsOnly }}
+                          accessibilityLabel="Reservations allowed"
+                          testID="filter-reservations"
+                        >
+                          <Text
+                            style={[
+                              styles.filterChipText,
+                              filters.reservationsOnly && styles.filterChipTextOn,
+                            ]}
+                          >
+                            Reservations allowed
+                          </Text>
+                        </TouchableOpacity>
                       );
                     }
                     if (key === 'free') {

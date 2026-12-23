@@ -124,7 +124,7 @@ test('a share link carries the centre, name, radius, filters and sort', () => {
   const url = buildSearchShareUrl(ORIGIN, makati);
   assert.equal(
     url,
-    'https://parkaboo.expo.app/search?lat=14.55473&lng=121.02445&place=Makati%20City&r=2.5&v=suv&rate=hourly&free=1&ev=0&full=0&sort=price'
+    'https://parkaboo.expo.app/search?lat=14.55473&lng=121.02445&place=Makati%20City&r=2.5&v=suv&rate=hourly&res=0&free=1&ev=0&full=0&sort=price'
   );
   const parsed = new URL(url);
   assert.equal(parsed.pathname, '/search');
@@ -136,9 +136,25 @@ test('a share link carries the centre, name, radius, filters and sort', () => {
     rateType: 'hourly',
     freeOnly: true,
     evOnly: false,
+    reservationsOnly: false,
     showFull: false,
     sortBy: 'price',
   });
+});
+
+test('Reservations allowed round-trips in a share link; old links without res leave it alone', () => {
+  const url = buildSearchShareUrl(ORIGIN, { ...makati, reservationsOnly: true });
+  assert.match(url, /&res=1&/);
+  const q = Object.fromEntries(new URL(url).searchParams);
+  assert.equal(parseSearchLinkFilters(q).reservationsOnly, true);
+  assert.equal(parseSearchLinkFilters({ res: '0' }).reservationsOnly, false);
+  assert.equal(parseSearchLinkFilters({ res: 'maybe' }).reservationsOnly, undefined);
+  assert.equal(parseSearchLinkFilters({ free: '1' }).reservationsOnly, undefined);
+  assert.notEqual(
+    searchLinkFiltersKey({ reservationsOnly: true }),
+    searchLinkFiltersKey({ reservationsOnly: false })
+  );
+  assert.equal(forwardSearchParams({ lat: '14.5', lng: '121', res: '1' })?.res, '1');
 });
 
 test('EV chargers (PAD-9) round-trip in a share link; old links without ev leave it alone', () => {

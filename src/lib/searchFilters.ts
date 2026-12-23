@@ -12,6 +12,8 @@ export type SearchFilters = {
   freeOnly: boolean;
   /** PAD-9: only listings with EV chargers. */
   evOnly: boolean;
+  /** Only listings that allow reservation requests. */
+  reservationsOnly: boolean;
   /** Only show results within this distance of the search origin. */
   distanceKm: number;
 };
@@ -25,6 +27,7 @@ export function searchFilterParams(filters: SearchFilters) {
     p_free_only: filters.freeOnly,
     p_ev_only: filters.evOnly,
     p_include_closed: filters.includeClosed,
+    p_reservations_only: filters.reservationsOnly,
   };
 }
 
@@ -80,7 +83,15 @@ export function filterSummaryOpacity(
   return Math.min(1, Math.max(0, (offsetY - start) / span));
 }
 
-export const SHEET_FILTERS = ['vehicle', 'rate', 'ev', 'free', 'full', 'closed'] as const;
+export const SHEET_FILTERS = [
+  'vehicle',
+  'rate',
+  'reservations',
+  'ev',
+  'free',
+  'full',
+  'closed',
+] as const;
 export type SheetFilter = (typeof SHEET_FILTERS)[number];
 
 /**
@@ -89,12 +100,20 @@ export type SheetFilter = (typeof SHEET_FILTERS)[number];
  */
 export function sheetFilterOrder(active: {
   rate: boolean;
+  reservations?: boolean;
   free: boolean;
   ev: boolean;
   full: boolean;
   closed?: boolean;
 }): SheetFilter[] {
-  const rest: Exclude<SheetFilter, 'vehicle'>[] = ['rate', 'ev', 'free', 'full', 'closed'];
+  const rest: Exclude<SheetFilter, 'vehicle'>[] = [
+    'rate',
+    'reservations',
+    'ev',
+    'free',
+    'full',
+    'closed',
+  ];
   return [
     'vehicle',
     ...rest.filter((key) => Boolean(active[key])),
@@ -113,6 +132,7 @@ export function readonlyFilterSummary(input: {
   rate: string;
   freeOnly: boolean;
   evOnly: boolean;
+  reservationsOnly?: boolean;
   showFull: boolean;
   includeClosed?: boolean;
   distance: string;
@@ -121,6 +141,7 @@ export function readonlyFilterSummary(input: {
   sort: string;
 }): string {
   const parts = [input.vehicle, input.rate];
+  if (input.reservationsOnly) parts.push('Reservations allowed');
   if (input.freeOnly) parts.push('Free parking');
   if (input.evOnly) parts.push('EV chargers');
   if (input.showFull) parts.push('Show Full');
