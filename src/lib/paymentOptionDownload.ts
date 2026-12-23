@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library';
+import { qrSaveNeedsLibraryPermission } from './mediaAccess';
 
 /** Save a payment option QR code to the device, or download it on the web. */
 export async function downloadPaymentOptionQr(url: string, filename: string): Promise<void> {
@@ -21,9 +22,11 @@ export async function downloadPaymentOptionQr(url: string, filename: string): Pr
   if (!folder) throw new Error('Could not download the QR code.');
   const dest = `${folder}${filename}`;
   const downloaded = await FileSystem.downloadAsync(url, dest);
-  const permission = await MediaLibrary.requestPermissionsAsync(true);
-  if (!permission.granted) {
-    throw new Error('Photo library permission is required to save the QR code.');
+  if (qrSaveNeedsLibraryPermission(Platform.OS, Platform.Version)) {
+    const permission = await MediaLibrary.requestPermissionsAsync(true);
+    if (!permission.granted) {
+      throw new Error('Photo library permission is required to save the QR code.');
+    }
   }
   await MediaLibrary.saveToLibraryAsync(downloaded.uri);
 }
