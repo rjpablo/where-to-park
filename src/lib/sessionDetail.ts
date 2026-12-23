@@ -33,6 +33,13 @@ export function showReservationValidUntil(
   return isReservation === true && !!validUntil;
 }
 
+/** Under Amount due while the stay is still a reservation. */
+export function reservationParkingFeeNote(
+  reservation: boolean | null | undefined
+): string | null {
+  return reservation === true ? 'Parking fee will be added upon check-in' : null;
+}
+
 export function sessionUserLabel(name: string | null | undefined, walkIn: boolean): string {
   const trimmed = name?.trim();
   if (trimmed) return trimmed;

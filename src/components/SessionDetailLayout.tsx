@@ -22,10 +22,14 @@ const STATUS_COLOR: Record<SessionStatusTone, string> = {
 export function AmountDueBlock({
   amount,
   running = false,
+  note,
+  noteTestID = 'session-parking-fee-note',
   testID = 'session-amount-due',
 }: {
   amount: unknown;
   running?: boolean;
+  note?: string | null;
+  noteTestID?: string;
   testID?: string;
 }) {
   return (
@@ -40,6 +44,11 @@ export function AmountDueBlock({
       {running ? (
         <Text style={styles.runningLabel} testID="session-running">
           (running)
+        </Text>
+      ) : null}
+      {note ? (
+        <Text style={styles.amountDueNote} testID={noteTestID}>
+          {note}
         </Text>
       ) : null}
     </View>
@@ -238,6 +247,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
     marginTop: 2,
+  },
+  amountDueNote: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.text.secondary,
+    textAlign: 'center',
+    marginTop: theme.spacing.sm,
   },
   statusBlock: {
     alignItems: 'center',

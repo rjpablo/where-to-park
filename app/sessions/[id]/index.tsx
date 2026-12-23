@@ -41,6 +41,7 @@ import {
   reservationFeeListedInCharges,
   runningAmountLabel,
   driverStayInstruction,
+  reservationParkingFeeNote,
   sessionAmountDue,
   sessionAppliedRateLabel,
   sessionDetailInfoTitle,
@@ -267,7 +268,13 @@ export default function DriverSessionScreen() {
         />
       }
     >
-      <AmountDueBlock amount={amountDue} running={running} testID="driver-session-amount-due" />
+      <AmountDueBlock
+        amount={amountDue}
+        running={running}
+        note={reservationParkingFeeNote(reservation)}
+        noteTestID="driver-session-parking-fee-note"
+        testID="driver-session-amount-due"
+      />
       <StatusBlock
         value={STATUS[kind]}
         tone={sessionStatusTone({

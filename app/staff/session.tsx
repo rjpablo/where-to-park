@@ -57,6 +57,7 @@ import {
   appliedRateCard,
   appliedRateLabel,
   reservationFeeListedInCharges,
+  reservationParkingFeeNote,
   runningAmountLabel,
   sessionAmountDue,
   sessionAppliedRateLabel,
@@ -515,7 +516,11 @@ export default function SessionScreen() {
         />
       }
     >
-      <AmountDueBlock amount={amountDue} running={running} />
+      <AmountDueBlock
+        amount={amountDue}
+        running={running}
+        note={reservationParkingFeeNote(reservation)}
+      />
       <StatusBlock
         value={statusLabel}
         tone={sessionStatusTone({

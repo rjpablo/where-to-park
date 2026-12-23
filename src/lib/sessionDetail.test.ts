@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   paymentProofPath,
   reservationFeeListedInCharges,
+  reservationParkingFeeNote,
   appliedRateLabel,
   runningAmountLabel,
   sessionAmountDue,
@@ -45,6 +46,12 @@ test('valid until shows only for a reservation that has one', () => {
   assert.equal(showReservationValidUntil(true, '2026-12-22T07:25:00Z'), true);
   assert.equal(showReservationValidUntil(false, '2026-12-22T07:25:00Z'), false);
   assert.equal(showReservationValidUntil(true, null), false);
+});
+
+test('parking fee note shows under Amount due until the reservation is converted', () => {
+  assert.equal(reservationParkingFeeNote(true), 'Parking fee will be added upon check-in');
+  assert.equal(reservationParkingFeeNote(false), null);
+  assert.equal(reservationParkingFeeNote(null), null);
 });
 
 test('user label prefers the name, then Walk-in or Driver', () => {
