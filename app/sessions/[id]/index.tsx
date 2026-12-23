@@ -52,6 +52,10 @@ import {
   sessionUserLabel,
   showReservationValidUntil,
 } from '../../../src/lib/sessionDetail';
+import {
+  unpaidReleaseClockParts,
+  type UnpaidReleaseClockTone,
+} from '../../../src/lib/unpaidReleaseClock';
 import { VEHICLE_TYPE_LABELS, type VehicleType } from '../../../src/lib/searchFilters';
 import { supabase } from '../../../src/lib/supabase';
 import { theme } from '../../../src/lib/theme';
@@ -59,6 +63,12 @@ import { paymentsDisplay, paymentsToggleLabel } from '../../../src/lib/walkIn';
 import { showToast } from '../../../src/stores/toastStore';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { formatLocalDateTime, formatPeso } from '../../../src/utils/formatters';
+
+function clockToneStyle(tone: UnpaidReleaseClockTone) {
+  if (tone === 'danger') return { color: theme.colors.danger };
+  if (tone === 'warning') return { color: theme.colors.warning };
+  return null;
+}
 
 const STATUS: Record<DriverSessionKind, string> = {
   waiting: 'For approval',
@@ -87,6 +97,7 @@ export default function DriverSessionScreen() {
   const [cancelOpen, setCancelOpen] = React.useState(false);
   const [showPayments, setShowPayments] = React.useState(false);
   const [priceOpen, setPriceOpen] = React.useState(false);
+  const [now, setNow] = React.useState(() => Date.now());
   const [feesOpen, setFeesOpen] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
 
@@ -155,6 +166,11 @@ export default function DriverSessionScreen() {
       load();
     }, [load])
   );
+
+  React.useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const cancel = async () => {
     setCancelling(true);
@@ -233,6 +249,10 @@ export default function DriverSessionScreen() {
         : kind === 'payment_submitted'
           ? 'driver-session-wait-copy'
           : 'driver-session-valid-copy';
+  const releaseClock =
+    kind === 'approved' && !row.payment_submitted_at
+      ? unpaidReleaseClockParts(row.payment_due_at, now)
+      : null;
 
   return (
     <ScrollView
@@ -264,6 +284,18 @@ export default function DriverSessionScreen() {
         }
         testID="driver-session-status"
       />
+      {releaseClock ? (
+        <Text
+          style={[styles.releaseClock, clockToneStyle(releaseClock.tone)]}
+          testID="driver-session-release-clock"
+        >
+          {releaseClock.prefix}
+          <Text style={[styles.releaseClockTime, clockToneStyle(releaseClock.tone)]}>
+            {releaseClock.time}
+          </Text>
+          {releaseClock.suffix}
+        </Text>
+      ) : null}
 
       <DetailSection title="Computation" testID="driver-session-computation">
         {(() => {
@@ -500,6 +532,20 @@ const styles = StyleSheet.create({
     ...theme.typography.bodySmall,
     color: theme.colors.text.secondary,
     marginTop: theme.spacing.md,
+  },
+  releaseClock: {
+    ...theme.typography.body,
+    color: theme.colors.text.primary,
+    textAlign: 'center',
+    marginHorizontal: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
+  releaseClockTime: {
+    ...theme.typography.body,
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '700',
+    color: theme.colors.text.primary,
   },
   error: {
     ...theme.typography.bodySmall,

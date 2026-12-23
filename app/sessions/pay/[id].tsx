@@ -26,6 +26,7 @@ import {
   UNPAID_WINDOW_EXPIRED_NOTE,
   unpaidPaymentWindowExpired,
   unpaidReleaseClockParts,
+  type UnpaidReleaseClockTone,
 } from '../../../src/lib/unpaidReleaseClock';
 import { paymentOptionQrUrl, uploadPaymentReceipt } from '../../../src/lib/storageUpload';
 import { supabase } from '../../../src/lib/supabase';
@@ -34,6 +35,12 @@ import { showToast } from '../../../src/stores/toastStore';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { formatLocalDateTime, formatPeso } from '../../../src/utils/formatters';
 import { pickProcessedImage, type ProcessedImage } from '../../../src/utils/processImage';
+
+function clockToneStyle(tone: UnpaidReleaseClockTone) {
+  if (tone === 'danger') return { color: theme.colors.danger };
+  if (tone === 'warning') return { color: theme.colors.warning };
+  return null;
+}
 
 type SessionRow = {
   id: string;
@@ -196,9 +203,12 @@ export default function MakePaymentScreen() {
         <>
       <Text style={styles.feeNote}>NOTE: This reservation fee is non-refundable.</Text>
       {clock ? (
-        <Text style={styles.releaseClock} testID="make-payment-release-clock">
+        <Text
+          style={[styles.releaseClock, clockToneStyle(clock.tone)]}
+          testID="make-payment-release-clock"
+        >
           {clock.prefix}
-          <Text style={styles.releaseClockTime}>{clock.time}</Text>
+          <Text style={[styles.releaseClockTime, clockToneStyle(clock.tone)]}>{clock.time}</Text>
           {clock.suffix}
         </Text>
       ) : null}

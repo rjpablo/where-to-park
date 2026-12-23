@@ -9,11 +9,21 @@ export function unpaidReleaseSeconds(
   return Math.max(0, Math.floor((due - now) / 1000));
 }
 
+export type UnpaidReleaseClockTone = 'normal' | 'warning' | 'danger';
+
 export type UnpaidReleaseClockParts = {
   prefix: string;
   time: string;
   suffix: string;
+  tone: UnpaidReleaseClockTone;
 };
+
+/** Orange under one minute, red under 10 seconds. */
+export function unpaidReleaseClockTone(totalSeconds: number): UnpaidReleaseClockTone {
+  if (totalSeconds < 10) return 'danger';
+  if (totalSeconds < 60) return 'warning';
+  return 'normal';
+}
 
 /** Countdown copy, with the time kept separate so the screen can bold only that. */
 export function unpaidReleaseClockParts(
@@ -22,11 +32,13 @@ export function unpaidReleaseClockParts(
 ): UnpaidReleaseClockParts | null {
   const totalSeconds = unpaidReleaseSeconds(dueAt, now);
   if (totalSeconds == null || totalSeconds < 1) return null;
+  const tone = unpaidReleaseClockTone(totalSeconds);
   if (totalSeconds < 60) {
     return {
       prefix: 'Your spot will be released if unpaid in ',
       time: `${totalSeconds}s`,
       suffix: '.',
+      tone,
     };
   }
   const minutes = Math.floor(totalSeconds / 60);
@@ -35,6 +47,7 @@ export function unpaidReleaseClockParts(
     prefix: 'Your spot will be released in ',
     time: `${minutes}:${seconds}`,
     suffix: '',
+    tone,
   };
 }
 
