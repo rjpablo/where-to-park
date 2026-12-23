@@ -226,6 +226,8 @@ const styles = StyleSheet.create({
   },
   amountDueValue: {
     ...theme.typography.h1,
+    fontSize: 64,
+    lineHeight: 80,
     color: theme.colors.primary,
     textAlign: 'center',
     marginTop: theme.spacing.xs,
