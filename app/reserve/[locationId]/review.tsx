@@ -11,6 +11,7 @@ import {
   reservationErrorMessage,
   reservationAfterSubmitNav,
   reservationRateLine,
+  reservationStartLabel,
 } from '../../../src/lib/reservations';
 import {
   VEHICLE_TYPE_LABELS,
@@ -187,22 +188,34 @@ export default function ReserveReviewScreen() {
       testID="reserve-review-ready"
     >
       <Text style={styles.pageTitle}>Review details</Text>
-      <Text style={styles.reviewLine}>{locationName}</Text>
       <Text style={styles.reviewLine}>
+        <Text style={styles.reviewLabel}>Location: </Text>
+        {locationName}
+      </Text>
+      <Text style={styles.reviewLine}>
+        <Text style={styles.reviewLabel}>Vehicle: </Text>
         {VEHICLE_TYPE_LABELS[vehicleType as VehicleType] || vehicleType} · {plate}
       </Text>
       <Text style={styles.reviewLine}>
-        Start: {startNow ? 'Now' : startAt ? formatLocalDateTime(startAt) : '—'}
+        <Text style={styles.reviewLabel}>Start: </Text>
+        {reservationStartLabel(startNow, startAt ? formatLocalDateTime(startAt) : null)}
       </Text>
-      <Text style={styles.reviewLine}>End: {endAt ? formatLocalDateTime(endAt) : 'Not set'}</Text>
-      {reservationFee != null ? (
-        <Text style={styles.reviewLine}>Reservation fee: {formatPeso(reservationFee)}</Text>
-      ) : null}
+      <Text style={styles.reviewLine}>
+        <Text style={styles.reviewLabel}>End: </Text>
+        {endAt ? formatLocalDateTime(endAt) : 'Not set'}
+      </Text>
       {endAt ? (
         <PlannedPrice price={quote} alwaysOpen testID="reserve-review-price" />
       ) : rateLine ? (
         <Text style={styles.reviewLine} testID="reserve-review-rate">
-          Rate: {rateLine}
+          <Text style={styles.reviewLabel}>Rate: </Text>
+          {rateLine}
+        </Text>
+      ) : null}
+      {reservationFee != null ? (
+        <Text style={styles.reviewLine}>
+          <Text style={styles.reviewLabel}>Reservation fee: </Text>
+          {formatPeso(reservationFee)}
         </Text>
       ) : null}
       <Text style={styles.reviewNote}>
@@ -211,20 +224,22 @@ export default function ReserveReviewScreen() {
           : 'The reservation fee is paid online after the reservation is approved. The rest is paid at the parking location.'}
       </Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Button
-        title={sessionId ? 'Save changes' : 'Request reservation'}
-        onPress={submit}
-        loading={saving}
-        disabled={!!error}
-        testID="reserve-submit"
-      />
-      <Button
-        title="Back"
-        variant="outline"
-        onPress={() => router.back()}
-        disabled={saving}
-        testID="reserve-review-back"
-      />
+      <View style={styles.actions}>
+        <Button
+          title={sessionId ? 'Save changes' : 'Request reservation'}
+          onPress={submit}
+          loading={saving}
+          disabled={!!error}
+          testID="reserve-submit"
+        />
+        <Button
+          title="Back"
+          variant="outline"
+          onPress={() => router.back()}
+          disabled={saving}
+          testID="reserve-review-back"
+        />
+      </View>
     </ScrollView>
   );
 }
@@ -247,6 +262,8 @@ const styles = StyleSheet.create({
     color: theme.colors.text.primary,
     marginTop: theme.spacing.xs,
   },
+  reviewLabel: { fontWeight: '700' },
+  actions: { gap: theme.spacing.sm },
   reviewNote: {
     ...theme.typography.bodySmall,
     color: theme.colors.text.secondary,

@@ -11,6 +11,7 @@ import {
   reservationDriverNote,
   reservationNoteError,
   reservationRateLine,
+  reservationStartLabel,
   reservationsAllowed,
   reservationsDisabledNote,
   savedVehicleNoPlateError,
@@ -20,6 +21,12 @@ import {
 const now = Date.parse('2026-11-09T00:00:00Z');
 const future = '2026-11-10T00:00:00Z';
 const past = '2026-11-08T00:00:00Z';
+
+test('an ASAP reservation start is labeled ASAP', () => {
+  assert.equal(reservationStartLabel(true, '23 Dec 2026, 8:00 AM'), 'ASAP');
+  assert.equal(reservationStartLabel(false, '23 Dec 2026, 8:00 AM'), '23 Dec 2026, 8:00 AM');
+  assert.equal(reservationStartLabel(false, null), '—');
+});
 
 test('reservations are allowed only when the policy says so', () => {
   assert.equal(reservationsAllowed(null), false);
@@ -268,11 +275,11 @@ test('a reservation with no stay total shows the rate name and amounts', () => {
       first_amount: 50,
       succeeding_hourly_amount: 20,
     }),
-    'Regular Rate · ₱50 first 3h, then ₱20/h'
+    'Regular Rate (₱50 first 3h, then ₱20/h)'
   );
   assert.equal(
     reservationRateLine({ rate_name: 'Hourly', rate_type: 'hourly', hourly_amount: 40 }),
-    'Hourly · ₱40/h'
+    'Hourly (₱40/h)'
   );
   assert.equal(reservationRateLine({ rate_name: 'Regular Rate' }), 'Regular Rate');
   assert.equal(reservationRateLine(null), null);

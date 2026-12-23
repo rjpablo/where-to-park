@@ -1,6 +1,17 @@
 /** Dropdown value for typing a vehicle instead of picking a saved one. */
 export const INPUT_VEHICLE = 'input';
 
+/** Schedule label when the reservation starts as soon as possible. */
+export const RESERVATION_ASAP_LABEL = 'ASAP';
+
+export function reservationStartLabel(
+  startAsap: boolean,
+  formattedStart: string | null | undefined
+): string {
+  if (startAsap) return RESERVATION_ASAP_LABEL;
+  return formattedStart || '—';
+}
+
 export type DriverSessionKind =
   | 'waiting'
   | 'approved'
@@ -321,7 +332,7 @@ export function reservationRateLine(price: unknown): string | null {
       detail = 'Free';
       break;
   }
-  if (name && detail) return `${name} · ${detail}`;
+  if (name && detail) return `${name} (${detail})`;
   return name || detail || null;
 }
 

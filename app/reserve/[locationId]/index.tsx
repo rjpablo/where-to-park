@@ -77,7 +77,7 @@ export default function ReserveScreen() {
   const [startTime, setStartTime] = React.useState('');
   const [endDate, setEndDate] = React.useState('');
   const [endTime, setEndTime] = React.useState('');
-  const [startNow, setStartNow] = React.useState(false);
+  const [startNow, setStartNow] = React.useState(true);
   const [endRequired, setEndRequired] = React.useState(false);
   const [reservationFee, setReservationFee] = React.useState<number | null>(null);
   const [locked, setLocked] = React.useState<string | null>(null);
@@ -417,7 +417,7 @@ export default function ReserveScreen() {
           testID="reserve-now"
         >
           <Text style={styles.checkMark}>{startNow ? '☑' : '☐'}</Text>
-          <Text style={styles.checkLabel}>Now</Text>
+          <Text style={styles.checkLabel}>ASAP</Text>
         </TouchableOpacity>
         {startNow ? null : (
           <>
@@ -461,11 +461,6 @@ export default function ReserveScreen() {
         </View>
       </View>
 
-      {reservationFee != null ? (
-        <Text style={styles.feeLine} testID="reserve-fee">
-          Reservation fee: {formatPeso(reservationFee)}
-        </Text>
-      ) : null}
       {endAt ? (
         <PlannedPrice
           price={blocker ? null : quote}
@@ -474,9 +469,24 @@ export default function ReserveScreen() {
           testID="reserve-price"
         />
       ) : rateLine ? (
-        <Text style={styles.feeLine} testID="reserve-rate">
-          Rate: {rateLine}
-        </Text>
+        <>
+          <Text style={styles.sectionTitle}>Rate</Text>
+          <View style={styles.nested}>
+            <Text style={styles.feeLine} testID="reserve-rate">
+              {rateLine}
+            </Text>
+          </View>
+        </>
+      ) : null}
+      {reservationFee != null ? (
+        <>
+          <Text style={styles.sectionTitle}>Reservation fee</Text>
+          <View style={styles.nested}>
+            <Text style={styles.feeLine} testID="reserve-fee">
+              {formatPeso(reservationFee)} (paid before check-in)
+            </Text>
+          </View>
+        </>
       ) : null}
       {blocker && blocker !== noPlateError ? (
         <Text style={styles.error} testID="reserve-block">
@@ -567,7 +577,6 @@ const styles = StyleSheet.create({
   feeLine: {
     ...theme.typography.body,
     color: theme.colors.text.primary,
-    marginTop: theme.spacing.md,
   },
   reviewButton: { marginTop: theme.spacing.lg },
   timeField: { flex: 1 },

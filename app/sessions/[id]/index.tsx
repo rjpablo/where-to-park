@@ -378,7 +378,7 @@ export default function DriverSessionScreen() {
         {hideStartsNow ? null : (
           <InfoLine
             label="Start"
-            value={row.start_asap ? 'Now' : formatLocalDateTime(row.started_at)}
+            value={row.start_asap ? 'ASAP' : formatLocalDateTime(row.started_at)}
           />
         )}
         {row.end_at ? <InfoLine label="End" value={formatLocalDateTime(row.end_at)} /> : null}

@@ -70,7 +70,7 @@ Do not delete a row when it ships. Change its status. [spec.md](spec.md) is the 
 
 | Status | Feature                                                                                                                                        |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🟢     | Driver requests a spot: the header is the listing name and the page heading is Reserve a spot. Vehicle and Schedule group their fields. A saved vehicle with no plate shows a note under the vehicle preview. Rate details, the fee, and Review details on its own screen before sending |
+| 🟢     | Driver requests a spot: the header is the listing name and the page heading is Reserve a spot. Vehicle and Schedule group their fields. ASAP is checked by default. A saved vehicle with no plate shows a note under the vehicle preview. Rate and Reservation fee use the same heading style, with the fee below the rate. The rate amount is in parentheses after the rate name. The fee amount is followed by (paid before check-in). Review details labels Location and Vehicle, puts the fee below Rate, bolds the labels, and leaves a gap between the two buttons |
 | 🟢     | Operator note for drivers, only while reservation requests are on. After a request it is an alert, and it is posted in the listing chat        |
 | 🟢     | Reservation fee, unpaid window, validity, Require end, and skip approval, only while reservation requests are on. Free parking cannot take requests |
 | 🟢     | The stay goes to Main when that area accepts the vehicle, otherwise the next area that does                                                    |

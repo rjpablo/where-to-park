@@ -713,7 +713,7 @@ export default function SessionScreen() {
         {hideStartsNow ? null : (
           <InfoLine
             label="Start"
-            value={s.start_asap ? 'Now' : formatLocalDateTime(s.started_at)}
+            value={s.start_asap ? 'ASAP' : formatLocalDateTime(s.started_at)}
           />
         )}
         {s.end_at ? <InfoLine label="End" value={formatLocalDateTime(s.end_at)} /> : null}
