@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import Head from 'expo-router/head';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/Button';
 import { AvailabilityBadge } from '../../src/components/AvailabilityBadge';
@@ -102,6 +103,16 @@ import { useBannerSlot } from '../../src/hooks/useBannerSlot';
 import { AdBanner } from '../../src/components/AdBanner';
 import { Avatar } from '../../src/components/Avatar';
 import { loadShortcuts, useShortcutsStore } from '../../src/stores/shortcutsStore';
+import {
+  buildListingShareUrl,
+  listingSeo,
+  parseListingId,
+} from '../../src/lib/listingLink';
+import { shareLink } from '../../src/utils/shareLink';
+import webHost from '../../web-host.json';
+
+/** The public site: shared listing links and the canonical address use it. */
+const SITE_ORIGIN = `https://${webHost.hosts[0]}`;
 
 const GRID_GAP = 4;
 
@@ -348,8 +359,10 @@ export default function LocationDetailScreen() {
   );
 
   const loadLocation = async () => {
-    if (!id) {
-      setError('No listing ID provided');
+    const listingId = parseListingId(id);
+    if (!listingId) {
+      setLocation(null);
+      setError(null);
       setLoading(false);
       return;
     }
@@ -373,7 +386,7 @@ export default function LocationDetailScreen() {
           location_rating_stats(review_count, avg_rating)
         `
         )
-        .eq('id', id)
+        .eq('id', listingId)
         .is('deleted_at', null)
         .maybeSingle();
 
@@ -384,10 +397,10 @@ export default function LocationDetailScreen() {
         .select(
           'id, source, storage_path, review_id, source_rank, cover_rank, sort_order, created_at'
         )
-        .eq('location_id', id);
+        .eq('location_id', listingId);
       setCollection(photoError ? null : collectionImages(photoRows, collectionUrl));
       const { data: ownerRow } = data
-        ? await supabase.rpc('listing_owner', { p_location_id: id })
+        ? await supabase.rpc('listing_owner', { p_location_id: listingId })
         : { data: null };
       setOwner(ownerRow ?? null);
       // Deleted (or never existing) listings: show 'Listing not found', not an error.
@@ -703,6 +716,16 @@ export default function LocationDetailScreen() {
     await openNavigation(navApp, { lat, lng, name: location?.name, locationId: location?.id });
   };
 
+  const seo = listingSeo(
+    SITE_ORIGIN,
+    location ? { id: String(location.id), name: location.name } : null
+  );
+  const shareListing = () => {
+    if (!location?.id) return;
+    const url = buildListingShareUrl(SITE_ORIGIN, String(location.id));
+    void shareLink(url, seo.title);
+  };
+
   const showActivitiesTab = canViewListingActivities(user?.is_admin, managesListing ? 'manager' : null);
   useEffect(() => {
     if (tab === 'activities' && !showActivitiesTab) setTab(DEFAULT_DETAIL_TAB);
@@ -784,6 +807,29 @@ export default function LocationDetailScreen() {
 
   return (
     <View style={styles.screen}>
+      {Platform.OS === 'web' ? (
+        <Head>
+          <title>{seo.title}</title>
+          <meta name="description" content={seo.description} />
+          <link rel="canonical" href={seo.canonical} />
+          <meta property="og:type" content="website" />
+          <meta property="og:site_name" content="Parkaboo" />
+          <meta property="og:title" content={seo.title} />
+          <meta property="og:description" content={seo.description} />
+          <meta property="og:url" content={seo.canonical} />
+          <meta property="og:image" content={seo.image} />
+          <meta property="og:image:secure_url" content={seo.image} />
+          <meta property="og:image:type" content="image/png" />
+          <meta property="og:image:width" content={String(seo.imageWidth)} />
+          <meta property="og:image:height" content={String(seo.imageHeight)} />
+          <meta property="og:image:alt" content={seo.imageAlt} />
+          <meta name="twitter:card" content="summary_large_image" />
+          <meta name="twitter:title" content={seo.title} />
+          <meta name="twitter:description" content={seo.description} />
+          <meta name="twitter:image" content={seo.image} />
+          <meta name="twitter:image:alt" content={seo.imageAlt} />
+        </Head>
+      ) : null}
       <ScrollView
         ref={scrollRef}
         style={styles.container}
@@ -911,6 +957,21 @@ export default function LocationDetailScreen() {
                 <Text style={[styles.actionChipText, hasShortcut && styles.actionChipTextOn]}>
                   {hasShortcut ? '★ Remove shortcut' : '☆ Add shortcut'}
                 </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.shareButton}
+                onPress={shareListing}
+                accessibilityRole="button"
+                accessibilityLabel="Share this listing"
+                hitSlop={8}
+                testID="listing-share"
+              >
+                <Ionicons
+                  name={Platform.OS === 'ios' ? 'share-outline' : 'share-social-outline'}
+                  size={18}
+                  color={theme.colors.primary}
+                />
+                <Text style={styles.shareText}>Share</Text>
               </TouchableOpacity>
             </View>
             {shortcutNotice ? (
@@ -1627,6 +1688,22 @@ const styles = StyleSheet.create({
     color: theme.colors.text.primary,
   },
   actionChipTextOn: { color: theme.colors.primary },
+  shareButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.borderRadius.full,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.background,
+  },
+  shareText: {
+    ...theme.typography.bodySmall,
+    color: theme.colors.primary,
+    fontWeight: '600',
+  },
   shortcutNotice: {
     ...theme.typography.bodySmall,
     color: theme.colors.text.secondary,

@@ -1,12 +1,18 @@
-# 🟧 Shared search links, App Links and search SEO
+# 🟧 Shared search and listing links, App Links and search SEO
 
 > 🟧 **Parkaboo rename (Dec 15):** the website moves to https://parkaboo.expo.app. `web-host.json` lists `parkaboo.expo.app` first and keeps `where-to-park.expo.app`, so builds verify App Links for both. The old host 301-redirects but still serves `/.well-known/assetlinks.json` directly for 1.1.4 installs. `wheretopark://` is unchanged. See [parkaboo-rename.md](./parkaboo-rename.md).
 
-Added for rj t212u. Code: `src/lib/searchLink.ts` (build and parse, SEO text),
+Added for rj t212u (search). Code: `src/lib/searchLink.ts` (build and parse, SEO text),
 `src/utils/shareLink.ts` (share sheet / clipboard), `src/screens/SearchScreen.tsx`
 (Share button, applying a link, `<Head>` tags), `public/index.html` (served defaults).
 App Links themselves were set up by rj in `aa27c85` / `3b732db` (see eas-build.md,
 "Replacing the web address").
+
+🟧 **Share a listing:** `src/lib/listingLink.ts` (build and parse, SEO text),
+`app/location/[id].tsx` (Share next to Add shortcut, `<Head>` tags on web). Uses the
+same `shareLink` helper. `/location` was already on the App Links path list in
+`src/lib/webLinks.js`, so no `intentFilters` / `associatedDomains` / `assetlinks.json`
+change is required.
 
 ## Link format
 
@@ -44,6 +50,25 @@ current instead of removed.)
 
 `wheretopark://search?lat=…&lng=…` (the app scheme) is handled by the same
 route, as is `/?lat=…&lng=…` (the home route forwards every param to `/search`).
+
+## 🟧 Listing link format
+
+```
+https://parkaboo.expo.app/location/<listing-uuid>
+```
+
+| Part | Meaning | Bad or missing |
+|---|---|---|
+| `<listing-uuid>` | The listing's `locations.id` | Listing details shows **Listing not found** (invalid UUID, deleted, or unknown id). No search is started. |
+
+Why a path id and not query params: `/location/[id]` is already the Expo Router
+screen and the App Links `/location` path prefix, so the share URL is the same
+address the app and the website already open. No new route or host claim.
+
+`wheretopark://location/<id>` is handled by the same screen. On the web, opening
+the link (or a cold start from an App Link) loads Listing details for that id.
+A missing or non-UUID id, and a deleted or unpublished listing the client cannot
+read, all show **Listing not found**.
 
 ## Opening on Android (App Links)
 
