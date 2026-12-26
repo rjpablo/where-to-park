@@ -57,6 +57,7 @@ import { LIVE_REFRESH_DEBOUNCE_MS } from '../../src/lib/liveAvailability';
 import { viewersLabel } from '../../src/lib/viewerPresence';
 import { parseGeogPoint } from '../../src/lib/geog';
 import { openNavigation } from '../../src/lib/openNavigation';
+import { handleAffiliateTap } from '../../src/lib/affiliateLinkOpen';
 import { listingViewSource } from '../../src/lib/activity';
 import { logActivity } from '../../src/lib/activityLog';
 import { ImageCarousel, type CarouselImage } from '../../src/components/ImageCarousel';
@@ -689,6 +690,8 @@ export default function LocationDetailScreen() {
   // place it's set), or the phone's default map app for guests / no choice.
   const navApp = preferredNavApp(user?.preferred_nav_app);
   const openNav = async () => {
+    const { skipMaps } = handleAffiliateTap('navigate');
+    if (skipMaps) return;
     const { lat, lng } = coords();
     if (location?.id) {
       logActivity('listing_navigate', {

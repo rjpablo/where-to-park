@@ -24,6 +24,7 @@ import {
   useBackendEnvironmentWarning,
 } from '../src/components/BackendEnvironmentRibbon';
 import { noteAppInstall } from '../src/lib/appInstallStorage';
+import { prepareAffiliateLink } from '../src/lib/affiliateLinkOpen';
 import { backFallback, type RouteParams } from '../src/lib/backFallback';
 import { theme } from '../src/lib/theme';
 
@@ -60,6 +61,7 @@ export default function RootLayout() {
     // PAD-17: read the map provider setting at startup (cached; MapLibre on error).
     void useMapProviderStore.getState().load();
     void noteAppInstall();
+    void prepareAffiliateLink();
   }, []);
 
   // Push permission is asked once someone is signed in; the token follows the account.

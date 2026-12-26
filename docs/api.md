@@ -637,3 +637,10 @@ Public broadcast channel (no sign-in needed). Event `changed`, payload `{ id: UU
 - `set_area_counts`: refuses only an increase in held/unavailable spaces beyond the free ones (`no_longer_available`, `available` ≥ 0). Lowering is always allowed.
 - Free-space values (`area_free`, `area_counted`, `free_spaces`, `counted_spaces`, `available_count`, `search_nearby`) are never negative. `area_occupied` is the real count and can exceed capacity.
 
+## Affiliate link (0154)
+
+- `get_affiliate_link_config()` (anon, authenticated) → `{ url, cooldown_minutes }`. `url` is null when none is saved. `cooldown_minutes` defaults to 5.
+- `admin_get_affiliate_link_settings()` (admin) → `{ url, cooldown_minutes, open_count, last_opened_at }`.
+- `admin_set_affiliate_link_url(p_url text)` (admin). Empty clears the link. A value must start with `http://` or `https://`.
+- `record_affiliate_link_open()` (anon, authenticated) increments the open count and stores the last opened time. Admins are refused.
+

@@ -71,6 +71,7 @@ import { etaText } from '../lib/listingEta';
 import { listingPoint } from '../lib/geog';
 import { navigateLabel, preferredNavApp } from '../lib/navigation';
 import { openNavigation } from '../lib/openNavigation';
+import { handleAffiliateTap } from '../lib/affiliateLinkOpen';
 import { logActivity } from '../lib/activityLog';
 import {
   MAX_DISTANCE_KM,
@@ -825,6 +826,7 @@ export function SearchScreen() {
   );
 
   const handlePinPress = (locationId: string) => {
+    handleAffiliateTap('listing');
     router.push(`/location/${locationId}?from=map_pin` as never);
   };
 
@@ -1402,7 +1404,10 @@ export function SearchScreen() {
       return (
       <TouchableOpacity
         style={styles.listItem}
-        onPress={() => router.push(`/location/${item.id}?from=list_row` as never)}
+        onPress={() => {
+          handleAffiliateTap('listing');
+          router.push(`/location/${item.id}?from=list_row` as never);
+        }}
       >
         <View style={styles.listItemHeader}>
           <Text style={styles.listItemTitle} numberOfLines={2}>
@@ -1525,6 +1530,8 @@ export function SearchScreen() {
               e?.stopPropagation?.();
               const point = listingPoint(item);
               if (point) {
+                const { skipMaps } = handleAffiliateTap('navigate');
+                if (skipMaps) return;
                 logActivity('listing_navigate', {
                   locationId: item.id,
                   source: 'list_navigate',

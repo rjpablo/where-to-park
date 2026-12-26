@@ -31,6 +31,12 @@ import {
 } from '../../src/lib/searchOnMove';
 import { parseMinAppVersion, parseMinAppVersionInput } from '../../src/lib/appVersion';
 import {
+  affiliateLastOpenedLabel,
+  affiliateOpenCountLabel,
+  parseAffiliateLinkUrl,
+} from '../../src/lib/affiliateLink';
+import { loadAffiliateLinkConfig } from '../../src/lib/affiliateLinkOpen';
+import {
   BACKEND_ENVIRONMENTS,
   parseBackendEnvironment,
   type BackendEnvironment,
@@ -97,6 +103,13 @@ export default function AdminSettingsScreen() {
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [deleteOption, setDeleteOption] = useState<PaymentOption | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [affiliateUrl, setAffiliateUrl] = useState('');
+  const [savedAffiliateUrl, setSavedAffiliateUrl] = useState<string | null>(null);
+  const [affiliateCount, setAffiliateCount] = useState(0);
+  const [affiliateLastOpened, setAffiliateLastOpened] = useState<string | null>(null);
+  const [affiliateLoaded, setAffiliateLoaded] = useState(false);
+  const [affiliateSaving, setAffiliateSaving] = useState(false);
+  const [affiliateError, setAffiliateError] = useState<string | null>(null);
   const { height: windowHeight } = useWindowDimensions();
 
   const loadBackend = React.useCallback(async () => {
@@ -212,6 +225,46 @@ export default function AdminSettingsScreen() {
       showToast(stored ? 'Saved' : 'Minimum app version cleared', 'success');
     }
     setMinSaving(false);
+  };
+
+  const loadAffiliate = React.useCallback(async () => {
+    setAffiliateLoaded(false);
+    setAffiliateError(null);
+    const { data, error: rpcError } = await supabase.rpc('admin_get_affiliate_link_settings');
+    if (rpcError || data?.error) {
+      setAffiliateError(rpcError?.message || String(data?.error) || 'Could not load the affiliate link');
+    } else {
+      const url = parseAffiliateLinkUrl(data?.url);
+      setSavedAffiliateUrl(url);
+      setAffiliateUrl(url ?? '');
+      setAffiliateCount(typeof data?.open_count === 'number' ? data.open_count : 0);
+      setAffiliateLastOpened(typeof data?.last_opened_at === 'string' ? data.last_opened_at : null);
+    }
+    setAffiliateLoaded(true);
+  }, []);
+
+  const saveAffiliate = async (raw: string) => {
+    const trimmed = raw.trim();
+    if (trimmed && !parseAffiliateLinkUrl(trimmed)) {
+      setAffiliateError('Enter a link that starts with http:// or https://');
+      return;
+    }
+    setAffiliateSaving(true);
+    setAffiliateError(null);
+    const { data, error: rpcError } = await supabase.rpc('admin_set_affiliate_link_url', {
+      p_url: trimmed,
+    });
+    if (rpcError || data?.error) {
+      setAffiliateError(rpcError?.message || String(data?.error));
+    } else {
+      const stored = parseAffiliateLinkUrl(data?.url);
+      setSavedAffiliateUrl(stored);
+      setAffiliateUrl(stored ?? '');
+      void loadAffiliateLinkConfig();
+      showToast(stored ? 'Saved' : 'Affiliate link cleared', 'success');
+      void loadAffiliate();
+    }
+    setAffiliateSaving(false);
   };
 
   const loadCenter = React.useCallback(async () => {
@@ -341,9 +394,11 @@ export default function AdminSettingsScreen() {
         void loadCenter();
         void loadLogging();
         void loadPaymentOptions();
+        void loadAffiliate();
       }
     }, [
       load,
+      loadAffiliate,
       loadBackend,
       loadCenter,
       loadLogging,
@@ -621,6 +676,57 @@ export default function AdminSettingsScreen() {
           disabled={minLoading || minSaving || (!savedMinVersion && minVersion.trim() === '')}
           style={styles.rowButton}
           testID="settings-min-version-clear"
+        />
+      </View>
+
+      <View style={styles.divider} />
+      <Text style={styles.sectionTitle}>Affiliate link</Text>
+      <Text style={styles.intro}>
+        After the first listing or Navigate tap, drivers and operators can open this link. Admins
+        never open it. Leave it empty to turn the link off.
+      </Text>
+      <Text style={styles.meta} testID="settings-affiliate-count">
+        {affiliateLoaded ? affiliateOpenCountLabel(affiliateCount) : 'Loading…'}
+      </Text>
+      <Text style={styles.meta} testID="settings-affiliate-last-opened">
+        {affiliateLoaded
+          ? `Last opened: ${affiliateLastOpenedLabel(affiliateLastOpened)}`
+          : 'Last opened: Loading…'}
+      </Text>
+      {affiliateError ? <Text style={styles.error}>{affiliateError}</Text> : null}
+      <Text style={styles.label}>Affiliate link</Text>
+      <TextInput
+        value={affiliateUrl}
+        onChangeText={setAffiliateUrl}
+        placeholder="https://"
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        editable={affiliateLoaded && !affiliateSaving}
+        style={styles.input}
+        accessibilityLabel="Affiliate link"
+        testID="settings-affiliate-url"
+      />
+      <View style={styles.row}>
+        <Button
+          title="Save"
+          onPress={() => void saveAffiliate(affiliateUrl)}
+          loading={affiliateSaving}
+          disabled={!affiliateLoaded}
+          style={styles.rowButton}
+          testID="settings-affiliate-save"
+        />
+        <Button
+          title="Clear"
+          variant="outline"
+          onPress={() => void saveAffiliate('')}
+          disabled={
+            !affiliateLoaded ||
+            affiliateSaving ||
+            (!savedAffiliateUrl && affiliateUrl.trim() === '')
+          }
+          style={styles.rowButton}
+          testID="settings-affiliate-clear"
         />
       </View>
 

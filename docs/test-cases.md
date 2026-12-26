@@ -126,6 +126,9 @@ Unit: `src/lib/listingHours.test.ts`, `src/lib/searchFilters.test.ts`, `src/lib/
 **SEARCH-35.** Turn on **Reservations allowed**, then Share. Open a link with `res=1`, one with `res=0`, and an old link without `res`. **Expect:** the chip sits after Rate type. With the chip on, the map and the list show only listings that allow reservation requests. The camera does not move. The share link has `res=1`. `res=1` turns the chip on, `res=0` off, and a link without `res` leaves it as it was. On the web the address bar updates when the chip changes.
 Unit: `src/lib/searchFilters.test.ts`, `src/lib/searchLink.test.ts`
 
+**SEARCH-36.** With an affiliate link saved, as a guest or driver tap a pin or a result card, then tap another pin, card, or Navigate. Repeat Navigate after that, then wait 5 minutes and tap again. Repeat as an admin. **Expect:** the first tap only opens the listing or maps. The next listing tap opens the affiliate link and still opens the listing. A Navigate tap that opens the affiliate link does not open maps. A later Navigate during the 5-minute wait opens maps. After 5 minutes, the next of those taps opens the affiliate link again. An admin never opens the affiliate link.
+Unit: `src/lib/affiliateLink.test.ts`
+
 **SEARCH-18.** Open `/search?lat=abc&lng=1`, `/search?v=spaceship&lat=14.55&lng=121.02`, and `wheretopark://search?lat=14.55&lng=121.02`. **Expect:** the first opens Find Parking as usual (device location); the second searches that point with the screen's own vehicle filter; the third opens the app on that search.
 Unit: `src/lib/searchLink.test.ts`
 
@@ -171,8 +174,8 @@ Unit: `src/lib/overnight.test.ts`
 **LISTING-05.** Open a listing that allows reservation requests, then one that does not. **Expect:** the first shows Reserve a spot as an outline button under Navigate. On About, the second says reservations are not allowed.
 Unit: `src/lib/reservations.test.ts`
 
-**LISTING-06.** Tap Navigate in the header. **Expect:** the button has a navigate icon and sits with Open Chat. The chosen maps app opens for that pin.
-Unit: `src/lib/navigation.test.ts`
+**LISTING-06.** Tap Navigate in the header. **Expect:** the button has a navigate icon and sits with Open Chat. The chosen maps app opens for that pin. When the affiliate link is due, Navigate opens that link and does not open maps.
+Unit: `src/lib/navigation.test.ts`, `src/lib/affiliateLink.test.ts`
 
 **LISTING-07.** As a guest, look for Report listing and Open Chat. **Expect:** Report listing is absent until sign-in. A signed-in driver sees it at the bottom of the tabs, and the form opens in a sheet. The listing's owner, managers, and staff do not see it. Staff assigned only to other listings still do. Open Chat is in the header with Navigate and opens that listing's thread, asking for sign-in when needed.
 Unit: `src/lib/listingReport.test.ts`
@@ -511,6 +514,9 @@ Unit: `src/lib/backendEnvironment.test.ts`
 
 **ADMIN-12.** On System Settings, open Payment Options, tap **+ Add**, fill Type, Account Name, Account No, and QR Code, and submit. **Expect:** every field is required. Type is GCash or Maya. Account No accepts digits. After submit, System Settings lists the new option with those fields and a small QR thumbnail. Tapping the thumbnail opens it fullscreen. Edit updates the option. Delete asks for confirmation, then removes it.
 Unit: `src/lib/paymentOptions.test.ts`
+
+**ADMIN-13.** On System Settings, save an affiliate link, then clear it. **Expect:** the field accepts a link that starts with http:// or https://. Save stores it. The screen shows how many times the link was opened and the last time it was opened, or that it has not been opened yet. Clear empties the field and turns the link off. A bad link is refused.
+Unit: `src/lib/affiliateLink.test.ts`
 
 **ADMIN-09.** On System Settings, look at Activity logging, open it, turn one type off, then turn it back on. **Expect:** the screen shows how many of the types are on, such as 25 of 25 enabled, in the normal text style. The edit icon opens a sheet. The switches are in alphabetical order. Turning one off stops new rows of that type and removes it from the Recent Log activity menu. The other types stay in the menu and are still recorded. Turning it back on records it again and returns it to the menu. The count on System Settings changes with the switch.
 Unit: `src/lib/activityLogging.test.ts`
