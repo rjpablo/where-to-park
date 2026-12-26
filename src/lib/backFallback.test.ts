@@ -174,4 +174,6 @@ test('area screens go back to Areas / the same area (rj t139u)', () => {
 test('admin activity routes fall back cleanly', () => {
   assert.equal(backFallback('admin/activity/index'), '/search');
   assert.equal(backFallback('admin/activity/[locationId]'), '/admin/activity');
+  assert.equal(backFallback('admin/user/[userId]'), '/admin/activity');
+  assert.equal(backFallback('admin/guest/[deviceId]'), '/admin/activity');
 });

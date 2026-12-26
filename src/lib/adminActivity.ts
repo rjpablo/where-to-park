@@ -28,6 +28,84 @@ export const ACTOR_KIND_OPTIONS: DropdownOption<ActivityActorKind>[] = [
   { value: 'guest', label: 'Guests' },
 ];
 
+export type ActivityRangePreset = 'today' | 'yesterday' | 'last7' | 'month' | 'custom';
+
+/** Activity date menus start on Today, in Philippine time. */
+export const DEFAULT_ACTIVITY_RANGE: ActivityRangePreset = 'today';
+
+export const ACTIVITY_RANGE_PRESETS: { value: ActivityRangePreset; label: string }[] = [
+  { value: 'today', label: 'Today' },
+  { value: 'yesterday', label: 'Yesterday' },
+  { value: 'last7', label: 'Last 7 days' },
+  { value: 'month', label: 'This month' },
+  { value: 'custom', label: 'Custom' },
+];
+
+export function parseActivityRangePreset(raw: string | undefined): ActivityRangePreset {
+  if (
+    raw === 'today' ||
+    raw === 'yesterday' ||
+    raw === 'last7' ||
+    raw === 'month' ||
+    raw === 'custom'
+  ) {
+    return raw;
+  }
+  return DEFAULT_ACTIVITY_RANGE;
+}
+
+const USER_ID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEVICE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+
+/** Admin profile for an activity actor. Signed-in users and guests both have one. */
+export function activityActorProfilePath(
+  userId: string | null | undefined,
+  deviceId?: string | null
+): string | null {
+  if (userId && USER_ID_RE.test(userId)) {
+    return `/admin/user/${encodeURIComponent(userId)}?tab=activities`;
+  }
+  if (!userId && deviceId && DEVICE_ID_RE.test(deviceId)) {
+    return `/admin/guest/${encodeURIComponent(deviceId)}?tab=activities`;
+  }
+  return null;
+}
+
+export type AdminGuestProfile = {
+  deviceId: string;
+};
+
+export function parseAdminGuestProfile(raw: unknown): AdminGuestProfile | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  if (!o.success || !o.device_id) return null;
+  const deviceId = String(o.device_id);
+  if (!DEVICE_ID_RE.test(deviceId)) return null;
+  return { deviceId };
+}
+
+export type AdminUserProfile = {
+  id: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  accountType: string;
+  isAdmin: boolean;
+};
+
+export function parseAdminUserProfile(raw: unknown): AdminUserProfile | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  if (!o.success || !o.id) return null;
+  return {
+    id: String(o.id),
+    displayName: o.display_name ? String(o.display_name) : null,
+    avatarUrl: o.avatar_url ? String(o.avatar_url) : null,
+    accountType: o.account_type ? String(o.account_type) : 'driver',
+    isAdmin: Boolean(o.is_admin),
+  };
+}
+
 export function buildActivityTypeOptions(
   types: readonly string[],
   labelFor: (type: string) => string

@@ -1,21 +1,25 @@
 import React from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityActorName } from './ActivityActorName';
 import { Button } from './Button';
 import { DateTimeField } from './DateTimeField';
 import { FilterDropdown } from './FilterDropdown';
 import { ACTIVITY_TYPES, activityLabel } from '../lib/activity';
 import { parseDisabledActivityTypes } from '../lib/activityLogging';
 import {
+  ACTIVITY_RANGE_PRESETS,
+  DEFAULT_ACTIVITY_RANGE,
   recentLogActivityTypes,
   ACTOR_KIND_OPTIONS,
-  actorDisplay,
   parseActivityFeed,
   PLATFORM_FILTER_OPTIONS,
   sourceLabel,
   type ActivityActorKind,
   type ActivityFeedItem,
   type ActivityPlatformFilter,
+  type ActivityRangePreset,
 } from '../lib/adminActivity';
+import { useAuthStore } from '../stores/authStore';
 import {
   formatManilaWhen,
   manilaToday,
@@ -26,15 +30,6 @@ import {
 import { supabase } from '../lib/supabase';
 import { theme } from '../lib/theme';
 
-/** Same date range choices as the admin Activities screen. */
-export const ACTIVITY_RANGE_PRESETS: { value: RangePreset | 'custom'; label: string }[] = [
-  { value: 'today', label: 'Today' },
-  { value: 'yesterday', label: 'Yesterday' },
-  { value: 'last7', label: 'Last 7 days' },
-  { value: 'month', label: 'This month' },
-  { value: 'custom', label: 'Custom' },
-];
-
 const PAGE_SIZE = 50;
 
 /**
@@ -44,7 +39,8 @@ const PAGE_SIZE = 50;
  * owner/manager.
  */
 export function ListingActivitiesTab({ locationId }: { locationId: string }) {
-  const [preset, setPreset] = React.useState<RangePreset | 'custom'>('last7');
+  const isAdmin = !!useAuthStore((s) => s.user?.is_admin);
+  const [preset, setPreset] = React.useState<ActivityRangePreset>(DEFAULT_ACTIVITY_RANGE);
   const [startDate, setStartDate] = React.useState('');
   const [endDate, setEndDate] = React.useState('');
   const [platform, setPlatform] = React.useState<ActivityPlatformFilter | null>(null);
@@ -65,12 +61,14 @@ export function ListingActivitiesTab({ locationId }: { locationId: string }) {
 
   const range = React.useMemo(
     () =>
-      preset === 'custom' ? rangeFromDates(startDate, endDate) : presetRange(preset, new Date()),
+      preset === 'custom'
+        ? rangeFromDates(startDate, endDate)
+        : presetRange(preset as RangePreset, new Date()),
     [preset, startDate, endDate]
   );
 
-  const choosePreset = (next: RangePreset | 'custom' | null) => {
-    const val = next ?? 'last7';
+  const choosePreset = (next: ActivityRangePreset | null) => {
+    const val = next ?? DEFAULT_ACTIVITY_RANGE;
     setPreset(val);
     if (val === 'custom') {
       const today = manilaToday(new Date());
@@ -253,10 +251,14 @@ export function ListingActivitiesTab({ locationId }: { locationId: string }) {
                     <Text style={styles.rowTitle}>{activityLabel(item.activityType)}</Text>
                     <Text style={styles.rowSub}>{formatManilaWhen(item.createdAt)}</Text>
                   </View>
-                  <Text style={styles.rowSub}>
-                    {actorDisplay(item)} · {item.platform}
-                    {item.source ? ` · ${sourceLabel(item.source)}` : ''}
-                  </Text>
+                  <View style={styles.actorRow}>
+                    <ActivityActorName item={item} linkUsers={isAdmin} />
+                    <Text style={styles.rowSub}>
+                      {' · '}
+                      {item.platform}
+                      {item.source ? ` · ${sourceLabel(item.source)}` : ''}
+                    </Text>
+                  </View>
                 </View>
               ))}
             </View>
@@ -309,6 +311,7 @@ const styles = StyleSheet.create({
   rowTitle: { ...theme.typography.body, color: theme.colors.text.primary, fontWeight: '600' },
   rowSub: { ...theme.typography.caption, color: theme.colors.text.secondary },
   feedRow: { padding: theme.spacing.md, gap: 2 },
+  actorRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   feedHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.sm },
   loadMore: { marginTop: theme.spacing.sm },
   muted: { ...theme.typography.bodySmall, color: theme.colors.text.secondary, paddingVertical: 8 },

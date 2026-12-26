@@ -8,7 +8,12 @@ import {
   recentLogActivityTypes,
   buildActivityTypeOptions,
   actorDisplay,
+  activityActorProfilePath,
+  DEFAULT_ACTIVITY_RANGE,
   formatPct,
+  parseActivityRangePreset,
+  parseAdminGuestProfile,
+  parseAdminUserProfile,
   navAppLabel,
   parseActivityFeed,
   parseActivityOverview,
@@ -153,6 +158,41 @@ test('recent log names how many events are in the list', () => {
   assert.equal(activityFeedCountLabel(1), '1 event');
   assert.equal(activityFeedCountLabel(12), '12 events');
   assert.equal(activityFeedCountLabel(12.9), '12 events');
+});
+
+test('activity date menus start on Today, and signed-in and guest actors open a profile', () => {
+  assert.equal(DEFAULT_ACTIVITY_RANGE, 'today');
+  assert.equal(parseActivityRangePreset(undefined), 'today');
+  assert.equal(parseActivityRangePreset('last7'), 'last7');
+  assert.equal(parseActivityRangePreset('nope'), 'today');
+  assert.equal(
+    activityActorProfilePath('9cccb838-245c-447b-af68-96b128628381'),
+    '/admin/user/9cccb838-245c-447b-af68-96b128628381?tab=activities'
+  );
+  assert.equal(
+    activityActorProfilePath(null, 'd1234567890abcdef'),
+    '/admin/guest/d1234567890abcdef?tab=activities'
+  );
+  assert.equal(activityActorProfilePath(null), null);
+  assert.equal(activityActorProfilePath(null, 'short'), null);
+  assert.equal(activityActorProfilePath('guest-device'), null);
+  const guest = parseAdminGuestProfile({ success: true, device_id: 'd1234567890abcdef' });
+  assert.ok(guest);
+  assert.equal(guest.deviceId, 'd1234567890abcdef');
+  assert.equal(parseAdminGuestProfile({ error: 'not_found' }), null);
+  const profile = parseAdminUserProfile({
+    success: true,
+    id: '9cccb838-245c-447b-af68-96b128628381',
+    display_name: 'Joe',
+    avatar_url: null,
+    account_type: 'operator',
+    is_admin: true,
+  });
+  assert.ok(profile);
+  assert.equal(profile.displayName, 'Joe');
+  assert.equal(profile.accountType, 'operator');
+  assert.equal(profile.isAdmin, true);
+  assert.equal(parseAdminUserProfile({ error: 'Permission denied' }), null);
 });
 
 test('recent log hides activity types that logging has turned off', () => {

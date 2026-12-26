@@ -5,8 +5,11 @@ import { DateTimeField } from '../../../src/components/DateTimeField';
 import { FilterDropdown } from '../../../src/components/FilterDropdown';
 import { useBottomInset } from '../../../src/hooks/useBottomInset';
 import {
+  ACTIVITY_RANGE_PRESETS,
+  DEFAULT_ACTIVITY_RANGE,
   formatPct,
   navAppLabel,
+  parseActivityRangePreset,
   parseListingDetail,
   PLATFORM_FILTER_OPTIONS,
   sourceLabel,
@@ -23,21 +26,6 @@ import { firstParam } from '../../../src/lib/params';
 import { supabase } from '../../../src/lib/supabase';
 import { theme } from '../../../src/lib/theme';
 import { useAuthStore } from '../../../src/stores/authStore';
-
-const PRESETS: { value: RangePreset | 'custom'; label: string }[] = [
-  { value: 'today', label: 'Today' },
-  { value: 'yesterday', label: 'Yesterday' },
-  { value: 'last7', label: 'Last 7 days' },
-  { value: 'month', label: 'This month' },
-  { value: 'custom', label: 'Custom' },
-];
-
-function parsePreset(raw: string | undefined): RangePreset | 'custom' {
-  if (raw === 'today' || raw === 'yesterday' || raw === 'last7' || raw === 'month' || raw === 'custom') {
-    return raw;
-  }
-  return 'last7';
-}
 
 function parsePlatform(raw: string | undefined): ActivityPlatformFilter | null {
   return raw === 'android' || raw === 'web' ? raw : null;
@@ -57,7 +45,7 @@ export default function AdminListingActivityDetailScreen() {
 
   const locationId = firstParam(params.locationId);
   const [preset, setPreset] = React.useState<RangePreset | 'custom'>(() =>
-    parsePreset(firstParam(params.preset))
+    parseActivityRangePreset(firstParam(params.preset))
   );
   const [startDate, setStartDate] = React.useState(() => firstParam(params.start) ?? '');
   const [endDate, setEndDate] = React.useState(() => firstParam(params.end) ?? '');
@@ -79,7 +67,7 @@ export default function AdminListingActivityDetailScreen() {
   );
 
   const choosePreset = (next: RangePreset | 'custom' | null) => {
-    const val = next ?? 'last7';
+    const val = next ?? DEFAULT_ACTIVITY_RANGE;
     setPreset(val);
     if (val === 'custom') {
       const today = manilaToday(new Date());
@@ -141,7 +129,7 @@ export default function AdminListingActivityDetailScreen() {
             label="Date range"
             showLabel={false}
             value={preset}
-            options={PRESETS}
+            options={ACTIVITY_RANGE_PRESETS}
             onChange={choosePreset}
             highlightActive={false}
             style={styles.dropdown}

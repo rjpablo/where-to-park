@@ -542,7 +542,7 @@ Unit: `src/lib/ads.test.ts`
 **ACT-01.** Open a listing as a guest or signed-in user, tap Navigate, switch tabs, and reload within 10 minutes. **Expect:** `listing_view` is recorded once (second view within 10 minutes is deduplicated), `listing_navigate` and `listing_tab_view` are recorded, and direct client inserts to `user_activities` are blocked by RLS.
 Unit: `src/lib/activity.test.ts`
 
-**ACT-02.** Sign in as an admin and open Sidebar → Activity (`/admin/activity`). **Expect:** Overview, Listings, and Recent Log tabs load with date range, platform, and "Exclude admins & listing staff" filters; tapping a listing opens `/admin/activity/[locationId]` with engagement counts, traffic sources, nav apps, and daily views/navigations. Non-admin accounts are denied both in UI and RPCs.
+**ACT-02.** Sign in as an admin and open Sidebar → Activity (`/admin/activity`). **Expect:** the date range starts on Today. Overview, Listings, and Recent Log tabs load with date range, platform, and "Exclude admins & listing staff" filters; tapping a listing opens `/admin/activity/[locationId]` with engagement counts, traffic sources, nav apps, and daily views/navigations. Non-admin accounts are denied both in UI and RPCs.
 Unit: `src/lib/adminActivity.test.ts`
 
 **ACT-03.** On Recent Log, open the activity type menu. **Expect:** several types can be on at once. Select all turns every type on. Deselect all turns every type off. The log stays as it was while the menu is open, then reloads when the menu closes. Deselect all leaves the log empty. A subset shows only those types. The menu scrolls when the list is taller than the screen. A type turned off in System Settings is not in the menu.
@@ -551,9 +551,12 @@ Unit: `src/lib/adminActivity.test.ts`
 **ACT-04.** Install the Android or iOS app on a device that has not had it, and open it. **Expect:** Recent Log shows one App installed row for that device. Opening the app again does not add another. Updating an install that already had the app before this was recorded does not add a row. The website does not record an install.
 Unit: `src/lib/appInstall.test.ts`
 
-**ACT-04.** Open a listing's details as an admin, then as an owner or manager of that listing. **Expect:** an **Activities** tab appears after About. It lists that listing's logged activities, newest first, with Load more. It has the same filters as the Activities screen: date range, platform, Exclude admins & listing staff, activity types (multi-select) and user kind. As a guest, a driver, an attendant (staff), or a manager of a different listing, the tab is not shown, and `listing_activity_feed` returns Permission denied for that listing.
+**ACT-04.** Open a listing's details as an admin, then as an owner or manager of that listing. **Expect:** an **Activities** tab appears after About. It lists that listing's logged activities, newest first, with Load more. The date range starts on Today. It has the same filters as the Activities screen: date range, platform, Exclude admins & listing staff, activity types (multi-select) and user kind. As a guest, a driver, an attendant (staff), or a manager of a different listing, the tab is not shown, and `listing_activity_feed` returns Permission denied for that listing.
 Unit: `src/lib/detailTabs.test.ts`
 
 **ACT-05.** On Recent Log, read the list under the Activity and User dropdowns. **Expect:** there is space below those dropdowns. The list shows how many events it contains, such as 12 events, or 1 event when there is one. Load more raises that count by the newly shown rows. An empty log reads 0 events.
+Unit: `src/lib/adminActivity.test.ts`
+
+**ACT-06.** On Recent Log, tap a signed-in person's name, then tap a guest name. **Expect:** the signed-in profile opens with the Activities tab selected. Profile shows their photo, display name, and account type. The guest profile opens the same way and shows Guest plus the device id. Activities lists that actor's events, newest first, with the date range starting on Today. A person who is not an admin cannot open either profile, and `admin_user_profile`, `admin_user_activity_feed`, `admin_guest_profile`, and `admin_guest_activity_feed` return Permission denied.
 Unit: `src/lib/adminActivity.test.ts`
 

@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { ActivityActorName } from '../../../src/components/ActivityActorName';
 import { Button } from '../../../src/components/Button';
 import { DateTimeField } from '../../../src/components/DateTimeField';
 import { FilterDropdown } from '../../../src/components/FilterDropdown';
@@ -19,7 +20,8 @@ import {
   activityFeedCountLabel,
   recentLogActivityTypes,
   ACTOR_KIND_OPTIONS,
-  actorDisplay,
+  ACTIVITY_RANGE_PRESETS,
+  DEFAULT_ACTIVITY_RANGE,
   formatPct,
   LISTING_SORT_OPTIONS,
   parseActivityFeed,
@@ -53,14 +55,6 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'feed', label: 'Recent Log' },
 ];
 
-const PRESETS: { value: RangePreset | 'custom'; label: string }[] = [
-  { value: 'today', label: 'Today' },
-  { value: 'yesterday', label: 'Yesterday' },
-  { value: 'last7', label: 'Last 7 days' },
-  { value: 'month', label: 'This month' },
-  { value: 'custom', label: 'Custom' },
-];
-
 const PAGE_SIZE = 50;
 
 export default function AdminActivityScreen() {
@@ -69,7 +63,7 @@ export default function AdminActivityScreen() {
   const user = useAuthStore((s) => s.user);
 
   const [tab, setTab] = React.useState<TabKey>('overview');
-  const [preset, setPreset] = React.useState<RangePreset | 'custom'>('last7');
+  const [preset, setPreset] = React.useState<RangePreset | 'custom'>(DEFAULT_ACTIVITY_RANGE);
   const [startDate, setStartDate] = React.useState('');
   const [endDate, setEndDate] = React.useState('');
   const [platform, setPlatform] = React.useState<ActivityPlatformFilter | null>(null);
@@ -121,7 +115,7 @@ export default function AdminActivityScreen() {
   );
 
   const choosePreset = (next: RangePreset | 'custom' | null) => {
-    const val = next ?? 'last7';
+    const val = next ?? DEFAULT_ACTIVITY_RANGE;
     setPreset(val);
     if (val === 'custom') {
       const today = manilaToday(new Date());
@@ -306,7 +300,7 @@ export default function AdminActivityScreen() {
             label="Date range"
             showLabel={false}
             value={preset}
-            options={PRESETS}
+            options={ACTIVITY_RANGE_PRESETS}
             onChange={choosePreset}
             highlightActive={false}
             style={styles.dropdown}
@@ -542,10 +536,14 @@ export default function AdminActivityScreen() {
                         <Text style={styles.rowTitle}>{activityLabel(item.activityType)}</Text>
                         <Text style={styles.rowSub}>{formatManilaWhen(item.createdAt)}</Text>
                       </View>
-                      <Text style={styles.rowSub}>
-                        {actorDisplay(item)} · {item.platform}
-                        {item.source ? ` · ${sourceLabel(item.source)}` : ''}
-                      </Text>
+                      <View style={styles.actorRow}>
+                        <ActivityActorName item={item} linkUsers />
+                        <Text style={styles.rowSub}>
+                          {' · '}
+                          {item.platform}
+                          {item.source ? ` · ${sourceLabel(item.source)}` : ''}
+                        </Text>
+                      </View>
                       {item.locationName ? (
                         <Text style={styles.feedListing}>{item.locationName}</Text>
                       ) : null}
@@ -689,6 +687,7 @@ const styles = StyleSheet.create({
   listingTitle: { ...theme.typography.body, color: theme.colors.text.primary, fontWeight: '700' },
   listingMetrics: { ...theme.typography.bodySmall, color: theme.colors.text.primary },
   feedRow: { padding: theme.spacing.md, gap: 2 },
+  actorRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   feedHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.sm },
   feedListing: {
     ...theme.typography.bodySmall,

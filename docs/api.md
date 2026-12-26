@@ -637,6 +637,16 @@ Public broadcast channel (no sign-in needed). Event `changed`, payload `{ id: UU
 - `set_area_counts`: refuses only an increase in held/unavailable spaces beyond the free ones (`no_longer_available`, `available` ≥ 0). Lowering is always allowed.
 - Free-space values (`area_free`, `area_counted`, `free_spaces`, `counted_spaces`, `available_count`, `search_nearby`) are never negative. `area_occupied` is the real count and can exceed capacity.
 
+## Admin user profile and activities (0156)
+
+- `admin_user_profile(p_user_id uuid)` (admin) → `{ success, id, display_name, avatar_url, account_type, is_admin }`. Never phone or email. Unknown id returns `not_found`.
+- `admin_user_activity_feed(p_user_id, p_start, p_end, p_activity_types?, p_platform?, p_limit?, p_offset?)` (admin) → the same row shape as `admin_activity_feed`, limited to that user. Newest first.
+
+## Admin guest profile and activities (0157)
+
+- `admin_guest_profile(p_device_id text)` (admin) → `{ success, device_id }`. Unknown or unused guest device returns `not_found`.
+- `admin_guest_activity_feed(p_device_id, p_start, p_end, p_activity_types?, p_platform?, p_limit?, p_offset?)` (admin) → the same row shape as `admin_activity_feed`, limited to guest rows for that device. Newest first.
+
 ## Affiliate link (0154)
 
 - `get_affiliate_link_config()` (anon, authenticated) → `{ url, cooldown_minutes }`. `url` is null when none is saved. `cooldown_minutes` defaults to 5.
