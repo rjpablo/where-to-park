@@ -63,6 +63,8 @@ test('climbs level by level to Search, then press-again-to-close', () => {
   const toRoute = (path: string): [string, Record<string, string>] => {
     const hub = path.match(/^\/operator\/hub\/(.+)$/);
     if (hub) return ['operator/hub/[id]', { id: hub[1] }];
+    const availability = path.match(/^\/operator\/availability\?locationId=(.+)$/);
+    if (availability) return ['operator/availability', { locationId: availability[1] }];
     return [path.slice(1), {}];
   };
   let t = 0;
@@ -76,7 +78,13 @@ test('climbs level by level to Search, then press-again-to-close', () => {
     chain.push(parent!);
     [route, params] = toRoute(parent!);
   }
-  assert.deepEqual(chain, ['/operator/hub/L', '/operator/listings', '/search', 'warn']);
+  assert.deepEqual(chain, [
+    '/operator/hub/L',
+    '/operator/availability?locationId=L',
+    '/operator/listings',
+    '/search',
+    'warn',
+  ]);
   assert.equal(press(false, (t += 500), backFallback('search')), 'exit');
 });
 

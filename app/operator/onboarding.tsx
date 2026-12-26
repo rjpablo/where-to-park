@@ -77,7 +77,7 @@ import {
   nameListingIssue,
   stepForListingField,
 } from '../../src/lib/listingForm';
-import { listingMenuRoute } from '../../src/lib/listingRoutes';
+import { listingLandingRoute } from '../../src/lib/listingRoutes';
 import {
   OVERNIGHT_SAVE_FIRST,
   overnightContinueIssue,
@@ -278,10 +278,10 @@ export default function OnboardingScreen() {
   };
 
   const openListing = (locationId: string) => {
-    // Open the listing menu (rj PAD-5), replacing the form in history so Back
+    // Open Availability for the new listing, replacing the form in history so Back
     // cannot return to a submitted form.
     leave.allow();
-    router.replace(listingMenuRoute(locationId));
+    router.replace(listingLandingRoute(locationId));
   };
 
   const handleFinish = async () => {

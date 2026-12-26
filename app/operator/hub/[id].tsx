@@ -163,17 +163,9 @@ export default function ListingHubScreen() {
       </View>
 
       <View style={styles.actions}>
-        {/* Availability first and the only primary button, for everyone (rj) */}
-        <Button
-          title="Availability"
-          icon="car-outline"
-          onPress={() => go('/operator/availability', { locationId: location.id })}
-          testID="hub-availability"
-        />
         <Button
           title="Sessions and Reservations"
           icon="list-outline"
-          variant="outline"
           onPress={() => go('/operator/sessions', { locationId: location.id })}
           testID="hub-sessions"
         />

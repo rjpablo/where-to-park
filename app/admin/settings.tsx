@@ -32,6 +32,7 @@ import {
 import { parseMinAppVersion, parseMinAppVersionInput } from '../../src/lib/appVersion';
 import {
   affiliateLastOpenedLabel,
+  affiliateLinkFieldLabel,
   affiliateOpenCountLabel,
   parseAffiliateLinkUrl,
 } from '../../src/lib/affiliateLink';
@@ -110,6 +111,9 @@ export default function AdminSettingsScreen() {
   const [affiliateLoaded, setAffiliateLoaded] = useState(false);
   const [affiliateSaving, setAffiliateSaving] = useState(false);
   const [affiliateError, setAffiliateError] = useState<string | null>(null);
+  const [affiliateEditing, setAffiliateEditing] = useState(false);
+  const affiliateEditingRef = React.useRef(false);
+  affiliateEditingRef.current = affiliateEditing;
   const { height: windowHeight } = useWindowDimensions();
 
   const loadBackend = React.useCallback(async () => {
@@ -236,7 +240,7 @@ export default function AdminSettingsScreen() {
     } else {
       const url = parseAffiliateLinkUrl(data?.url);
       setSavedAffiliateUrl(url);
-      setAffiliateUrl(url ?? '');
+      if (!affiliateEditingRef.current) setAffiliateUrl(url ?? '');
       setAffiliateCount(typeof data?.open_count === 'number' ? data.open_count : 0);
       setAffiliateLastOpened(typeof data?.last_opened_at === 'string' ? data.last_opened_at : null);
     }
@@ -260,6 +264,7 @@ export default function AdminSettingsScreen() {
       const stored = parseAffiliateLinkUrl(data?.url);
       setSavedAffiliateUrl(stored);
       setAffiliateUrl(stored ?? '');
+      setAffiliateEditing(false);
       void loadAffiliateLinkConfig();
       showToast(stored ? 'Saved' : 'Affiliate link cleared', 'success');
       void loadAffiliate();
@@ -695,40 +700,72 @@ export default function AdminSettingsScreen() {
       </Text>
       {affiliateError ? <Text style={styles.error}>{affiliateError}</Text> : null}
       <Text style={styles.label}>Affiliate link</Text>
-      <TextInput
-        value={affiliateUrl}
-        onChangeText={setAffiliateUrl}
-        placeholder="https://"
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
-        editable={affiliateLoaded && !affiliateSaving}
-        style={styles.input}
-        accessibilityLabel="Affiliate link"
-        testID="settings-affiliate-url"
-      />
-      <View style={styles.row}>
+      {affiliateEditing ? (
+        <TextInput
+          value={affiliateUrl}
+          onChangeText={setAffiliateUrl}
+          placeholder="https://"
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          editable={affiliateEditing && affiliateLoaded && !affiliateSaving}
+          style={styles.input}
+          accessibilityLabel="Affiliate link"
+          testID="settings-affiliate-url"
+        />
+      ) : (
+        <Text style={styles.place} testID="settings-affiliate-url">
+          {affiliateLoaded ? affiliateLinkFieldLabel(savedAffiliateUrl) : 'Loading…'}
+        </Text>
+      )}
+      {affiliateEditing ? (
+        <>
+          <View style={styles.row}>
+            <Button
+              title="Save"
+              onPress={() => void saveAffiliate(affiliateUrl)}
+              loading={affiliateSaving}
+              disabled={!affiliateLoaded}
+              style={styles.rowButton}
+              testID="settings-affiliate-save"
+            />
+            <Button
+              title="Clear"
+              variant="outline"
+              onPress={() => void saveAffiliate('')}
+              disabled={
+                !affiliateLoaded ||
+                affiliateSaving ||
+                (!savedAffiliateUrl && affiliateUrl.trim() === '')
+              }
+              style={styles.rowButton}
+              testID="settings-affiliate-clear"
+            />
+          </View>
+          <Button
+            title="Cancel"
+            variant="outline"
+            onPress={() => {
+              setAffiliateUrl(savedAffiliateUrl ?? '');
+              setAffiliateError(null);
+              setAffiliateEditing(false);
+            }}
+            disabled={affiliateSaving}
+            testID="settings-affiliate-cancel"
+          />
+        </>
+      ) : (
         <Button
-          title="Save"
-          onPress={() => void saveAffiliate(affiliateUrl)}
-          loading={affiliateSaving}
+          title="Edit"
+          onPress={() => {
+            setAffiliateUrl(savedAffiliateUrl ?? '');
+            setAffiliateError(null);
+            setAffiliateEditing(true);
+          }}
           disabled={!affiliateLoaded}
-          style={styles.rowButton}
-          testID="settings-affiliate-save"
+          testID="settings-affiliate-edit"
         />
-        <Button
-          title="Clear"
-          variant="outline"
-          onPress={() => void saveAffiliate('')}
-          disabled={
-            !affiliateLoaded ||
-            affiliateSaving ||
-            (!savedAffiliateUrl && affiliateUrl.trim() === '')
-          }
-          style={styles.rowButton}
-          testID="settings-affiliate-clear"
-        />
-      </View>
+      )}
 
       <View style={styles.divider} />
       <Text style={styles.sectionTitle}>Activity logging</Text>

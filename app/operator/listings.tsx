@@ -14,6 +14,7 @@ import { theme } from '../../src/lib/theme';
 import { REVIEW_LABELS, reviewState } from '../../src/lib/listingReview';
 import { listSpaceRoute } from '../../src/lib/listingEmail';
 import { listingEmailStatus } from '../../src/lib/listingEmailSession';
+import { listingLandingRoute } from '../../src/lib/listingRoutes';
 import { useBottomInset } from '../../src/hooks/useBottomInset';
 
 export default function ListingsDashboardScreen() {
@@ -112,7 +113,7 @@ export default function ListingsDashboardScreen() {
         <TouchableOpacity
           key={loc.id}
           style={styles.card}
-          onPress={() => router.push({ pathname: '/operator/hub/[id]', params: { id: loc.id } })}
+          onPress={() => router.push(listingLandingRoute(loc.id))}
           testID={`listing-card-${loc.id}`}
         >
           <View style={styles.cardHeader}>

@@ -313,10 +313,13 @@ Unit: `src/lib/toastColors.test.ts`
 
 ## Availability
 
-**AVAIL-01.** Open Availability and switch areas. **Expect:** a monitored area shows 🟧 'Free Spots' and the free count as a number (no '/ total') with − and + beside it, and the Full switch (🟧 the pencil to the slots editor is hidden for now).
+**AVAIL-01.** Open Availability and switch areas. **Expect:** the listing name is shown with a hamburger to its right. A monitored area shows 🟧 'Free Spots' and the free count as a number (no '/ total') with − and + beside it, and the Full switch (🟧 the pencil to the slots editor is hidden for now).
 
 **AVAIL-01a.** 🟧 On Availability, press + and − on Free Spots. **Expect:** each press changes the number by one and saves straight away; + can go above the area's total spots; − is disabled at 0. Start and end a session in that area: the number goes down and up by one. Turn the Full switch on: its thumb keeps the default colour, and the number still shows the real count. An unmonitored area shows Available or Full. Sessions and Reservations are separate tabs, each with its own plate filter. A card does not show the listing name. **+** opens Check In for the selected area.
 Unit: `src/lib/areas.test.ts`, `src/lib/walkIn.test.ts` (`filterByPlate`)
+
+**AVAIL-01b.** On Availability, tap the hamburger to the right of the listing name. **Expect:** the listing menu opens. Availability is not an option on that menu. Back from the menu returns to Availability. Back from Availability returns to My listings.
+Unit: `src/lib/listingRoutes.test.ts`, `src/lib/backFallback.test.ts`
 
 **AVAIL-02.** With a monitored area, start an open session, set Reserved and Unavailable, and switch the area to Full. **Expect:** free spots are total minus started open sessions, minus Reserved, minus Unavailable, and never below zero. Full makes drivers see zero spots. A future reservation does not take a spot until it starts. Unmonitored areas add no number. The listing is full only when every area that takes the vehicle is full.
 Unit: `src/lib/availability.test.ts`, `src/lib/areas.test.ts`
@@ -326,13 +329,13 @@ Unit: `src/lib/availability.test.ts`
 
 ## Listing management
 
-**MANAGE-01.** Open My listings as an owner or staff member. **Expect:** each listing shows free spots or Full, and its verification state. **+ Add a listing** starts onboarding. A rejected listing can be resubmitted.
-Unit: `src/lib/areas.test.ts`
+**MANAGE-01.** Open My listings as an owner or staff member. **Expect:** each listing shows free spots or Full, and its verification state. Tapping a listing opens Availability for that listing. **+ Add a listing** starts onboarding. A rejected listing can be resubmitted.
+Unit: `src/lib/areas.test.ts`, `src/lib/listingRoutes.test.ts`
 
 **MANAGE-02.** Complete List Your Space with a name, a pin, rules, photos, areas, and the reservation-requests switch. Leave the address blank. **Expect:** the address field is on the pin step. The blank address is filled from the pinned place. The review step does not show the pin or its coordinates. The listing is submitted hidden, and it stays out of search until an admin publishes it.
 Unit: `src/lib/geocoding/address.test.ts`, `src/lib/pinRestore.test.ts`
 
-**MANAGE-02b.** 🟧 Submit List Your Space for a paid listing, then for a free listing; then make the photo upload fail and tap **Continue without photo**, and make a later step fail and tap **Open listing**. **Expect:** each time the new listing's menu opens (its name, Edit, Areas, Rates, Staff, Availability, View location details), not Location details. Back from the menu does not reopen the form.
+**MANAGE-02b.** 🟧 Submit List Your Space for a paid listing, then for a free listing; then make the photo upload fail and tap **Continue without photo**, and make a later step fail and tap **Open listing**. **Expect:** each time Availability for the new listing opens, not Location details. Back from Availability does not reopen the form.
 Unit: `src/lib/listingRoutes.test.ts`
 
 **MANAGE-02c.** 🟧 On List Your Space step 1, turn on **EV Charging** (it starts off), finish, and publish the listing. Repeat without turning it on. **Expect:** the review says 'EV Charging: Yes' (then 'No'). The first listing shows the ⚡ badge on Listing details and its result card and appears with the ⚡ EV chargers search filter on; the second does not.
@@ -343,7 +346,8 @@ Unit: `src/lib/searchFilters.test.ts`, `src/lib/searchLink.test.ts`
 **MANAGE-03.** On the Areas step, leave Track capacity off, then turn it on, enter a number, and turn it off. Try 0 while it is on. On the Rates step, turn Free parking on, then turn it off. **Expect:** the Areas step starts with Main and a note about separate vehicle areas and valet. Track capacity starts off and the capacity field is hidden. Its note reads "Control the number of spots are free" whether the switch is on or off. The review does not show the spot count. Turning tracking on shows the field and the count on the review. 0 is refused, and Next stays on Areas. A whole number of at least 1 is kept when tracking is turned off again. Add area shows a plus icon. An extra area is removed with a trash icon. Main has no trash icon. Deleting the last area is refused. The Rates step has no Track capacity and no Total capacity. Free parking hides the rate fields, and a rate is not required. The Rules step has no Cash only note. Place search and ◎ work on the pin map. Dragging the map pans the map rather than the form. There is no restore-pin button, because a new listing has no saved pin.
 Unit: `src/lib/listingAreas.test.ts`, `src/lib/listingCapacity.test.ts`, `src/lib/pinRestore.test.ts`
 
-**MANAGE-04.** Open a listing hub as an owner or manager, then as staff. **Expect:** each button has an icon. Owners and managers see Availability, then Sessions and Reservations, then View listing, then Areas, Rates, Fee presets, and Staff, then Messages, then Edit details. Staff see Availability, Sessions and Reservations, View listing, and Messages. Fee presets are hidden when the listing is free, and Rates stays. Delete listing stays last for an owner or manager.
+**MANAGE-04.** Open a listing menu as an owner or manager, then as staff. **Expect:** each button has an icon. Owners and managers see Sessions and Reservations, then View listing, then Areas, Rates, Fee presets, and Staff, then Messages, then Edit details. Staff see Sessions and Reservations, View listing, and Messages. Availability is not an option. Fee presets are hidden when the listing is free, and Rates stays. Delete listing stays last for an owner or manager.
+Unit: `src/lib/listingRoutes.test.ts`
 
 **MANAGE-04a.** On the listing menu, open Sessions and Reservations. **Expect:** Sessions and Reservations are separate tabs, each with its own plate filter. Ended and cancelled stays are listed. A card does not show the listing name. Show active only starts unchecked. Checking it hides the inactive stays. Tapping a row opens that stay, and Back returns to this list. When reservation requests are off, the Reservations tab shows a centered note under the tab headers that this listing is not accepting reservations, and that reservation requests can be turned on in Edit details. The note is absent on the Sessions tab and when requests are on. On the Reservations tab, Show active only and the plate filter appear only when the listing has a recorded reservation. No reservations is not shown while requests are off.
 Unit: `src/lib/listingSessions.test.ts`, `src/lib/walkIn.test.ts`, `src/lib/backFallback.test.ts`, `src/lib/reservations.test.ts`
@@ -518,7 +522,7 @@ Unit: `src/lib/backendEnvironment.test.ts`
 **ADMIN-12.** On System Settings, open Payment Options, tap **+ Add**, fill Type, Account Name, Account No, and QR Code, and submit. **Expect:** every field is required. Type is GCash or Maya. Account No accepts digits. After submit, System Settings lists the new option with those fields and a small QR thumbnail. Tapping the thumbnail opens it fullscreen. Edit updates the option. Delete asks for confirmation, then removes it.
 Unit: `src/lib/paymentOptions.test.ts`
 
-**ADMIN-13.** On System Settings, save an affiliate link, then clear it. **Expect:** the field accepts a link that starts with http:// or https://. Save stores it. The screen shows how many times the link was opened and the last time it was opened, or that it has not been opened yet. Clear empties the field and turns the link off. A bad link is refused.
+**ADMIN-13.** On System Settings, look at the affiliate link, tap **Edit**, save a link, then tap **Edit** again and clear it. **Expect:** the saved link is read-only until Edit is chosen. The field accepts a link that starts with http:// or https://. Save stores it and the field goes back to read-only. The screen shows how many times the link was opened and the last time it was opened, or that it has not been opened yet. Clear empties the field, turns the link off, and returns to read-only. A bad link is refused and stays in edit mode.
 Unit: `src/lib/affiliateLink.test.ts`
 
 **ADMIN-09.** On System Settings, look at Activity logging, open it, turn one type off, then turn it back on. **Expect:** the screen shows how many of the types are on, such as 25 of 25 enabled, in the normal text style. The edit icon opens a sheet. The switches are in alphabetical order. Turning one off stops new rows of that type and removes it from the Recent Log activity menu. The other types stay in the menu and are still recorded. Turning it back on records it again and returns it to the menu. The count on System Settings changes with the switch.

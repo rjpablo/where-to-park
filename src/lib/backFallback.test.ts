@@ -4,13 +4,12 @@ import { backFallback, BACK_FALLBACK_ROUTES } from './backFallback.ts';
 
 const L = 'loc-1';
 
-test('listing subpages fall back to that listing', () => {
+test('listing subpages fall back to that listing menu', () => {
   for (const r of [
     'operator/areas',
     'operator/rates',
     'operator/fees',
     'operator/staff',
-    'operator/availability',
     'operator/sessions',
     'staff/checkin',
   ]) {
@@ -19,6 +18,11 @@ test('listing subpages fall back to that listing', () => {
   }
   assert.equal(backFallback('operator/edit/[id]', { id: L }), `/operator/hub/${L}`);
   assert.equal(backFallback('operator/rates', { locationId: [L, 'x'] }), `/operator/hub/${L}`);
+});
+
+test('Availability falls back to My listings', () => {
+  assert.equal(backFallback('operator/availability', { locationId: L }), '/operator/listings');
+  assert.equal(backFallback('operator/availability', {}), '/operator/listings');
 });
 
 test('New / Edit rate falls back to the Rates list', () => {
@@ -54,10 +58,14 @@ test('Reservation earnings falls back to Reports, and payment details to Reserva
   );
 });
 
-test('listing page and List Your Space fall back to My listings, My listings to search', () => {
+test('listing menu falls back to Availability, List Your Space to My listings, My listings to search', () => {
   assert.equal(backFallback('verify-email'), '/operator/listings');
   assert.equal(backFallback('operator/onboarding'), '/operator/listings');
-  assert.equal(backFallback('operator/hub/[id]', { id: L }), '/operator/listings');
+  assert.equal(
+    backFallback('operator/hub/[id]', { id: L }),
+    `/operator/availability?locationId=${L}`
+  );
+  assert.equal(backFallback('operator/hub/[id]', {}), '/operator/listings');
   assert.equal(backFallback('operator/listings'), '/search');
 });
 

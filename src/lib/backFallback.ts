@@ -14,8 +14,9 @@ function one(params: RouteParams, key: string): string | undefined {
 }
 
 const hub = (id: string) => `/operator/hub/${encodeURIComponent(id)}`;
+const availability = (id: string) => `/operator/availability?locationId=${encodeURIComponent(id)}`;
 
-/** Listing subpage: back to that listing's page, or My listings without a listing. */
+/** Listing subpage: back to that listing's menu, or My listings without a listing. */
 function listingParent(params: RouteParams, key = 'locationId'): string {
   const id = one(params, key);
   return id ? hub(id) : LISTINGS;
@@ -80,7 +81,10 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
       : '/operator/reports/reservation-fees';
   },
   'operator/onboarding': () => LISTINGS,
-  'operator/hub/[id]': () => LISTINGS,
+  'operator/hub/[id]': (p) => {
+    const id = one(p, 'id');
+    return id ? availability(id) : LISTINGS;
+  },
   'operator/edit/[id]': (p) => listingParent(p, 'id'),
   'operator/areas': (p) => listingParent(p),
   // Area settings (rj t139u): back to that listing's Areas.
@@ -104,7 +108,7 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   },
   'operator/fees': (p) => listingParent(p),
   'operator/staff': (p) => listingParent(p),
-  'operator/availability': (p) => listingParent(p),
+  'operator/availability': () => LISTINGS,
   'operator/sessions': (p) => listingParent(p),
   // Available slots editor: back to that listing's Availability screen.
   // (rj t139u: per area; back to the same area.)
@@ -112,9 +116,7 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
     const id = one(p, 'locationId');
     const area = one(p, 'areaId');
     return id
-      ? `/operator/availability?locationId=${encodeURIComponent(id)}${
-          area ? `&areaId=${encodeURIComponent(area)}` : ''
-        }`
+      ? `${availability(id)}${area ? `&areaId=${encodeURIComponent(area)}` : ''}`
       : LISTINGS;
   },
   'staff/checkin': (p) => listingParent(p),
@@ -125,7 +127,7 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
     if (one(p, 'from') === 'listing-sessions') {
       return `/operator/sessions?locationId=${encodeURIComponent(id)}`;
     }
-    return `/operator/availability?locationId=${encodeURIComponent(id)}`;
+    return availability(id);
   },
   // Edit details / Apply payment (rj t131u): back to that session's page.
   'staff/session-edit': (p) => sessionParent(p),

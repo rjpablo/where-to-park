@@ -9,7 +9,9 @@ import {
   Switch,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../src/lib/supabase';
+import { listingMenuRoute } from '../../src/lib/listingRoutes';
 import { theme } from '../../src/lib/theme';
 import { formatLocalDateTime } from '../../src/utils/formatters';
 import { firstParam } from '../../src/lib/params';
@@ -236,7 +238,18 @@ export default function AvailabilityScreen() {
         testID="availability-ready"
       >
         <View style={styles.header}>
-          <Text style={styles.subtitle}>{location.name}</Text>
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {location.name}
+          </Text>
+          <TouchableOpacity
+            style={styles.menuButton}
+            onPress={() => router.push(listingMenuRoute(location.id))}
+            accessibilityRole="button"
+            accessibilityLabel="Open listing menu"
+            testID="availability-listing-menu"
+          >
+            <Ionicons name="menu" size={28} color="#fff" />
+          </TouchableOpacity>
         </View>
 
         <View style={styles.areaBar}>
@@ -500,12 +513,18 @@ const styles = StyleSheet.create({
   header: {
     padding: theme.spacing.lg,
     backgroundColor: theme.colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
   },
   subtitle: {
     ...theme.typography.body,
     color: '#fff',
     opacity: 0.9,
-    marginTop: theme.spacing.xs,
+    flex: 1,
+  },
+  menuButton: {
+    padding: theme.spacing.xs,
   },
   modeRow: {
     flexDirection: 'row',

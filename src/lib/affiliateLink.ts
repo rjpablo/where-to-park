@@ -78,6 +78,12 @@ export function affiliateOpenCountLabel(count: number): string {
   return n === 1 ? 'Opened 1 time' : `Opened ${n} times`;
 }
 
+/** Read-only System Settings text for the saved affiliate link. */
+export function affiliateLinkFieldLabel(url: string | null | undefined): string {
+  const value = typeof url === 'string' ? url.trim() : '';
+  return value || 'No affiliate link';
+}
+
 export function affiliateLastOpenedLabel(iso: string | null | undefined): string {
   if (!iso) return 'Not opened yet';
   const d = new Date(iso);

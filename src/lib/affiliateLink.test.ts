@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   affiliateLastOpenedLabel,
+  affiliateLinkFieldLabel,
   affiliateOpenCountLabel,
   canOpenAffiliateLink,
   decideAffiliateTap,
@@ -135,4 +137,17 @@ test('settings labels show the open count and last opened time', () => {
   assert.equal(affiliateOpenCountLabel(1), 'Opened 1 time');
   assert.equal(affiliateLastOpenedLabel(null), 'Not opened yet');
   assert.match(affiliateLastOpenedLabel('2026-12-26T01:00:00.000Z'), /Dec 26, 2026/);
+});
+
+test('the read-only affiliate field shows the saved link or that none is set', () => {
+  assert.equal(affiliateLinkFieldLabel('https://offer.example/a'), 'https://offer.example/a');
+  assert.equal(affiliateLinkFieldLabel('  '), 'No affiliate link');
+  assert.equal(affiliateLinkFieldLabel(null), 'No affiliate link');
+});
+
+test('System Settings keeps the affiliate field read-only until Edit, then after Save', () => {
+  const src = readFileSync(new URL('../../app/admin/settings.tsx', import.meta.url), 'utf8');
+  assert.match(src, /testID="settings-affiliate-edit"/);
+  assert.match(src, /editable=\{affiliateEditing && affiliateLoaded && !affiliateSaving\}/);
+  assert.match(src, /setAffiliateEditing\(false\)/);
 });
