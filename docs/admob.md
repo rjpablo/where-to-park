@@ -2,9 +2,9 @@
 
 > 🟧 **Parkaboo rename (Dec 15):** app-ads.txt is served on both https://parkaboo.expo.app and the old https://where-to-park.expo.app (directly, not redirected, because the IAB spec only follows redirects within the same root domain). See [parkaboo-rename.md](./parkaboo-rename.md).
 
-Where To Park shows Google AdMob **banner ads** on Android, and a **native ad** below the
-choices on "Did you get a spot?". Interstitials are planned for later. Ads never show on
-the web app and never show to admins. The Android App ID is baked into the app at build
+Where To Park shows Google AdMob **banner ads** on Android, and a **native ad** above the
+choices on "Did you get a spot?". Interstitials are planned for later. The web app shows
+custom image ads in those same slots. A tap on a custom ad is logged as Custom ad clicked. Ads never show to admins. The Android App ID is baked into the app at build
 time, so a new App ID needs a new Android build before ads from that app can load.
 
 ## IDs
@@ -85,7 +85,7 @@ No ads on sign-in / sign-up, chat threads, Check In, Edit details, Apply payment
 Add fee, listing setup, settings or profile.
 
 The native ad is the exception to that screen list: it sits inside the "Did you get a
-spot?" question, below Yes, It was full, and I didn't go. It takes no space until an ad
+spot?" question, above Yes, It was full, and I didn't go. It takes no space until an ad
 loads, and a failed load leaves no gap. `nativeUnitId()` follows the same rule as the
 banner: development builds use Google's test native unit, and release builds use
 `EXPO_PUBLIC_ADMOB_NATIVE_ID` when set, otherwise `PROD_NATIVE_UNIT_ID`. The ad shows an

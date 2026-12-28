@@ -97,6 +97,7 @@ export function SpotCheckPrompt() {
       <View style={styles.backdrop}>
         <View style={styles.card} accessibilityViewIsModal>
           <Text style={styles.title}>{spotCheckQuestion(place?.name ?? '')}</Text>
+          {visible ? <AdNative testID="spot-check-ad" /> : null}
           <Button
             title="Yes"
             onPress={() => choose('yes')}
@@ -120,7 +121,6 @@ export function SpotCheckPrompt() {
             testID="spot-check-skip"
             style={styles.choice}
           />
-          {visible ? <AdNative testID="spot-check-ad" /> : null}
         </View>
       </View>
     </Modal>

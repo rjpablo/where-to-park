@@ -29,6 +29,7 @@ export const ACTIVITY_TYPES = [
   'vehicle_select',
   'push_opt_in',
   'web_open_in_app_tap',
+  'custom_ad_click',
   'app_install',
 ] as const;
 
@@ -68,6 +69,7 @@ const ACTIVITY_LABELS: Record<ActivityType, string> = {
   vehicle_select: 'Vehicle selected',
   push_opt_in: 'Push notifications enabled',
   web_open_in_app_tap: 'Open in app tapped',
+  custom_ad_click: 'Custom ad clicked',
   app_install: 'App installed',
 };
 
@@ -83,12 +85,14 @@ export function activityLabel(type: string | null | undefined): string {
   return isActivityType(type) ? ACTIVITY_LABELS[type] : type;
 }
 
-/** Readable spot-check answer from activity metadata. */
+/** Readable extra line from activity metadata. */
 export function activityDetail(metadata: Record<string, unknown> | null | undefined): string | null {
   const response = metadata?.response;
   if (response === 'yes') return 'Yes';
   if (response === 'full') return 'It was full';
   if (response === 'skipped') return "I didn't go";
+  if (metadata?.ad_type === 'banner') return 'Banner';
+  if (metadata?.ad_type === 'native') return 'Native';
   return null;
 }
 

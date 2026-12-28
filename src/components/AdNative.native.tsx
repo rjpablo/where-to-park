@@ -96,10 +96,10 @@ export function AdNative({ testID = 'ad-native' }: AdNativeProps) {
 
 const styles = StyleSheet.create({
   wrap: {
-    marginTop: theme.spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.border,
-    paddingTop: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.colors.border,
+    paddingBottom: theme.spacing.md,
   },
   ad: { width: '100%' },
   badge: {

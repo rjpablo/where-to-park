@@ -149,6 +149,8 @@ const PARENTS: Record<string, (p: RouteParams) => string> = {
   'admin/user/[userId]': () => '/admin/activity',
   'admin/guest/[deviceId]': () => '/admin/activity',
   'admin/settings': () => SEARCH,
+  'admin/custom-ads': () => '/admin/settings',
+  'admin/custom-ad': () => '/admin/custom-ads',
 };
 
 function sessionParent(p: RouteParams | undefined): string {

@@ -30,6 +30,15 @@ export function paymentOptionQrUrl(storagePath: string | null | undefined): stri
   return `${base}/storage/v1/object/public/payment-option-qr/${path}`;
 }
 
+export function customAdImageUrl(storagePath: string | null | undefined): string | null {
+  if (!storagePath) return null;
+  if (/^https?:\/\//i.test(storagePath)) return storagePath;
+  const path = storagePath.replace(/^custom-ad-images\//, '').replace(/^\//, '');
+  const base = getSupabaseUrl();
+  if (!base || !path) return null;
+  return `${base}/storage/v1/object/public/custom-ad-images/${path}`;
+}
+
 async function uploadToBucket(
   bucket:
     | 'chat-images'
@@ -37,7 +46,8 @@ async function uploadToBucket(
     | 'review-photos'
     | 'contact-images'
     | 'payment-receipts'
-    | 'payment-option-qr',
+    | 'payment-option-qr'
+    | 'custom-ad-images',
   path: string,
   base64: string,
   contentType: string,
@@ -103,6 +113,19 @@ export async function uploadPaymentOptionQr(args: {
   const uploaded = await uploadToBucket('payment-option-qr', path, args.base64, args.contentType);
   if (uploaded.error) {
     return { error: uploaded.error.message || 'Could not upload the QR code. Try another image.' };
+  }
+  return { path };
+}
+
+export async function uploadCustomAdImage(args: {
+  adId: string;
+  base64: string;
+  contentType: string;
+}): Promise<{ error?: string; path?: string }> {
+  const path = `${args.adId}/image.jpg`;
+  const uploaded = await uploadToBucket('custom-ad-images', path, args.base64, args.contentType);
+  if (uploaded.error) {
+    return { error: uploaded.error.message || 'Could not upload the image. Try another image.' };
   }
   return { path };
 }

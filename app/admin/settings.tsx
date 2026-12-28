@@ -53,6 +53,12 @@ import {
   paymentOptionTypeLabel,
   type PaymentOption,
 } from '../../src/lib/paymentOptions';
+import {
+  CUSTOM_AD_TYPES,
+  customAdTypeActiveLabel,
+  parseCustomAds,
+  type CustomAd,
+} from '../../src/lib/customAds';
 import { supabase } from '../../src/lib/supabase';
 import { theme } from '../../src/lib/theme';
 import { showToast } from '../../src/stores/toastStore';
@@ -104,6 +110,9 @@ export default function AdminSettingsScreen() {
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [deleteOption, setDeleteOption] = useState<PaymentOption | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [customAds, setCustomAds] = useState<CustomAd[]>([]);
+  const [customAdsLoaded, setCustomAdsLoaded] = useState(false);
+  const [customAdsError, setCustomAdsError] = useState<string | null>(null);
   const [affiliateUrl, setAffiliateUrl] = useState('');
   const [savedAffiliateUrl, setSavedAffiliateUrl] = useState<string | null>(null);
   const [affiliateCount, setAffiliateCount] = useState(0);
@@ -361,6 +370,18 @@ export default function AdminSettingsScreen() {
     setDeleting(false);
   };
 
+  const loadCustomAds = React.useCallback(async () => {
+    setCustomAdsError(null);
+    const { data, error: rpcError } = await supabase.rpc('admin_list_custom_ads');
+    if (rpcError || data?.error) {
+      setCustomAdsError(rpcError?.message || String(data?.error) || 'Could not load custom ads');
+      setCustomAds([]);
+    } else {
+      setCustomAds(parseCustomAds(data));
+    }
+    setCustomAdsLoaded(true);
+  }, []);
+
   const loadLogging = React.useCallback(async () => {
     setLogError(null);
     const { data, error: rpcError } = await supabase.rpc('admin_activity_logging');
@@ -399,6 +420,7 @@ export default function AdminSettingsScreen() {
         void loadCenter();
         void loadLogging();
         void loadPaymentOptions();
+        void loadCustomAds();
         void loadAffiliate();
       }
     }, [
@@ -406,6 +428,7 @@ export default function AdminSettingsScreen() {
       loadAffiliate,
       loadBackend,
       loadCenter,
+      loadCustomAds,
       loadLogging,
       loadMinVersion,
       loadPaymentOptions,
@@ -531,6 +554,28 @@ export default function AdminSettingsScreen() {
         title="+ Add"
         onPress={() => router.push('/admin/payment-option')}
         testID="settings-payment-option-add"
+      />
+
+      <View style={styles.divider} />
+      <Text style={styles.sectionTitle}>Custom Ads</Text>
+      <Text style={styles.intro}>
+        Image ads for the website, shown in the same Banner and Native slots as AdMob ads.
+      </Text>
+      {customAdsError ? <Text style={styles.error}>{customAdsError}</Text> : null}
+      {!customAdsLoaded ? (
+        <Text style={styles.meta}>Loading…</Text>
+      ) : (
+        CUSTOM_AD_TYPES.map((type) => (
+          <Text key={type} style={styles.meta} testID={`settings-custom-ads-${type}`}>
+            {customAdTypeActiveLabel(customAds, type)}
+          </Text>
+        ))
+      )}
+      <Button
+        title="Edit"
+        variant="outline"
+        onPress={() => router.push('/admin/custom-ads')}
+        testID="settings-custom-ads-edit"
       />
 
       <View style={styles.divider} />

@@ -13,10 +13,11 @@ import {
   withListingSource,
 } from './activity.ts';
 
-test('ACTIVITY_TYPES contains all 26 tracked activity types with labels', () => {
-  assert.equal(ACTIVITY_TYPES.length, 26);
+test('ACTIVITY_TYPES contains all 27 tracked activity types with labels', () => {
+  assert.equal(ACTIVITY_TYPES.length, 27);
   assert.equal(activityLabel('app_install'), 'App installed');
   assert.equal(activityLabel('listing_spot_check'), 'Spot check');
+  assert.equal(activityLabel('custom_ad_click'), 'Custom ad clicked');
   for (const t of ACTIVITY_TYPES) {
     assert.equal(isActivityType(t), true);
     assert.ok(activityLabel(t).length > 0);
@@ -32,6 +33,11 @@ test('activityDetail reads the spot-check response from metadata', () => {
   assert.equal(activityDetail({ response: 'skipped' }), "I didn't go");
   assert.equal(activityDetail({}), null);
   assert.equal(activityDetail(null), null);
+});
+
+test('activityDetail reads the custom ad type from metadata', () => {
+  assert.equal(activityDetail({ ad_type: 'banner' }), 'Banner');
+  assert.equal(activityDetail({ ad_type: 'native' }), 'Native');
 });
 
 test('normalizePlatform maps android/web/ios and defaults others to unknown', () => {

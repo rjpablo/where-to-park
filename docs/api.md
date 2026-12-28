@@ -654,3 +654,19 @@ Public broadcast channel (no sign-in needed). Event `changed`, payload `{ id: UU
 - `admin_set_affiliate_link_url(p_url text)` (admin). Empty clears the link. A value must start with `http://` or `https://`.
 - `record_affiliate_link_open()` (anon, authenticated) increments the open count and stores the last opened time. Admins are refused.
 
+## Custom ads (0160)
+
+- `get_custom_ads()` (anon, authenticated) → active ads `{ id, type, image_path, link_url, active }`. `type` is `banner` or `native`.
+- `admin_list_custom_ads()` (admin) → every custom ad, including inactive ones.
+- `admin_save_custom_ad(p_type, p_image_path, p_link_url, p_active, p_id?)` (admin). Type is Banner or Native. The link must start with `http://` or `https://`.
+- `admin_delete_custom_ad(p_id)` (admin) → `{ success, image_path }`.
+
+## Custom ad delay (0162)
+
+- `get_custom_ad_delay()` (anon, authenticated) → `{ delay_ms }`. The default is 1000. The value is a whole number from 0 to 10000.
+- `admin_set_custom_ad_delay(p_delay_ms)` (admin) → `{ success, delay_ms }`.
+
+## Custom ad click (0161)
+
+- `log_user_activity` accepts `custom_ad_click`. A tap on a custom ad stores the ad id and `banner` or `native` in the metadata.
+

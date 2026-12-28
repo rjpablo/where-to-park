@@ -186,6 +186,8 @@ export default function RootLayout() {
           <Stack.Screen name="admin/guest/[deviceId]" options={{ title: 'Profile' }} />
           <Stack.Screen name="admin/settings" options={{ title: 'System Settings' }} />
           <Stack.Screen name="admin/payment-option" options={{ title: 'Payment Option Details' }} />
+          <Stack.Screen name="admin/custom-ads" options={{ title: 'Custom Ads' }} />
+          <Stack.Screen name="admin/custom-ad" options={{ title: 'Custom Ad Details' }} />
           <Stack.Screen name="admin/map-center" options={{ title: 'Default map center' }} />
           <Stack.Screen name="contact" options={{ title: 'Contact Us' }} />
           <Stack.Screen

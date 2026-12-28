@@ -16,7 +16,7 @@ export const PRIVACY_POLICY_SOURCE_URL =
 
 export const PRIVACY_POLICY: PolicyBlock[] = [
   { type: 'h1', segments: [{ text: 'Privacy Policy' }] },
-  { type: 'p', segments: [{ text: 'Last updated: December 21, 2026' }] },
+  { type: 'p', segments: [{ text: 'Last updated: December 29, 2026' }] },
   {
     type: 'p',
     segments: [
@@ -207,7 +207,7 @@ export const PRIVACY_POLICY: PolicyBlock[] = [
     type: 'p',
     segments: [
       {
-        text: 'Parkaboo also logs basic app and listing usage activity (such as parking searches, listing views, navigation taps, shortcuts, reservation or chat interactions, and the first open after install) to improve the Service and generate aggregate listing reports. For guests who are not signed in, this activity is associated with a random device identifier stored on Your device.',
+        text: 'Parkaboo also logs basic app and listing usage activity (such as parking searches, listing views, navigation taps, shortcuts, reservation or chat interactions, custom ad taps, and the first open after install) to improve the Service and generate aggregate listing reports. For guests who are not signed in, this activity is associated with a random device identifier stored on Your device.',
       },
     ],
   },
@@ -733,7 +733,7 @@ export const PRIVACY_POLICY: PolicyBlock[] = [
     type: 'p',
     segments: [
       {
-        text: 'The Android Application shows banner ads and a native ad to support the Service. The web version of the Service does not show ads.',
+        text: 'The Android Application shows banner ads and a native ad to support the Service. The web version of the Service shows custom image ads in those same places. A tap on a custom ad opens its link in a new tab.',
       },
     ],
   },

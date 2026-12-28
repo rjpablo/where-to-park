@@ -133,7 +133,7 @@ test('parseActivityFeed and actorDisplay handle signed-in users and guests', () 
     actorDisplay({ userId: 'u1', userName: 'RJ', deviceId: 'd1234567890' }),
     'RJ'
   );
-  assert.equal(buildActivityTypeOptions(ACTIVITY_TYPES, activityLabel).length, 26);
+  assert.equal(buildActivityTypeOptions(ACTIVITY_TYPES, activityLabel).length, 28);
 });
 
 test('activity type multi-select: all, none, and a subset', () => {
