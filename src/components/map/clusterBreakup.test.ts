@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  breakupCamera,
   breakupFrame,
   breakupLngLat,
   breakupPieces,
@@ -43,8 +44,13 @@ test('a cluster breaks into pins and smaller clusters', () => {
   assert.deepEqual(leafIds([{ properties: { id: 'a' } }, { properties: { id: 2 } }]), ['a', '2'])
 })
 
-test('the camera opens the cluster, and moves closer when the children fit', () => {
-  assert.equal(breakupZoom(14, 12), 14)
+test('the camera stops at the view that keeps every child on the map', () => {
+  assert.equal(breakupZoom(16, 12), 12)
   assert.equal(breakupZoom(14, 16), 16)
   assert.equal(breakupZoom(14, null), 14)
+  assert.deepEqual(
+    breakupCamera(16, { center: [120.6, 16.41], zoom: 12 }, [120.5, 16.4]),
+    { center: [120.6, 16.41], zoom: 12 }
+  )
+  assert.deepEqual(breakupCamera(14, null, [120.5, 16.4]), { center: [120.5, 16.4], zoom: 14 })
 })

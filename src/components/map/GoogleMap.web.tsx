@@ -35,7 +35,7 @@ import {
   type ClusterFlight,
   type ClusterItem,
 } from './googleClusters';
-import { CLUSTER_BREAKUP_MS, breakupLngLat, breakupProgress, breakupZoom } from './clusterBreakup';
+import { CLUSTER_BREAKUP_MS, breakupCamera, breakupLngLat, breakupProgress } from './clusterBreakup';
 import { loadGoogleMaps } from './googleLoader.web';
 import { MapLibreMap } from './MapLibreMap';
 
@@ -269,18 +269,14 @@ const GoogleMapInner = forwardRef<MapHandle, InnerProps>(function GoogleMapInner
           ? ([kid.coordinate.longitude, kid.coordinate.latitude] as LngLat)
           : ([kid.pin.coordinate.longitude, kid.pin.coordinate.latitude] as LngLat)
       );
-      const expansion = Math.max(clusterer.expansionZoom(item.clusterId), 16);
+      const expansion = clusterer.expansionZoom(item.clusterId);
+      const parent: LngLat = [item.coordinate.longitude, item.coordinate.latitude];
       const framed = cameraForPoints(
         points.length ? points : clusterer.leaves(item.clusterId),
         size(),
         { insets: insetsRef.current, fallbackZoom: expansion }
       );
-      if (!framed) return;
-      const zoom = breakupZoom(expansion, framed.zoom);
-      const center: LngLat =
-        framed.zoom >= expansion
-          ? framed.center
-          : [item.coordinate.longitude, item.coordinate.latitude];
+      const { center, zoom } = breakupCamera(expansion, framed, parent);
       flightRef.current =
         kids.length > 1
           ? {

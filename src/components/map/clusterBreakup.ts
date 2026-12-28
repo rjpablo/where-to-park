@@ -106,10 +106,26 @@ export function breakupFrame(
 }
 
 /**
- * Zoom that shows this split. At least the level where the cluster opens, and closer
- * when the children still fit.
+ * Camera for a tapped cluster. The framed view is the one that keeps every child
+ * on the map. A missing frame falls back to the zoom where the cluster opens.
+ */
+export function breakupCamera(
+  expansionZoom: number,
+  framed: { center: LngLat; zoom: number } | null,
+  parent: LngLat
+): { center: LngLat; zoom: number } {
+  if (!framed || !Number.isFinite(framed.zoom)) return { center: parent, zoom: expansionZoom }
+  return { center: framed.center, zoom: framed.zoom }
+}
+
+/**
+ * Zoom that shows this split. The framed zoom wins, so the children stay on the map
+ * instead of the camera moving past them.
  */
 export function breakupZoom(expansionZoom: number, framedZoom: number | null): number {
-  if (framedZoom == null || !Number.isFinite(framedZoom)) return expansionZoom
-  return Math.max(expansionZoom, framedZoom)
+  return breakupCamera(
+    expansionZoom,
+    framedZoom == null ? null : { center: [0, 0], zoom: framedZoom },
+    [0, 0]
+  ).zoom
 }

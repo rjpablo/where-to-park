@@ -14,10 +14,10 @@ import { BAGUIO, DEFAULT_MAP_ZOOM, MAP_LABEL_FONT, MAP_STYLE_URL } from './style
 import { cameraForPlace, cameraForPoints, cameraOnCenter, NO_INSETS, type LngLat } from './camera';
 import {
   CLUSTER_BREAKUP_MS,
+  breakupCamera,
   breakupFrame,
   breakupPieces,
   breakupProgress,
-  breakupZoom,
   leafIds,
 } from './clusterBreakup';
 import {
@@ -436,15 +436,12 @@ export const MapLibreMap = forwardRef<MapHandle, MapProps>(function MapLibreMap(
               if (!m || !breakup) return;
               const pieces = breakupPieces(children);
               const points = pieces.map((piece) => piece.to);
-              const expansion = Math.max(expansionZoom, 16);
               const container = m.getContainer();
               const framed = cameraForPoints(points.length ? points : [parent], {
                 width: container.clientWidth,
                 height: container.clientHeight,
-              }, { insets: insetsRef.current, fallbackZoom: expansion });
-              if (!framed) return;
-              const zoom = breakupZoom(expansion, framed.zoom);
-              const center = framed.zoom >= expansion ? framed.center : parent;
+              }, { insets: insetsRef.current, fallbackZoom: expansionZoom });
+              const { center, zoom } = breakupCamera(expansionZoom, framed, parent);
               hiddenIdsRef.current = new Set(leafIds(leaves));
               src.setData({ type: 'FeatureCollection', features: currentFeatures() });
               if (breakupRafRef.current) cancelAnimationFrame(breakupRafRef.current);

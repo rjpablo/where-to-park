@@ -27,7 +27,7 @@ import {
   type ClusterFlight,
   type ClusterItem,
 } from './googleClusters';
-import { CLUSTER_BREAKUP_MS, breakupZoom } from './clusterBreakup';
+import { CLUSTER_BREAKUP_MS, breakupCamera } from './clusterBreakup';
 
 /**
  * PAD-17: Google Maps on Android (react-native-maps, PROVIDER_GOOGLE). Same props and
@@ -228,14 +228,13 @@ export const GoogleMap = forwardRef<MapHandle, MapProps>(function GoogleMap(
         ? ([kid.coordinate.longitude, kid.coordinate.latitude] as [number, number])
         : ([kid.pin.coordinate.longitude, kid.pin.coordinate.latitude] as [number, number])
     );
-    const expansion = Math.max(clusterer.expansionZoom(item.clusterId), 16);
+    const expansion = clusterer.expansionZoom(item.clusterId);
+    const parent: [number, number] = [item.coordinate.longitude, item.coordinate.latitude];
     const framed = cameraForPoints(points.length ? points : clusterer.leaves(item.clusterId), sizeRef.current, {
       insets: insetsRef.current,
       fallbackZoom: expansion,
     });
-    if (!framed) return;
-    const zoom = breakupZoom(expansion, framed.zoom);
-    const center = framed.zoom >= expansion ? framed.center : [item.coordinate.longitude, item.coordinate.latitude];
+    const { center, zoom } = breakupCamera(expansion, framed, parent);
     if (kids.length > 1) {
       setFlight({
         parentKey: item.key,

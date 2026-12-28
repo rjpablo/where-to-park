@@ -32,10 +32,10 @@ import {
 } from './camera';
 import {
   CLUSTER_BREAKUP_MS,
+  breakupCamera,
   breakupFrame,
   breakupPieces,
   breakupProgress,
-  breakupZoom,
   leafIds,
 } from './clusterBreakup';
 import {
@@ -210,14 +210,11 @@ export const MapLibreMap = forwardRef<MapHandle, MapProps>(function MapLibreMap(
       ]);
       const pieces = breakupPieces(children);
       const points = pieces.map((piece) => piece.to);
-      const expansion = Math.max(expansionZoom, 16);
       const framed = cameraForPoints(points.length ? points : [parent], sizeRef.current, {
         insets: insetsRef.current,
-        fallbackZoom: expansion,
+        fallbackZoom: expansionZoom,
       });
-      if (!framed) return;
-      const zoom = breakupZoom(expansion, framed.zoom);
-      const center = framed.zoom >= expansion ? framed.center : parent;
+      const { center, zoom } = breakupCamera(expansionZoom, framed, parent);
       cancelAnimationFrame(breakupRaf.current);
       setHiddenIds(leafIds(leaves));
       const started = Date.now();

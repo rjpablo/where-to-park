@@ -149,7 +149,7 @@ Unit: `src/lib/sitemap.test.ts`
 
 **SEARCH-25.** 🟧 Scan the QR code on `/og-image.png` with a phone camera, from the full image and from a Facebook preview. **Expect:** it opens the Where To Park Play listing (`com.thebadcompany.wheretopark`); testers see the app, others see 'not found' until the app is public. `npm run og:image` reports OK at 1200, 600, 500, 400 and 360 px wide.
 
-**SEARCH-28.** Tap a cluster of listings on the map. **Expect:** the cluster moves apart into the pins and smaller clusters inside it. Each piece keeps its number, or P when free spots are not tracked. A full listing stays on the grey pin.
+**SEARCH-28.** Tap a cluster of listings on the map. **Expect:** the cluster moves apart into the pins and smaller clusters inside it. The map zooms only far enough that every piece stays on the visible map. Each piece keeps its number, or P when free spots are not tracked. A full listing stays on the grey pin.
 Unit: `src/components/map/clusterBreakup.test.ts`, `src/components/map/googleClusters.test.ts`
 
 **SEARCH-31.** Cluster a listing with 4 free spots and three listings that do not track spots, and read the results sheet for that same set. **Expect:** the cluster shows 6+. One listing that does not track spots adds a + and no extra number (4 and one untracked shows 4+). Listings that do track spots show their sum with no +. The sheet says "4 listings · 6+ spots available". Each pin still shows its own number, or P when spots are not tracked.
