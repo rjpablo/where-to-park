@@ -2114,6 +2114,7 @@ export function SearchScreen() {
         <VehicleDetailsSheet
           visible={vehicleFormOpen}
           title="Select your vehicle type"
+          saveTitle="Find Parking"
           typeFirst
           initialName={nextTypedVehicleName(
             savedVehicles.map((vehicle) => vehicle.nickname),
@@ -2134,6 +2135,14 @@ export function SearchScreen() {
             vehicleFormDismissed.current = true;
             setVehicleFormOpen(false);
           }}
+          onSignIn={
+            !authUser && savedVehicles.length === 0
+              ? () => {
+                  setVehicleFormOpen(false);
+                  router.push(`/auth?next=${encodeURIComponent('/search')}` as never);
+                }
+              : undefined
+          }
           onSave={(input) => {
             void saveSearchVehicle(input);
           }}

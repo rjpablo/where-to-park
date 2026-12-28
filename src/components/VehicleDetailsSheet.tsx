@@ -41,6 +41,9 @@ type Props = {
    * name still matches the last suggestion.
    */
   suggestName?: (type: VehicleType) => string;
+  /** Guest first-search form: Sign in loads the account's saved vehicles. */
+  onSignIn?: () => void;
+  saveTitle?: string;
   onSave: (input: { name: string; vehicleType: VehicleType; plate: string }) => void;
   testID?: string;
 };
@@ -59,6 +62,8 @@ export function VehicleDetailsSheet({
   plateLink = false,
   typeFirst = false,
   suggestName,
+  onSignIn,
+  saveTitle = 'Save vehicle',
   onSave,
   testID = 'vehicle-details',
 }: Props) {
@@ -275,13 +280,32 @@ export function VehicleDetailsSheet({
             )}
             {error ? <Text style={styles.error}>{error}</Text> : null}
             <Button
-              title="Save vehicle"
+              title={saveTitle}
               onPress={() => onSave({ name: name.trim(), vehicleType, plate: plate.trim() })}
               loading={saving}
               disabled={!name.trim() || saving}
               testID={`${testID}-save`}
-              style={styles.save}
+              style={onSignIn ? styles.saveWithSignIn : styles.save}
             />
+            {onSignIn ? (
+              <>
+                <View style={styles.orWrap} testID={`${testID}-or`}>
+                  <View style={styles.orLine} />
+                  <Text style={styles.orLabel}>or</Text>
+                </View>
+                <View style={styles.signInRow}>
+                  <Button
+                    title="Sign in"
+                    variant="outline"
+                    size="small"
+                    onPress={onSignIn}
+                    disabled={saving}
+                    testID={`${testID}-sign-in`}
+                  />
+                  <Text style={styles.signInText}>to load your saved vehicles</Text>
+                </View>
+              </>
+            ) : null}
           </ScrollView>
           </View>
         </View>
@@ -342,4 +366,33 @@ const styles = StyleSheet.create({
   },
   error: { color: theme.colors.danger, marginBottom: theme.spacing.sm },
   save: { marginBottom: theme.spacing.lg },
+  saveWithSignIn: { marginBottom: theme.spacing.md },
+  orWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: theme.spacing.md,
+    minHeight: 24,
+  },
+  orLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: theme.colors.border,
+  },
+  orLabel: {
+    ...theme.typography.body,
+    color: theme.colors.text.secondary,
+    backgroundColor: theme.colors.background,
+    paddingHorizontal: theme.spacing.sm,
+  },
+  signInRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
+  },
+  signInText: { ...theme.typography.body, color: theme.colors.text.secondary },
 });
