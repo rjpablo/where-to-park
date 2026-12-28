@@ -225,7 +225,7 @@ Candidates for a Reports screen that only an admin can open. None of these are b
 
 ## Operator reports
 
-Candidates for a Reports screen for an owner or a manager, covering only that operator's listings. Staff do not get this screen. Reports sits in the sidebar under My listings. Collections and Reservation earnings are built. The others are not. A shift cash summary for staff is already listed under Sessions and money.
+Candidates for a Reports screen for an owner or a manager, covering only that operator's listings. Staff do not get this screen. Reports sits in the sidebar after Sessions and Reservations, which follows My listings. Collections and Reservation earnings are built. The others are not. A shift cash summary for staff is already listed under Sessions and money.
 
 | Status | Feature                                                                                                                                                                                                                                                        |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

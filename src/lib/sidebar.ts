@@ -149,10 +149,11 @@ export function buildSidebarItems(user: SidebarUser, counts: SidebarCounts): Sid
       'unread_notifications'
     ),
   ];
+  const sessionsItem = item('sessions', 'Sessions and Reservations', '/sessions', counts);
   if (user.hasWorkspace) {
     // Unseen verify/reject outcomes win over the plain listing total.
     const reviewed = counts.listing_reviewed ?? 0;
-    items.push(
+    const listingsItem =
       reviewed > 0
         ? item(
             'listings',
@@ -162,15 +163,19 @@ export function buildSidebarItems(user: SidebarUser, counts: SidebarCounts): Sid
             'listing_reviewed',
             'listing_reviewed'
           )
-        : item('listings', 'My listings', '/operator/listings', counts, 'listings')
-    );
+        : item('listings', 'My listings', '/operator/listings', counts, 'listings');
+    if (user.canReport) {
+      items.push(listingsItem);
+      items.push(sessionsItem);
+      items.push(item('reports', 'Reports', '/operator/reports', counts));
+    } else {
+      items.push(sessionsItem);
+      items.push(listingsItem);
+    }
   } else {
+    items.push(sessionsItem);
     items.push(item('list_space', 'List your parking space', undefined, counts));
   }
-  if (user.canReport) {
-    items.push(item('reports', 'Reports', '/operator/reports', counts));
-  }
-  items.push(item('sessions', 'Sessions', '/sessions', counts));
   items.push(item('vehicles', 'Saved vehicles', '/vehicles', counts, 'vehicles'));
   items.push(item('contact', 'Contact Us', '/contact', counts));
   if (user.isAdmin) {

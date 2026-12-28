@@ -10,12 +10,12 @@ Money is Philippine pesos. Listing times and rate days use Asia/Manila.
 
 ## Sidebar and navigation
 
-**NAV-01.** Open Find Parking as a guest and open the sidebar. **Expect:** Sign in, List your parking space, and Contact Us. No My listings, Sessions, or admin items.
+**NAV-01.** Open Find Parking as a guest and open the sidebar. **Expect:** Sign in, List your parking space, and Contact Us. No My listings, Sessions and Reservations, or admin items.
 Unit: `src/lib/sidebar.test.ts`
 
-**NAV-02.** Open the sidebar while signed in, with no listing and no staff membership. **Expect:** My profile, Messages, Notifications, Sessions, and Saved vehicles, plus List your parking space. My listings is absent.
+**NAV-02.** Open the sidebar while signed in, with no listing and no staff membership. **Expect:** My profile, Messages, Notifications, Sessions and Reservations, List your parking space, Saved vehicles, and Contact Us. My listings is absent.
 
-**NAV-03.** Open the sidebar as an owner, manager, or staff member. **Expect:** My listings is shown instead of List your parking space. An owner or a manager also sees Reports under My listings. Staff do not.
+**NAV-03.** Open the sidebar as an owner, manager, or staff member. **Expect:** My listings is shown instead of List your parking space. Staff see Sessions and Reservations above My listings. An owner or a manager sees My listings, then Sessions and Reservations, then Reports. Staff do not see Reports.
 Unit: `src/lib/sidebar.test.ts`
 
 **NAV-04.** Open the sidebar as an admin. **Expect:** Verify listings, Moderation queue, Contact messages, Push notifications, and System settings. A pending count shows on the row that has one, and the red attention dot follows `get_sidebar_counts`. A trigger turned off in the database does not light the dot.
@@ -209,7 +209,7 @@ Unit: `src/lib/reservations.test.ts`
 **RESERVE-02.** Send a request whose vehicle is accepted by Main, then one whose vehicle is not. **Expect:** the first is assigned to Main. The second goes to the next area that accepts that vehicle. An area with no vehicle types selected accepts every type.
 Unit: `src/lib/reservations.test.ts`, `src/lib/areas.test.ts`
 
-**RESERVE-03.** Open Sessions as the driver. **Expect:** sections are Waiting for approval, Approved for payment, Payment submitted, Ready to check in, Active, Previous, Rejected, and Cancelled.
+**RESERVE-03.** Open Sessions and Reservations as the driver. **Expect:** the header is Sessions and Reservations. Sections are Waiting for approval, Approved for payment, Payment submitted, Ready to check in, Active, Previous, Rejected, and Cancelled.
 Unit: `src/lib/reservations.test.ts`
 
 **RESERVE-04.** Open a waiting request. **Expect:** the header is Reservation Detail. Amount due is centered at the top. The amount is shown twice as large. Under Amount due, a note says: Parking fee will be added upon check-in. Status is under Amount due, bold, color-coded, and has no date. Under Status, a note says the driver can pay the reservation fee once the operator has approved the reservation. Computation, Reservation info, Customer Info, and the action buttons follow. The action buttons have no card. Info shows listing and end when it is set. Area is not shown. Customer Info shows the profile photo or a default user icon, then the name with no User label, the vehicle type with its icon, and the plate. A reservation that starts ASAP does not show Start. Computation uses the same layout as Session. Parking fee starts collapsed. Tapping it shows Applied rate first, with the rate name and the actual rate, then the calculation when End is set. With no End, Parking fee shows ₱0, and there is no billed-hour calculation. Other fees is hidden when there are none. When there are charges, Other fees starts expanded, and tapping Other fees hides or shows the fee lines. When there is at least one payment, Paid starts collapsed. Tapping Paid hides or shows the payment lines. Edit returns to Reserve a spot. **Cancel reservation** is an outline button with danger text and border at the bottom of the action buttons. Tapping it opens a confirmation dialog with slide-to-confirm and Keep it. Open Chat is with the action buttons and opens the listing chat. Pull down to refresh the stay.

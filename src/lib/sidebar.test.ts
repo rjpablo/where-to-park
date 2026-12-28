@@ -66,8 +66,8 @@ test('items: driver vs operator vs admin are role-appropriate', () => {
     'profile',
     'messages',
     'notifications',
-    'list_space',
     'sessions',
+    'list_space',
     'vehicles',
     'contact',
     'sign_out',
@@ -78,6 +78,12 @@ test('items: driver vs operator vs admin are role-appropriate', () => {
       !op.includes('list_space') &&
       !op.includes('verify') &&
       !op.includes('reports')
+  );
+  assert.equal(op[op.indexOf('sessions') + 1], 'listings');
+  assert.equal(
+    buildSidebarItems({ isAdmin: false, hasWorkspace: false }, base).find((i) => i.key === 'sessions')
+      ?.label,
+    'Sessions and Reservations'
   );
   const admin = buildSidebarItems({ isAdmin: true, hasWorkspace: true }, base);
   assert.deepEqual(
@@ -120,14 +126,16 @@ test('items: each shows its own count; red only for enabled triggers', () => {
   assert.equal(byKey.sign_out.countLabel, '');
 });
 
-test('items: Reports sits under My listings for an owner or manager', () => {
+test('items: Sessions sits above Reports for an owner or manager', () => {
   const owner = buildSidebarItems(
     { isAdmin: false, hasWorkspace: true, canReport: true },
     base
   ).map((i) => i.key);
-  assert.equal(owner[owner.indexOf('listings') + 1], 'reports');
+  assert.equal(owner[owner.indexOf('listings') + 1], 'sessions');
+  assert.equal(owner[owner.indexOf('sessions') + 1], 'reports');
   const staff = buildSidebarItems({ isAdmin: false, hasWorkspace: true }, base).map((i) => i.key);
   assert.ok(!staff.includes('reports'));
+  assert.equal(staff[staff.indexOf('sessions') + 1], 'listings');
 });
 
 test('items: unseen verify/reject outcomes show on My listings in red', () => {
