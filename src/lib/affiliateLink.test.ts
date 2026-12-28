@@ -151,3 +151,9 @@ test('System Settings keeps the affiliate field read-only until Edit, then after
   assert.match(src, /editable=\{affiliateEditing && affiliateLoaded && !affiliateSaving\}/);
   assert.match(src, /setAffiliateEditing\(false\)/);
 });
+
+test('opening the affiliate link sends the open-count request', () => {
+  const src = readFileSync(new URL('./affiliateLinkOpen.ts', import.meta.url), 'utf8');
+  assert.match(src, /record_affiliate_link_open'\)\.then\(/);
+  assert.doesNotMatch(src, /void supabase\.rpc\('record_affiliate_link_open'\);/);
+});

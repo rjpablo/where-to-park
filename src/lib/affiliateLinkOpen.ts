@@ -49,7 +49,8 @@ export function handleAffiliateTap(kind: AffiliateTapKind): { skipMaps: boolean 
   if (decision.openAffiliate && config.url) {
     void Linking.openURL(config.url);
     writeAffiliateLinkLocalState({ armed: true, lastOpenedAt: Date.now() });
-    void supabase.rpc('record_affiliate_link_open');
+    // supabase-js sends the request only when the builder is awaited or given then().
+    void supabase.rpc('record_affiliate_link_open').then(() => undefined);
   } else if (decision.arm) {
     writeAffiliateLinkLocalState({ armed: true, lastOpenedAt: local.lastOpenedAt });
   }
