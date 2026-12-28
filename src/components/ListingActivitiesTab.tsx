@@ -4,7 +4,7 @@ import { ActivityActorName } from './ActivityActorName';
 import { Button } from './Button';
 import { DateTimeField } from './DateTimeField';
 import { FilterDropdown } from './FilterDropdown';
-import { ACTIVITY_TYPES, activityLabel } from '../lib/activity';
+import { ACTIVITY_TYPES, activityDetail, activityLabel } from '../lib/activity';
 import { parseDisabledActivityTypes } from '../lib/activityLogging';
 import {
   ACTIVITY_RANGE_PRESETS,
@@ -259,6 +259,9 @@ export function ListingActivitiesTab({ locationId }: { locationId: string }) {
                       {item.source ? ` · ${sourceLabel(item.source)}` : ''}
                     </Text>
                   </View>
+                  {activityDetail(item.metadata) ? (
+                    <Text style={styles.rowSub}>{activityDetail(item.metadata)}</Text>
+                  ) : null}
                 </View>
               ))}
             </View>

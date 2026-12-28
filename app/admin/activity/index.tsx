@@ -14,7 +14,7 @@ import { Button } from '../../../src/components/Button';
 import { DateTimeField } from '../../../src/components/DateTimeField';
 import { FilterDropdown } from '../../../src/components/FilterDropdown';
 import { useBottomInset } from '../../../src/hooks/useBottomInset';
-import { ACTIVITY_TYPES, activityLabel } from '../../../src/lib/activity';
+import { ACTIVITY_TYPES, activityDetail, activityLabel } from '../../../src/lib/activity';
 import { parseDisabledActivityTypes } from '../../../src/lib/activityLogging';
 import {
   activityFeedCountLabel,
@@ -546,6 +546,9 @@ export default function AdminActivityScreen() {
                       </View>
                       {item.locationName ? (
                         <Text style={styles.feedListing}>{item.locationName}</Text>
+                      ) : null}
+                      {activityDetail(item.metadata) ? (
+                        <Text style={styles.rowSub}>{activityDetail(item.metadata)}</Text>
                       ) : null}
                     </View>
                   ))}

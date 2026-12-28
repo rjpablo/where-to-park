@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from './Button';
 import { DateTimeField } from './DateTimeField';
 import { FilterDropdown } from './FilterDropdown';
-import { ACTIVITY_TYPES, activityLabel } from '../lib/activity';
+import { ACTIVITY_TYPES, activityDetail, activityLabel } from '../lib/activity';
 import { parseDisabledActivityTypes } from '../lib/activityLogging';
 import {
   ACTIVITY_RANGE_PRESETS,
@@ -247,6 +247,9 @@ export function UserActivitiesTab({ userId, deviceId }: { userId?: string; devic
                     </Text>
                     {item.locationName ? (
                       <Text style={styles.feedListing}>{item.locationName}</Text>
+                    ) : null}
+                    {activityDetail(item.metadata) ? (
+                      <Text style={styles.rowSub}>{activityDetail(item.metadata)}</Text>
                     ) : null}
                   </View>
                 ))}

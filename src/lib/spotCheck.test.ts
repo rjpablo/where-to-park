@@ -4,6 +4,7 @@ import {
   parsePendingSpotCheck,
   rememberSpotCheck,
   spotAnswerSaved,
+  spotCheckActivity,
   spotCheckQuestion,
 } from './spotCheck.ts';
 
@@ -18,6 +19,12 @@ test('Yes and It was full are saved, and I did not go is not', () => {
   assert.equal(spotAnswerSaved('yes'), true);
   assert.equal(spotAnswerSaved('full'), true);
   assert.equal(spotAnswerSaved('skipped'), false);
+});
+
+test('every spot answer is one activity, with the choice in metadata', () => {
+  assert.deepEqual(spotCheckActivity('yes'), { response: 'yes' });
+  assert.deepEqual(spotCheckActivity('full'), { response: 'full' });
+  assert.deepEqual(spotCheckActivity('skipped'), { response: 'skipped' });
 });
 
 test('Navigate remembers the latest listing and drops a bad id', () => {

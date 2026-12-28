@@ -4,8 +4,10 @@ import { AdNative } from './AdNative';
 import { Button } from './Button';
 import { noteYesForRatePrompt } from '../lib/rateAppStorage';
 import { takePendingSpotCheck } from '../lib/spotCheckStorage';
+import { logActivity } from '../lib/activityLog';
 import {
   spotAnswerSaved,
+  spotCheckActivity,
   spotCheckQuestion,
   type PendingSpotCheck,
   type SpotAnswer,
@@ -17,8 +19,9 @@ import { showToast } from '../stores/toastStore';
 /**
  * After Navigate, the next time the app is open again, ask once whether they
  * got a spot at that listing. The saved listing is cleared as the question
- * appears. Yes and It was full are saved. I didn't go is not. The first Yes
- * is what opens the Play Store prompt on Android.
+ * appears. Yes and It was full are saved. I didn't go is not. Every answer is
+ * logged as one Spot check activity, with the choice in the metadata. The first
+ * Yes is what opens the Play Store prompt on Android.
  */
 export function SpotCheckPrompt() {
   const [place, setPlace] = useState<PendingSpotCheck | null>(null);
@@ -69,6 +72,10 @@ export function SpotCheckPrompt() {
     setBusy(true);
     setVisible(false);
     void (async () => {
+      logActivity('listing_spot_check', {
+        locationId: listing.locationId,
+        metadata: spotCheckActivity(answer),
+      });
       if (spotAnswerSaved(answer)) {
         const saved = await recordSpotReport(listing.locationId, answer);
         if (!saved) showToast('Could not save that.', 'error');

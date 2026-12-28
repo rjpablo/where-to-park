@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ACTIVITY_TYPES,
+  activityDetail,
   activityLabel,
   isActivityType,
   listingViewSource,
@@ -12,9 +13,10 @@ import {
   withListingSource,
 } from './activity.ts';
 
-test('ACTIVITY_TYPES contains all 25 tracked activity types with labels', () => {
-  assert.equal(ACTIVITY_TYPES.length, 25);
+test('ACTIVITY_TYPES contains all 26 tracked activity types with labels', () => {
+  assert.equal(ACTIVITY_TYPES.length, 26);
   assert.equal(activityLabel('app_install'), 'App installed');
+  assert.equal(activityLabel('listing_spot_check'), 'Spot check');
   for (const t of ACTIVITY_TYPES) {
     assert.equal(isActivityType(t), true);
     assert.ok(activityLabel(t).length > 0);
@@ -22,6 +24,14 @@ test('ACTIVITY_TYPES contains all 25 tracked activity types with labels', () => 
   }
   assert.equal(isActivityType('made_up_event'), false);
   assert.equal(activityLabel('made_up_event'), 'made_up_event');
+});
+
+test('activityDetail reads the spot-check response from metadata', () => {
+  assert.equal(activityDetail({ response: 'yes' }), 'Yes');
+  assert.equal(activityDetail({ response: 'full' }), 'It was full');
+  assert.equal(activityDetail({ response: 'skipped' }), "I didn't go");
+  assert.equal(activityDetail({}), null);
+  assert.equal(activityDetail(null), null);
 });
 
 test('normalizePlatform maps android/web/ios and defaults others to unknown', () => {

@@ -6,6 +6,7 @@
 export const ACTIVITY_TYPES = [
   'listing_view',
   'listing_navigate',
+  'listing_spot_check',
   'listing_shortcut_add',
   'listing_shortcut_remove',
   'listing_tab_view',
@@ -44,6 +45,7 @@ export type ActivityPayload = {
 const ACTIVITY_LABELS: Record<ActivityType, string> = {
   listing_view: 'Listing view',
   listing_navigate: 'Navigate',
+  listing_spot_check: 'Spot check',
   listing_shortcut_add: 'Shortcut added',
   listing_shortcut_remove: 'Shortcut removed',
   listing_tab_view: 'Listing tab view',
@@ -79,6 +81,15 @@ export function isActivityType(value: string | null | undefined): value is Activ
 export function activityLabel(type: string | null | undefined): string {
   if (!type) return 'Unknown';
   return isActivityType(type) ? ACTIVITY_LABELS[type] : type;
+}
+
+/** Readable spot-check answer from activity metadata. */
+export function activityDetail(metadata: Record<string, unknown> | null | undefined): string | null {
+  const response = metadata?.response;
+  if (response === 'yes') return 'Yes';
+  if (response === 'full') return 'It was full';
+  if (response === 'skipped') return "I didn't go";
+  return null;
 }
 
 export function normalizePlatform(os: string | null | undefined): ActivityPlatform {

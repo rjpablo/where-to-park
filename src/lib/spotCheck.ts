@@ -1,6 +1,7 @@
 /**
  * After Navigate, ask whether the driver got a spot at that listing.
  * Yes and It was full are stored. I didn't go is not.
+ * Every answer is logged as one activity, with the choice in the metadata.
  */
 
 export type SpotAnswer = 'yes' | 'full' | 'skipped';
@@ -21,6 +22,11 @@ export function spotCheckQuestion(name: string): string {
 /** Yes and It was full are written. I didn't go is not. */
 export function spotAnswerSaved(answer: SpotAnswer): answer is 'yes' | 'full' {
   return answer === 'yes' || answer === 'full';
+}
+
+/** One activity type for every answer. The choice is stored in metadata. */
+export function spotCheckActivity(answer: SpotAnswer): { response: SpotAnswer } {
+  return { response: answer };
 }
 
 /** Keep the latest listing Navigate opened. A bad id leaves the previous one. */
