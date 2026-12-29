@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import {
+  activityPlatform,
   normalizeLocationId,
-  normalizePlatform,
   normalizeSource,
   sanitizeMetadata,
   type ActivityPayload,
@@ -23,11 +23,16 @@ export async function logActivityResult(
 ): Promise<boolean> {
   try {
     const deviceId = await getDeviceId();
+    const web = Platform.OS === 'web' && typeof navigator !== 'undefined';
     const { data, error } = await supabase.rpc('log_user_activity', {
       p_activity_type: type,
       p_location_id: normalizeLocationId(payload.locationId),
       p_device_id: deviceId,
-      p_platform: normalizePlatform(Platform.OS),
+      p_platform: activityPlatform(
+        Platform.OS,
+        web ? navigator.userAgent : null,
+        web ? navigator.maxTouchPoints : null
+      ),
       p_source: normalizeSource(payload.source),
       p_metadata: sanitizeMetadata(payload.metadata),
     });

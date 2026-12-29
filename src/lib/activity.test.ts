@@ -4,11 +4,13 @@ import {
   ACTIVITY_TYPES,
   activityDetail,
   activityLabel,
+  activityPlatform,
   isActivityType,
   listingViewSource,
   normalizeLocationId,
   normalizePlatform,
   normalizeSource,
+  webActivityPlatform,
   sanitizeMetadata,
   withListingSource,
 } from './activity.ts';
@@ -44,8 +46,41 @@ test('normalizePlatform maps android/web/ios and defaults others to unknown', ()
   assert.equal(normalizePlatform('android'), 'android');
   assert.equal(normalizePlatform('WEB'), 'web');
   assert.equal(normalizePlatform('ios'), 'ios');
+  assert.equal(normalizePlatform('web (and)'), 'web (and)');
+  assert.equal(normalizePlatform('web (ios)'), 'web (ios)');
   assert.equal(normalizePlatform('windows'), 'unknown');
   assert.equal(normalizePlatform(undefined), 'unknown');
+});
+
+test('a web activity names the phone, and a computer stays web', () => {
+  assert.equal(
+    webActivityPlatform(
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'
+    ),
+    'web (and)'
+  );
+  assert.equal(
+    webActivityPlatform(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
+    ),
+    'web (ios)'
+  );
+  assert.equal(
+    webActivityPlatform('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 5),
+    'web (ios)'
+  );
+  assert.equal(
+    webActivityPlatform(
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0'
+    ),
+    'web'
+  );
+  assert.equal(activityPlatform('android'), 'android');
+  assert.equal(activityPlatform('ios'), 'ios');
+  assert.equal(
+    activityPlatform('web', 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Mobile Safari/537.36'),
+    'web (and)'
+  );
 });
 
 test('normalizeSource lowercases, strips invalid chars, caps at 40 chars', () => {

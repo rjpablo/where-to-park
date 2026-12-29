@@ -35,7 +35,7 @@ export const ACTIVITY_TYPES = [
 
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
-export type ActivityPlatform = 'android' | 'web' | 'ios' | 'unknown';
+export type ActivityPlatform = 'android' | 'web' | 'ios' | 'unknown' | 'web (and)' | 'web (ios)';
 
 export type ActivityPayload = {
   locationId?: string | null;
@@ -98,8 +98,33 @@ export function activityDetail(metadata: Record<string, unknown> | null | undefi
 
 export function normalizePlatform(os: string | null | undefined): ActivityPlatform {
   const s = (os ?? '').trim().toLowerCase();
-  if (s === 'android' || s === 'web' || s === 'ios') return s;
+  if (s === 'android' || s === 'web' || s === 'ios' || s === 'web (and)' || s === 'web (ios)') {
+    return s;
+  }
   return 'unknown';
+}
+
+/** Web logs name the device: web (and), web (ios), or web on a computer. */
+export function webActivityPlatform(
+  userAgent: string | null | undefined,
+  touchPoints?: number | null
+): ActivityPlatform {
+  const ua = userAgent ?? '';
+  if (/android/i.test(ua)) return 'web (and)';
+  if (/iphone|ipad|ipod/i.test(ua)) return 'web (ios)';
+  if (/macintosh/i.test(ua) && (touchPoints ?? 0) > 1) return 'web (ios)';
+  return 'web';
+}
+
+/** Platform stored with an activity. Native apps keep android or ios. */
+export function activityPlatform(
+  os: string | null | undefined,
+  userAgent?: string | null,
+  touchPoints?: number | null
+): ActivityPlatform {
+  const base = normalizePlatform(os);
+  if (base === 'web') return webActivityPlatform(userAgent, touchPoints);
+  return base;
 }
 
 export function normalizeSource(source: string | null | undefined): string | null {

@@ -550,7 +550,7 @@ Unit: `src/lib/ads.test.ts`
 
 ## User activity logging and Admin Activity reports
 
-**ACT-01.** Open a listing as a guest or signed-in user, tap Navigate, switch tabs, and reload within 10 minutes. **Expect:** `listing_view` is recorded once (second view within 10 minutes is deduplicated), `listing_navigate` and `listing_tab_view` are recorded, and direct client inserts to `user_activities` are blocked by RLS.
+**ACT-01.** Open a listing as a guest or signed-in user, tap Navigate, switch tabs, and reload within 10 minutes. **Expect:** `listing_view` is recorded once (second view within 10 minutes is deduplicated), `listing_navigate` and `listing_tab_view` are recorded, and direct client inserts to `user_activities` are blocked by RLS. On the website, Recent Log shows `web (and)` from an Android phone, `web (ios)` from an iPhone or iPad, and `web` from a computer. The Web platform filter includes those phone rows.
 Unit: `src/lib/activity.test.ts`
 
 **ACT-02.** Sign in as an admin and open Sidebar → Activity (`/admin/activity`). **Expect:** the date range starts on Today. Overview, Listings, and Recent Log tabs load with date range, platform, and "Exclude admins & listing staff" filters; tapping a listing opens `/admin/activity/[locationId]` with engagement counts, traffic sources, nav apps, and daily views/navigations. Non-admin accounts are denied both in UI and RPCs.

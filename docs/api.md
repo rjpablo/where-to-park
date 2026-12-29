@@ -670,3 +670,8 @@ Public broadcast channel (no sign-in needed). Event `changed`, payload `{ id: UU
 
 - `log_user_activity` accepts `custom_ad_click`. A tap on a custom ad stores the ad id and `banner` or `native` in the metadata.
 
+## Web activity platform (0163)
+
+- `log_user_activity` stores `web (and)` for the website on Android, `web (ios)` for the website on iPhone or iPad, and `web` for the website on a computer. Native apps still store `android` or `ios`.
+- The Web platform filter on the activity reports includes `web`, `web (and)`, and `web (ios)`.
+

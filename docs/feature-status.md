@@ -343,6 +343,6 @@ Candidates for a Reports screen for an owner or a manager, covering only that op
 
 | Status | Feature |
 | ------ | ------- |
-| 🟢 | User activity logging (`user_activities`, 27 events including a first app install, the spot-check answer, and a custom ad click, guest device ID, 10-min `listing_view` dedupe, `/privacy` notice) |
+| 🟢 | User activity logging (`user_activities`, 27 events including a first app install, the spot-check answer, and a custom ad click, guest device ID, 10-min `listing_view` dedupe, `/privacy` notice). A web activity stores `web (and)` on Android, `web (ios)` on iPhone or iPad, and `web` on a computer |
 | 🟢 | Admin Activity reports (`/admin/activity`: Overview, Listings + per-listing detail, Recent Log). The date range starts on Today. Recent Log activity types are a scrolling multi-select with Select all and Deselect all. The log reloads when that menu closes. Types turned off in System Settings are left out of the menu. The list shows how many events it contains, and there is space below the Activity and User dropdowns. A signed-in name or a guest name on an activity card opens that actor's profile, which has an Activities tab (0156, 0157) |
 | 🟢 | Listing Details Activities tab: logged activities for that listing, for admins and the listing's owners/managers, with the Activities screen filters (0127). The date range starts on Today. An admin can open a signed-in name or a guest name to that actor's profile |
