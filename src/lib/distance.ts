@@ -21,7 +21,7 @@ export const LISTING_FOCUS_RADIUS_M = 500;
  * and the search covers that circle, not the wider map or the place's own bounds.
  * A smaller configured search limit wins.
  */
-export const PLACE_PICK_RADIUS_M = 3_000;
+export const PLACE_PICK_RADIUS_M = 1_500;
 
 /** Metres searched and shown for a picked suggestion. */
 export function placePickRadiusM(capKm: number | null | undefined = MAX_DISTANCE_KM): number {

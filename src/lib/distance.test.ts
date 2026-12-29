@@ -27,11 +27,11 @@ import {
   stepDistanceKm,
 } from './distance.ts';
 
-test('a picked place searches a 3 km circle and the map shows that circle', () => {
-  assert.equal(PLACE_PICK_RADIUS_M, 3000);
-  assert.equal(placePickRadiusM(50), 3000);
-  assert.equal(placePickRadiusM(undefined), 3000);
-  assert.equal(placePickRadiusM(2), 2000);
+test('a picked place searches a 1.5 km circle and the map shows that circle', () => {
+  assert.equal(PLACE_PICK_RADIUS_M, 1500);
+  assert.equal(placePickRadiusM(50), 1500);
+  assert.equal(placePickRadiusM(undefined), 1500);
+  assert.equal(placePickRadiusM(1), 1000);
   const lat = 16.41;
   const radius = placePickRadiusM(50);
   const zoom = zoomForCornerMeters(412, 800, radius, lat);

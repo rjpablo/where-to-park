@@ -560,7 +560,7 @@ export function SearchScreen() {
       radiusM,
       place.coordinate.latitude
     );
-    // The place's own bounds are not the view. The circle is 3 km, or the
+    // The place's own bounds are not the view. The circle is 1.5 km, or the
     // configured limit when that is smaller.
     mapRef.current?.focus(
       { coordinate: place.coordinate, zoom: zoom ?? SEARCH_START_ZOOM },
@@ -1079,7 +1079,7 @@ export function SearchScreen() {
       (searchSourceRef.current === 'place_pick' || searchSourceRef.current === 'recent_pick');
     if (isNewSearch) {
       pendingSearchLog.current = true;
-      // A picked place already has its 3 km view. A refresh from a pan, zoom,
+      // A picked place already has its 1.5 km view. A refresh from a pan, zoom,
       // or recenter keeps the view that move settled on.
       pendingFit.current = placePick
         ? false
@@ -1109,7 +1109,7 @@ export function SearchScreen() {
     const visibleFetchM = searchFetchRadiusM(farthest, capKm, refreshOnMove);
     const placeRadiusM = placePick ? placePickRadiusM(capKm) : null;
     // A new search sets the slider, then this effect runs again. Keep that radius,
-    // including the 3 km circle from a picked place.
+    // including the 1.5 km circle from a picked place.
     if (isNewSearch) nextFetchM.current = placeRadiusM ?? visibleFetchM;
     const fetchM =
       !isNewSearch && nextFetchM.current != null
