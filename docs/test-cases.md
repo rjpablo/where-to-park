@@ -574,3 +574,6 @@ Unit: `src/lib/adminActivity.test.ts`
 **ACT-07.** On the website, tap an active custom Banner ad, then tap an active custom Native ad. **Expect:** Recent Log records Custom ad clicked for each tap. The Banner row shows Banner, and the Native row shows Native. Turning Custom ad clicked off in System Settings stops new rows of that type.
 Unit: `src/lib/activity.test.ts`
 
+**ACT-08.** On Overview, look at the cards and By activity type, then tap the pin on two activity types, then tap the unpin button on one of those cards. Reload the page. **Expect:** each pin sits on the far right of the type row. Recent Log has no pins. By activity type stays in count order, and a pinned type stays in that list. Each pinned type shows as a card above that list, with an unpin button, and its list pin is blue. The other pins stay grey. The unpin button on a card removes that card and turns its list pin grey. The remaining pinned type still has a card after the reload. The pinned types stay on that device and are not saved on the server. Active users / devices stays as its own card.
+Unit: `src/lib/activityTypePins.test.ts`
+

@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -8,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ActivityActorName } from '../../../src/components/ActivityActorName';
 import { Button } from '../../../src/components/Button';
@@ -16,6 +18,15 @@ import { FilterDropdown } from '../../../src/components/FilterDropdown';
 import { useBottomInset } from '../../../src/hooks/useBottomInset';
 import { ACTIVITY_TYPES, activityDetail, activityLabel } from '../../../src/lib/activity';
 import { parseDisabledActivityTypes } from '../../../src/lib/activityLogging';
+import {
+  loadPinnedActivityTypes,
+  savePinnedActivityTypes,
+} from '../../../src/lib/activityTypePinStorage';
+import {
+  DEFAULT_OVERVIEW_PINNED_TYPES,
+  overviewPinnedCards,
+  togglePinnedActivityType,
+} from '../../../src/lib/activityTypePins';
 import {
   activityFeedCountLabel,
   recentLogActivityTypes,
@@ -73,6 +84,14 @@ export default function AdminActivityScreen() {
   const [overview, setOverview] = React.useState<ActivityOverview | null>(null);
   const [overviewLoading, setOverviewLoading] = React.useState(false);
   const [overviewError, setOverviewError] = React.useState<string | null>(null);
+  const [pinnedTypes, setPinnedTypes] = React.useState<string[]>(() => [
+    ...DEFAULT_OVERVIEW_PINNED_TYPES,
+  ]);
+  const pinnedSet = React.useMemo(() => new Set(pinnedTypes), [pinnedTypes]);
+  const pinnedCards = React.useMemo(
+    () => overviewPinnedCards(pinnedTypes, overview?.byType ?? []),
+    [overview?.byType, pinnedTypes]
+  );
 
   // Listings state
   const [listingSearch, setListingSearch] = React.useState('');
@@ -101,6 +120,18 @@ export default function AdminActivityScreen() {
     if (error || data?.error) return;
     setDisabledLogging(parseDisabledActivityTypes(data, ACTIVITY_TYPES));
   }, []);
+
+  React.useEffect(() => {
+    void loadPinnedActivityTypes(ACTIVITY_TYPES).then(setPinnedTypes);
+  }, []);
+
+  const togglePinnedType = (type: string) => {
+    setPinnedTypes((current) => {
+      const next = togglePinnedActivityType(current, type, ACTIVITY_TYPES);
+      savePinnedActivityTypes(next);
+      return next;
+    });
+  };
 
   useFocusEffect(
     React.useCallback(() => {
@@ -380,11 +411,27 @@ export default function AdminActivityScreen() {
                   value={overview.summary.activeActors}
                   sub={`${overview.summary.activeUsers} signed-in · ${overview.summary.activeGuests} guests`}
                 />
-                <StatCard label="Sign-ups" value={overview.summary.signUps} />
-                <StatCard label="Searches" value={overview.summary.searches} />
-                <StatCard label="Listing views" value={overview.summary.listingViews} />
-                <StatCard label="Navigations" value={overview.summary.listingNavigates} />
-                <StatCard label="Reservations" value={overview.summary.reservations} />
+                {pinnedCards.map((row) => {
+                  const label = activityLabel(row.activityType);
+                  return (
+                    <View key={row.activityType} style={styles.statCard}>
+                      <View style={styles.statCardHeader}>
+                        <Text style={styles.statValue}>{row.total}</Text>
+                        <Pressable
+                          onPress={() => togglePinnedType(row.activityType)}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Unpin ${label}`}
+                          testID={`activity-overview-card-unpin-${row.activityType}`}
+                        >
+                          <Ionicons name="pin" size={18} color={theme.colors.primary} />
+                        </Pressable>
+                      </View>
+                      <Text style={styles.statLabel}>{label}</Text>
+                      <Text style={styles.statSub}>{row.uniqueActors} unique</Text>
+                    </View>
+                  );
+                })}
               </View>
 
               <Text style={styles.sectionTitle}>By activity type</Text>
@@ -392,21 +439,39 @@ export default function AdminActivityScreen() {
                 <Text style={styles.muted}>No activity in this period.</Text>
               ) : (
                 <View style={styles.card}>
-                  {overview.byType.map((row, idx) => (
-                    <View
-                      key={row.activityType}
-                      style={[styles.listRow, idx > 0 && styles.rowBorder]}
-                    >
-                      <View style={styles.rowMain}>
-                        <Text style={styles.rowTitle}>{activityLabel(row.activityType)}</Text>
-                        <Text style={styles.rowSub}>{row.activityType}</Text>
+                  {overview.byType.map((row, idx) => {
+                    const pinned = pinnedSet.has(row.activityType);
+                    const label = activityLabel(row.activityType);
+                    return (
+                      <View
+                        key={row.activityType}
+                        style={[styles.listRow, idx > 0 && styles.rowBorder]}
+                      >
+                        <View style={styles.rowMain}>
+                          <Text style={styles.rowTitle}>{label}</Text>
+                          <Text style={styles.rowSub}>{row.activityType}</Text>
+                        </View>
+                        <View style={styles.rowRight}>
+                          <Text style={styles.rowValue}>{row.total}</Text>
+                          <Text style={styles.rowSub}>{row.uniqueActors} unique</Text>
+                        </View>
+                        <Pressable
+                          onPress={() => togglePinnedType(row.activityType)}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={pinned ? `Unpin ${label}` : `Pin ${label}`}
+                          accessibilityState={{ selected: pinned }}
+                          testID={`activity-overview-pin-${row.activityType}`}
+                        >
+                          <Ionicons
+                            name="pin"
+                            size={18}
+                            color={pinned ? theme.colors.primary : theme.colors.text.tertiary}
+                          />
+                        </Pressable>
                       </View>
-                      <View style={styles.rowRight}>
-                        <Text style={styles.rowValue}>{row.total}</Text>
-                        <Text style={styles.rowSub}>{row.uniqueActors} unique</Text>
-                      </View>
-                    </View>
-                  ))}
+                    );
+                  })}
                 </View>
               )}
 
@@ -633,6 +698,12 @@ const styles = StyleSheet.create({
     padding: theme.spacing.md,
     borderWidth: 1,
     borderColor: theme.colors.border,
+  },
+  statCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
   },
   statValue: { ...theme.typography.h2, color: theme.colors.text.primary },
   statLabel: { ...theme.typography.bodySmall, color: theme.colors.text.secondary, marginTop: 2 },
